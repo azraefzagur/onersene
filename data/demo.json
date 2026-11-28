@@ -1,0 +1,179 @@
+{
+  "categories": [
+    {
+      "id": 1,
+      "name": "Restoran",
+      "mapIcon": "restaurant",
+      "image": "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=500&q=80"
+    },
+    {
+      "id": 2,
+      "name": "Kafe",
+      "mapIcon": "coffee",
+      "image": "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=500&q=80"
+    },
+    {
+      "id": 7,
+      "name": "Market",
+      "mapIcon": "cart",
+      "image": "https://images.unsplash.com/photo-1604719312566-8912e9227c6a?auto=format&fit=crop&w=500&q=80"
+    },
+    {
+      "id": 8,
+      "name": "Eczane",
+      "mapIcon": "medical",
+      "image": "https://images.unsplash.com/photo-1587854692152-cbe660dbde88?auto=format&fit=crop&w=500&q=80"
+    }
+  ],
+  "businesses": [
+    {
+      "id": 1,
+      "name": "Mavi Kafe",
+      "categoryId": 2,
+      "categoryName": "Kafe",
+      "latitude": 41.0422,
+      "longitude": 29.0073,
+      "address": "Beşiktaş, İstanbul",
+      "rating": 4.8,
+      "description": "Sakin bir çalışma ortamı ve kahve"
+    },
+    {
+      "id": 2,
+      "name": "Lezzet Meydanı",
+      "categoryId": 1,
+      "categoryName": "Restoran",
+      "latitude": 41.0351,
+      "longitude": 28.9842,
+      "address": "Beyoğlu, İstanbul",
+      "rating": 4.6,
+      "description": "Günlük menü ve yöresel lezzetler"
+    },
+    {
+      "id": 3,
+      "name": "Şehir Market",
+      "categoryId": 7,
+      "categoryName": "Market",
+      "latitude": 41.0265,
+      "longitude": 29.0195,
+      "address": "Üsküdar, İstanbul",
+      "rating": 4.3,
+      "description": "Temel ihtiyaçlar için yakın market"
+    },
+    {
+      "id": 4,
+      "name": "Köşe Kitap Kafe",
+      "categoryId": 2,
+      "categoryName": "Kafe",
+      "latitude": 41.0487,
+      "longitude": 28.9941,
+      "address": "Harbiye, İstanbul",
+      "rating": 4.7,
+      "description": "Kitap okumak ve çalışmak için sessiz köşe"
+    },
+    {
+      "id": 5,
+      "name": "Sahil Kafe",
+      "categoryId": 2,
+      "categoryName": "Kafe",
+      "latitude": 41.038,
+      "longitude": 28.993,
+      "address": "Kabataş, İstanbul",
+      "rating": 4.5,
+      "description": "Deniz manzarası eşliğinde kahve ve tatlı"
+    },
+    {
+      "id": 6,
+      "name": "Ada Restoran",
+      "categoryId": 1,
+      "categoryName": "Restoran",
+      "latitude": 41.0425,
+      "longitude": 28.9985,
+      "address": "Beşiktaş, İstanbul",
+      "rating": 4.4,
+      "description": "Ev yemekleri ve öğle menüsü"
+    },
+    {
+      "id": 7,
+      "name": "Karaköy Sofrası",
+      "categoryId": 1,
+      "categoryName": "Restoran",
+      "latitude": 41.0242,
+      "longitude": 28.977,
+      "address": "Karaköy, İstanbul",
+      "rating": 4.7,
+      "description": "Paylaşımlık tabaklar ve yöresel lezzetler"
+    },
+    {
+      "id": 8,
+      "name": "Boğaz Lokantası",
+      "categoryId": 1,
+      "categoryName": "Restoran",
+      "latitude": 41.052,
+      "longitude": 29.021,
+      "address": "Ortaköy, İstanbul",
+      "rating": 4.2,
+      "description": "Akşam yemeği için sakin bir durak"
+    },
+    {
+      "id": 9,
+      "name": "Mahalle Marketi",
+      "categoryId": 7,
+      "categoryName": "Market",
+      "latitude": 41.0473,
+      "longitude": 28.9866,
+      "address": "Harbiye, İstanbul",
+      "rating": 4.4,
+      "description": "Günlük alışveriş için mahalle marketi"
+    },
+    {
+      "id": 10,
+      "name": "Kıyı Market",
+      "categoryId": 7,
+      "categoryName": "Market",
+      "latitude": 41.034,
+      "longitude": 28.991,
+      "address": "Kabataş, İstanbul",
+      "rating": 4.1,
+      "description": "Hızlı alışveriş ve temel ürünler"
+    },
+    {
+      "id": 11,
+      "name": "Merkez Eczanesi",
+      "categoryId": 8,
+      "categoryName": "Eczane",
+      "latitude": 41.045,
+      "longitude": 28.998,
+      "address": "Beşiktaş, İstanbul",
+      "rating": 4.6,
+      "description": "Sağlık ürünleri ve reçeteli ilaçlar"
+    },
+    {
+      "id": 12,
+      "name": "Çınar Eczanesi",
+      "categoryId": 8,
+      "categoryName": "Eczane",
+      "latitude": 41.0368,
+      "longitude": 28.973,
+      "address": "Beyoğlu, İstanbul",
+      "rating": 4.5,
+      "description": "Mahalle eczanesi ve sağlık danışmanlığı"
+    },
+    {
+      "id": 13,
+      "name": "Sahil Eczanesi",
+      "categoryId": 8,
+      "categoryName": "Eczane",
+      "latitude": 41.0225,
+      "longitude": 29.025,
+      "address": "Üsküdar, İstanbul",
+      "rating": 4.3,
+      "description": "Temel eczane ve sağlık ürünleri"
+    }
+  ],
+  "cities": [
+    {
+      "id": 1,
+      "name": "İstanbul"
+    }
+  ]
+}
