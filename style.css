@@ -2514,38 +2514,53 @@ svg {
     }
 }
 
-@media (max-width: 460px) {
+@media (max-width: 540px) {
     .bottom-nav.floating {
-        bottom: 12px;
-        padding: 5px 6px;
-        gap: 3px;
+        bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+        padding: 6px;
+        gap: 4px;
         width: calc(100vw - 16px);
         max-width: calc(100vw - 16px);
+        border-radius: 22px;
         justify-content: space-between;
     }
     .bottom-nav.floating .nav-item {
         flex: 1 1 0;
         min-width: 0;
-        padding: 6px 4px;
-        gap: 4px;
+        min-height: 48px;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        padding: 6px 2px;
+        gap: 3px;
+        border-radius: 16px;
         font-size: 11px;
+        line-height: 1.15;
     }
     .bottom-nav.floating .nav-item .nav-icon {
-        width: 18px;
-        height: 18px;
+        width: 22px;
+        height: 22px;
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
+        font-size: 16px;
+        line-height: 1;
     }
     .bottom-nav.floating .nav-item .nav-icon svg {
-        width: 16px;
-        height: 16px;
+        width: 18px;
+        height: 18px;
+    }
+    .bottom-nav.floating .nav-item.active .nav-icon {
+        background: transparent;
+        box-shadow: none;
     }
     .bottom-nav.floating .nav-item span:not(.nav-icon) {
+        max-width: 100%;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+        text-align: center;
     }
 }
 
@@ -3747,10 +3762,33 @@ body.menu-modal-open {
     white-space: nowrap;
 }
 
-.discovery-theme-button {
+.discovery-theme-button,
+.top-actions .icon-button.discovery-theme-button:not(.solid) {
+    display: inline-grid;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    flex-shrink: 0;
     color: var(--text-primary);
-    font-size: 25px;
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    font-size: 22px;
     line-height: 1;
+}
+
+.discovery-theme-button:hover {
+    background: var(--surface-hover);
+    border-color: var(--border-primary);
+}
+
+.discovery-theme-button:focus-visible,
+.discovery-clear:focus-visible,
+.discovery-detail-link:focus-visible,
+.discovery-map-actions .outline-button:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
 }
 
 .discovery-panel {
@@ -3927,11 +3965,13 @@ body.menu-modal-open {
 
 .discovery-card-main strong {
     font-size: 15px;
+    overflow-wrap: anywhere;
 }
 
 .discovery-card-main > span {
     color: var(--text-muted);
     font-size: 12px;
+    overflow-wrap: anywhere;
 }
 
 .discovery-rating {
@@ -3946,9 +3986,12 @@ body.menu-modal-open {
     color: var(--text-secondary);
     font-size: 13px;
     line-height: 1.45;
+    overflow-wrap: anywhere;
 }
 
 .discovery-detail-link {
+    display: inline-flex;
+    align-items: center;
     color: var(--accent-primary);
     font-size: 13px;
     font-weight: 700;
@@ -3993,6 +4036,38 @@ body.menu-modal-open {
     filter: invert(1) hue-rotate(180deg) brightness(1.3);
 }
 
+#discovery-map .maplibregl-popup-content {
+    color: var(--text-primary);
+    background: var(--surface-primary);
+    border: 1px solid var(--border-primary);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: var(--card-shadow);
+}
+
+#discovery-map .maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
+    border-top-color: var(--surface-primary);
+}
+
+#discovery-map .maplibregl-popup-anchor-top .maplibregl-popup-tip {
+    border-bottom-color: var(--surface-primary);
+}
+
+[data-theme="dark"] #discovery-map .maplibregl-ctrl-attrib {
+    background: rgba(16, 24, 39, 0.86);
+    color: var(--text-secondary);
+}
+
+[data-theme="dark"] #discovery-map .maplibregl-ctrl-attrib a {
+    color: var(--text-primary);
+}
+
+[data-theme="dark"] #discovery-map .maplibregl-ctrl-attrib-button {
+    background-color: rgba(241, 245, 249, 0.9);
+}
+
 .discovery-map-message {
     position: absolute;
     left: 16px;
@@ -4031,6 +4106,9 @@ body.menu-modal-open {
 }
 
 .discovery-pin {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: 38px;
     height: 38px;
     color: #fff;
@@ -4100,7 +4178,8 @@ body.menu-modal-open {
     body:has(.discovery-layout) {
         height: auto;
         max-height: none;
-        overflow: auto;
+        overflow-x: clip;
+        overflow-y: auto;
     }
     .app-shell:has(.discovery-layout) {
         height: auto;
@@ -4108,66 +4187,209 @@ body.menu-modal-open {
         min-height: 100vh;
         overflow: visible;
     }
+    .topbar {
+        min-height: 60px;
+        height: auto;
+        padding: 6px 16px;
+        gap: 10px;
+    }
+    .topbar .brand {
+        min-width: 0;
+        flex-shrink: 1;
+    }
+    .topbar .brand-logo-frame {
+        width: 152px;
+        height: 48px;
+    }
+    .topbar .top-actions {
+        gap: 10px;
+        flex-shrink: 0;
+    }
     .discovery-layout {
         display: flex;
         flex-direction: column;
         height: auto;
         max-height: none;
         overflow: visible;
-        padding-bottom: 88px;
+        padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px));
     }
-    .discovery-panel {
+    .home-layout .left-panel.discovery-panel {
         width: 100%;
         height: auto;
         max-height: none;
         overflow: visible;
+        border-right: 0;
+        border-bottom: 1px solid var(--border-primary);
+    }
+    .discovery-panel-head {
+        padding: 20px 20px 16px;
+    }
+    .discovery-search-row .primary-button {
+        flex-shrink: 0;
+        min-width: 48px;
+        min-height: 44px;
+    }
+    .discovery-category {
+        min-height: 44px;
+        padding: 8px 14px;
+        font-size: 13px;
+    }
+    .discovery-clear:not([hidden]) {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        margin-top: 6px;
+        padding: 6px 2px;
     }
     .discovery-results {
         overflow: visible;
-        padding-bottom: 12px;
+        padding: 16px 20px 20px;
+    }
+    .discovery-card {
+        padding: 13px 13px 5px;
+    }
+    .discovery-card-select {
+        min-height: 44px;
+    }
+    .discovery-card p {
+        margin: 10px 0 2px;
+    }
+    .discovery-detail-link {
+        min-height: 44px;
+        padding: 6px 0;
     }
     .discovery-map-section {
-        min-height: 430px;
-        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-height: 0;
+        padding: 16px 20px 20px;
     }
     .discovery-map-frame {
-        min-height: 400px;
-        height: 400px;
+        min-height: 360px;
+        height: clamp(360px, 50vh, 440px);
+        border-radius: 18px;
     }
     .discovery-map-actions {
-        top: 22px;
-        right: 22px;
+        position: static;
+        order: -1;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+    .discovery-map-actions .outline-button {
+        min-height: 44px;
+        height: auto;
+        padding: 8px 14px;
+        font-size: 13px;
+    }
+    .discovery-pin {
+        width: 42px;
+        height: 42px;
+    }
+    .discovery-detail-page {
+        padding: 22px 20px calc(116px + env(safe-area-inset-bottom, 0px));
+    }
+}
+
+@media (min-width: 640px) and (max-width: 900px) {
+    .discovery-results {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        align-items: stretch;
+    }
+    .discovery-result-count,
+    .discovery-status {
+        grid-column: 1 / -1;
+        margin-bottom: 0;
+    }
+    .discovery-results .discovery-card {
+        margin-bottom: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .discovery-results .discovery-card .discovery-detail-link {
+        margin-top: auto;
     }
 }
 
 @media (max-width: 540px) {
-    .top-actions .icon-button.discovery-theme-button:not(.solid) {
-        display: inline-grid;
+    .topbar {
+        padding: 6px 12px;
+        gap: 8px;
+    }
+    .topbar .top-actions {
+        gap: 8px;
     }
     .discovery-demo-label {
-        padding: 5px 8px;
-        font-size: 10px;
+        padding: 5px 9px;
+        font-size: 11px;
     }
     .topbar .brand-logo-frame {
-        width: 145px;
-        height: 50px;
+        width: 136px;
+        height: 44px;
+    }
+    .discovery-layout {
+        padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
     }
     .discovery-panel-head {
-        padding: 18px 16px 14px;
+        padding: 16px 16px 14px;
+    }
+    .discovery-panel h1 {
+        margin: 8px 0 6px;
+        font-size: 24px;
+    }
+    .discovery-panel-head > p {
+        margin-bottom: 14px;
+    }
+    .discovery-categories {
+        margin-top: 14px;
+    }
+    .discovery-category {
+        padding: 8px 12px;
     }
     .discovery-results {
-        padding: 14px 16px 12px;
+        padding: 14px 16px 16px;
+    }
+    .discovery-map-section {
+        padding: 12px 16px 16px;
+    }
+    .discovery-map-frame {
+        min-height: 320px;
+        height: clamp(320px, 48vh, 400px);
+        border-radius: 16px;
     }
     .discovery-map-actions {
-        left: 20px;
-        right: 20px;
-        justify-content: space-between;
+        justify-content: stretch;
+    }
+    .discovery-map-actions .outline-button {
+        flex: 1 1 140px;
+        padding: 8px 10px;
+    }
+    .discovery-detail-page {
+        padding: 18px 16px calc(96px + env(safe-area-inset-bottom, 0px));
+    }
+    .discovery-detail-wrap > .outline-button {
+        margin-bottom: 14px;
     }
     .discovery-detail-card {
         grid-template-columns: 1fr;
+        gap: 16px;
+        margin-top: 0;
+        padding: 18px;
+        border-radius: 16px;
     }
     .discovery-detail-symbol {
-        min-height: 140px;
+        min-height: 120px;
+        font-size: 52px;
+    }
+    .discovery-detail-card h1 {
+        font-size: 24px;
+    }
+    .discovery-detail-card .primary-button {
+        width: 100%;
     }
 }
 
@@ -4236,6 +4458,13 @@ body.menu-modal-open {
     color: var(--nav-active-color) !important;
     box-shadow: var(--nav-active-glow);
     font-weight: 700 !important;
+}
+
+@media (max-width: 540px) {
+    [data-theme="dark"] .bottom-nav.floating .nav-item.active .nav-icon {
+        background: transparent !important;
+        box-shadow: none;
+    }
 }
 
 /* 4. Left Panel & Yeri AI Chat */
