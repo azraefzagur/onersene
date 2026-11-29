@@ -40,10 +40,18 @@ INNER JOIN dbo.Categories AS c ON c.Id = b.CategoryId
 ORDER BY b.Id;
 ```
 
-Yabancı anahtarı sınamak için aşağıdaki işlemi ayrı bir sorgu olarak çalıştır. SQL Server, mevcut olmayan kategoriye atamayı reddetmeli.
+Yabancı anahtarı sınamak için aşağıdaki işlemi açık transaction bulunmayan bir sorgu oturumunda çalıştır. SQL Server, mevcut olmayan kategoriye atamayı reddederse başarı mesajı gösterilir. Sorgu yaptığı değişikliği geri alır.
 
 ```sql
-BEGIN TRANSACTION;
-UPDATE dbo.Businesses SET CategoryId = -1 WHERE Id = 1;
-ROLLBACK TRANSACTION;
+BEGIN TRY
+    BEGIN TRANSACTION;
+    UPDATE dbo.Businesses SET CategoryId = -1 WHERE Id = 1;
+    ROLLBACK TRANSACTION;
+    THROW 50000, N'Yabancı anahtar kontrolü başarısız.', 1;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+    IF ERROR_NUMBER() <> 547 THROW;
+    PRINT N'Geçersiz kategori ataması reddedildi.';
+END CATCH;
 ```
