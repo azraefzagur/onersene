@@ -17,8 +17,40 @@ CITIES = DEMO_DATA["cities"]
 
 
 def search_text(value):
-    folded = unicodedata.normalize("NFKD", value.casefold().replace("ı", "i"))
+    """Normalize text for case- and accent-insensitive Turkish searches."""
+    value = value.casefold().replace("ı", "i")
+    folded = unicodedata.normalize("NFKD", value)
     return "".join(char for char in folded if not unicodedata.combining(char))
+
+
+def positive_integer(values, name, default=None):
+    if values and len(values) > 1:
+        raise ValueError(name)
+    raw = (values or [None])[0]
+    if raw is None:
+        return default
+    if not raw or raw.strip() != raw:
+        raise ValueError(name)
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise ValueError(name)
+    if value < 1:
+        raise ValueError(name)
+    return value
+
+def matches_business(business, category_id, term):
+    if category_id is not None and str(business["categoryId"]) != category_id:
+        return False
+    if term:
+        searchable = " ".join((
+            business["name"],
+            business["categoryName"],
+            business["address"],
+        ))
+        if term not in search_text(searchable):
+            return False
+    return True
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -28,31 +60,34 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(body)
 
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path
-        query = parse_qs(parsed.query)
+        query = parse_qs(parsed.query, keep_blank_values=True)
         if path.startswith("/api/"):
             if path == "/api/categories":
                 return self.send_json(200, CATEGORIES)
             if path in ("/api/businesses", "/api/businesses/search"):
-                items = BUSINESSES
-                category_id = query.get("categoryId", [None])[0]
+                try:
+                    category_id = positive_integer(query.get("categoryId"), "categoryId")
+                    page = positive_integer(query.get("page"), "page", 1)
+                    size = positive_integer(query.get("pageSize"), "pageSize", 12)
+                except ValueError as error:
+                    field = str(error)
+                    return self.send_json(400, {"message": f"{field} parametresi pozitif bir tam sayı olmalıdır.", "field": field})
                 if category_id is not None:
-                    items = [b for b in items if str(b["categoryId"]) == category_id]
+                    category_id = str(category_id)
+                    if category_id not in {str(category["id"]) for category in CATEGORIES}:
+                        return self.send_json(404, {"message": "Kategori bulunamadı"})
                 term = search_text((query.get("q") or query.get("search") or [""])[0].strip())
-                if term:
-                    items = [b for b in items if term in search_text(b["name"] + " " + b["categoryName"] + " " + b["address"])]
+                size = min(100, size)
+                items = [b for b in BUSINESSES if matches_business(b, category_id, term)]
                 if path.endswith("/search"):
                     total = len(items)
-                    try:
-                        page = max(1, int(query.get("page", [1])[0]))
-                        size = min(100, max(1, int(query.get("pageSize", [12])[0])))
-                    except ValueError:
-                        return self.send_json(400, {"message": "Geçersiz sayfalama"})
                     start = (page - 1) * size
                     return self.send_json(200, {"items": items[start:start + size], "total": total})
                 return self.send_json(200, items)
@@ -96,7 +131,18 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
-        self.send_json(501, {"message": "Bu özellik için gerçek backend gerekli"})
+        body = json.dumps(
+            {"message": "Bu özellik için gerçek backend gerekli"},
+            ensure_ascii=False,
+        ).encode("utf-8")
+        self.send_response(405)
+        self.send_header("Allow", "GET")
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
 
     do_PUT = do_POST
     do_DELETE = do_POST
