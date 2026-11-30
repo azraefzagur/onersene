@@ -76,7 +76,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(401, {"message": "Oturum açılmadı"})
             return self.send_json(404, {"message": "Bu API demo sunucusunda bulunmuyor"})
 
-        public_files = {"/app.js", "/discovery.js", "/i18n.js", "/style.css", "/index.html", "/brand-logo-light.png", "/brand-logo-dark.png"}
+        public_files = {"/app.js", "/discovery.js", "/discovery-map.js", "/i18n.js", "/style.css", "/index.html", "/brand-logo-light.png", "/brand-logo-dark.png"}
         spa_routes = {"/", "/auth", "/categories", "/campaigns", "/business-detail", "/profile", "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns", "/menu"}
         if path in public_files:
             file_path = ROOT / path.lstrip("/")

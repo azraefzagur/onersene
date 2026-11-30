@@ -1,8 +1,26 @@
 /* First-stage discovery UI. The later-stage screens remain in app.js for future work. */
 (() => {
     const app = document.getElementById("app");
-    const ISTANBUL = [29.001, 41.045];
-    const state = { categories: [], businesses: [], map: null, popup: null, markers: new Map(), selectedId: null, request: 0 };
+    const state = { categories: [], businesses: [], selectedId: null, request: 0 };
+    const discoveryMap = window.DiscoveryMap?.create({
+        containerId: "discovery-map",
+        messageId: "discovery-map-message"
+    }) || {
+        render() {
+            this.setMessage("Harita yüklenemedi. İşletmeleri soldaki listeden inceleyebilirsiniz.");
+            return false;
+        },
+        selectBusiness() {},
+        resetView() {},
+        locateUser() {},
+        setMessage(message) {
+            const element = document.getElementById("discovery-map-message");
+            if (!element) return;
+            element.textContent = message || "";
+            element.hidden = !message;
+        },
+        clear() {}
+    };
     const symbols = {
         home: "⌂", categories: "▦", search: "⌕", pin: "⌖",
         cafe: "☕", restaurant: "🍽", market: "▣", pharmacy: "+", star: "★"
@@ -52,16 +70,6 @@
         app.innerHTML = `<div class="app-shell">${topbar()}${content}${nav(active)}</div>`;
     }
 
-    function clearMap() {
-        state.popup?.remove();
-        state.popup = null;
-        if (state.map) {
-            state.map.remove();
-            state.map = null;
-        }
-        state.markers.clear();
-    }
-
     function queryState() {
         const params = new URLSearchParams(location.search);
         return {
@@ -82,6 +90,11 @@
             restaurant: symbols.restaurant, coffee: symbols.cafe,
             cart: symbols.market, medical: symbols.pharmacy
         })[category.mapIcon] || symbols.pin;
+    }
+
+    function businessIcon(business) {
+        const category = state.categories.find(item => item.id === business.categoryId);
+        return category ? categoryIcon(category) : symbols.pin;
     }
 
     function categoryControls(current, isCategoryPage) {
@@ -155,76 +168,21 @@
         }
     }
 
-    function mapMessage(message) {
-        const element = document.getElementById("discovery-map-message");
-        if (!element) return;
-        element.textContent = message;
-        element.hidden = !message;
-    }
-
-    function initMap(items) {
-        clearMap();
-        if (!window.maplibregl) {
-            mapMessage("Harita yüklenemedi. İşletmeleri soldaki listeden inceleyebilirsiniz.");
-            return;
-        }
-        try {
-            state.map = new maplibregl.Map({
-                container: "discovery-map",
-                style: "https://tiles.openfreemap.org/styles/positron",
-                center: ISTANBUL,
-                zoom: 12.5
-            });
-            state.map.on("error", () => {
-                if (state.map && !state.map.isStyleLoaded()) {
-                    mapMessage("Harita döşemeleri yüklenemedi. İşletme listesi kullanılabilir.");
-                }
-            });
-            state.map.on("load", () => mapMessage(""));
-            for (const business of items) {
-                const category = state.categories.find(item => item.id === business.categoryId);
-                const pin = document.createElement("button");
-                pin.type = "button";
-                pin.className = "discovery-pin";
-                pin.title = business.name;
-                pin.setAttribute("aria-label", business.name + " işletmesini seç");
-                pin.textContent = category ? categoryIcon(category) : symbols.pin;
-                pin.addEventListener("click", () => selectBusiness(business.id));
-                const marker = new maplibregl.Marker({ element: pin, anchor: "bottom" })
-                    .setLngLat([business.longitude, business.latitude]).addTo(state.map);
-                state.markers.set(business.id, { marker, pin });
-            }
-        } catch (error) {
-            clearMap();
-            mapMessage("Harita açılamadı. İşletmeleri soldaki listeden inceleyebilirsiniz.");
-        }
-    }
-
     function selectBusiness(id) {
         const business = state.businesses.find(item => item.id === id);
         if (!business) return;
         state.selectedId = id;
         document.querySelectorAll(".discovery-card").forEach(card =>
             card.classList.toggle("selected", Number(card.dataset.businessId) === id));
-        for (const [markerId, entry] of state.markers) {
-            entry.pin.classList.toggle("selected", markerId === id);
-        }
         document.querySelector(`.discovery-card[data-business-id="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-        if (state.map) {
-            state.map.flyTo({ center: [business.longitude, business.latitude], zoom: 14, essential: true });
-            state.popup?.remove();
-            state.popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 28 })
-                .setLngLat([business.longitude, business.latitude])
-                .setText(business.name)
-                .addTo(state.map);
-        }
+        discoveryMap.selectBusiness(business);
     }
 
     async function renderDiscovery(isCategoryPage) {
         const request = ++state.request;
         const filters = queryState();
         state.selectedId = null;
-        clearMap();
+        discoveryMap.clear();
         shell(discoveryLayout(isCategoryPage, filters), isCategoryPage ? "categories" : "home");
         try {
             const params = new URLSearchParams();
@@ -244,12 +202,15 @@
                 document.createRange().createContextualFragment(categoryControls(filters.categoryId, isCategoryPage))
             );
             setResults(businesses);
-            initMap(businesses);
+            discoveryMap.render(businesses, {
+                getIcon: businessIcon,
+                onSelect: selectBusiness
+            });
         } catch (error) {
             if (request !== state.request) return;
             state.businesses = [];
             setResults([], error);
-            mapMessage("İşletmeler yüklenemedi. Listeyi tekrar deneyin.");
+            discoveryMap.setMessage("İşletmeler yüklenemedi. Listeyi tekrar deneyin.");
         }
     }
 
@@ -275,7 +236,7 @@
 
     async function renderDetail() {
         const request = ++state.request;
-        clearMap();
+        discoveryMap.clear();
         const returnTo = history.state?.returnTo || "/";
         const idText = new URLSearchParams(location.search).get("id");
         const id = Number(idText);
@@ -302,7 +263,7 @@
 
     function renderSoon() {
         ++state.request;
-        clearMap();
+        discoveryMap.clear();
         const names = {
             "/auth": "Giriş ve kayıt", "/profile": "Profil", "/profile.html": "Profil",
             "/business-profile": "İşletme paneli", "/business-campaigns": "Kampanya yönetimi",
@@ -366,26 +327,11 @@
             return;
         }
         if (event.target.closest("[data-reset-map]")) {
-            state.map?.flyTo({ center: ISTANBUL, zoom: 12.5, essential: true });
-            mapMessage("");
+            discoveryMap.resetView();
             return;
         }
         if (event.target.closest("[data-locate]")) {
-            if (!navigator.geolocation) {
-                mapMessage("Konum kullanılamıyor. İstanbul örnek görünümü açık.");
-                return;
-            }
-            navigator.geolocation.getCurrentPosition(
-                position => {
-                    state.map?.flyTo({ center: [position.coords.longitude, position.coords.latitude], zoom: 12.5, essential: true });
-                    mapMessage("Örnek işletmeler İstanbul'dadır. İstanbul'a dön düğmesiyle tekrar görebilirsiniz.");
-                },
-                () => {
-                    state.map?.flyTo({ center: ISTANBUL, zoom: 12.5, essential: true });
-                    mapMessage("Konum izni verilmedi. İstanbul örnek görünümü açık.");
-                },
-                { timeout: 8000 }
-            );
+            discoveryMap.locateUser();
         }
     });
 
