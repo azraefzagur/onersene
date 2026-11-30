@@ -5,7 +5,7 @@ from http.server import ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from server import Handler
+from server import Handler, search_text
 
 
 class DemoApiTests(unittest.TestCase):
@@ -64,6 +64,52 @@ class DemoApiTests(unittest.TestCase):
             urlopen(self.base + "/api/businesses/999")
         self.assertEqual(error.exception.code, 404)
         error.exception.close()
+
+    def test_invalid_filters_and_pagination_are_rejected(self):
+        for path in (
+            "/api/businesses?categoryId=abc",
+            "/api/businesses/search?page=0",
+            "/api/businesses/search?pageSize=-1",
+        ):
+            with self.subTest(path=path):
+                with self.assertRaises(HTTPError) as error:
+                    urlopen(self.base + path)
+                self.assertEqual(error.exception.code, 400)
+                error.exception.close()
+
+        for path in (
+            "/api/businesses?categoryId=",
+            "/api/businesses?categoryId=1&categoryId=2",
+            "/api/businesses/search?page=1.5",
+            "/api/businesses/search?pageSize=0",
+        ):
+            with self.subTest(path=path):
+                with self.assertRaises(HTTPError) as error:
+                    urlopen(self.base + path)
+                self.assertEqual(error.exception.code, 400)
+                payload = json.load(error.exception)
+                self.assertIn("message", payload)
+                self.assertIn("field", payload)
+                error.exception.close()
+
+        with self.assertRaises(HTTPError) as error:
+            urlopen(self.base + "/api/businesses?categoryId=999")
+        self.assertEqual(error.exception.code, 404)
+        error.exception.close()
+
+    def test_unknown_api_routes_return_json_404(self):
+        for path in ("/api/businesses/not-an-id", "/api/unknown"):
+            with self.subTest(path=path):
+                with self.assertRaises(HTTPError) as error:
+                    urlopen(self.base + path)
+                self.assertEqual(error.exception.code, 404)
+                self.assertIn("message", json.load(error.exception))
+                error.exception.close()
+
+    def test_search_normalization_handles_turkish_i_and_accents(self):
+        self.assertEqual(search_text("İSTANBUL"), "istanbul")
+        self.assertEqual(search_text("IŞIK"), "isik")
+        self.assertEqual(search_text("Çarşı"), "carsi")
 
     def test_discovery_map_module_is_served_before_discovery_script(self):
         with urlopen(self.base + "/discovery-map.js") as response:
