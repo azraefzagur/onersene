@@ -1,0 +1,187 @@
+/* Discovery map module: encapsulates MapLibre lifecycle, markers, popup, and geolocation. */
+(() => {
+    const ISTANBUL = [29.001, 41.045];
+    const DEFAULT_ZOOM = 12.5;
+    const SELECT_ZOOM = 14;
+    const DEFAULT_STYLE = "https://tiles.openfreemap.org/styles/positron";
+
+    function create(options = {}) {
+        const containerId = options.containerId || "discovery-map";
+        const messageId = options.messageId || "discovery-map-message";
+        const defaultCenter = options.defaultCenter || ISTANBUL;
+        const defaultZoom = options.defaultZoom ?? DEFAULT_ZOOM;
+        const selectZoom = options.selectZoom ?? SELECT_ZOOM;
+        const styleUrl = options.styleUrl || DEFAULT_STYLE;
+
+        let map = null;
+        let popup = null;
+        let markers = new Map();
+        let selectedId = null;
+        let generation = 0;
+
+        function setMessage(message) {
+            const element = document.getElementById(messageId);
+            if (!element) return;
+            element.textContent = message || "";
+            element.hidden = !message;
+        }
+
+        function clearMarkers() {
+            for (const entry of markers.values()) {
+                entry.marker.remove();
+            }
+            markers.clear();
+        }
+
+        function clear() {
+            generation += 1;
+            selectedId = null;
+            popup?.remove();
+            popup = null;
+            clearMarkers();
+            if (map) {
+                map.remove();
+                map = null;
+            }
+        }
+
+        function syncSelectionHighlight(id) {
+            selectedId = id ?? null;
+            for (const [markerId, entry] of markers) {
+                entry.pin.classList.toggle("selected", markerId === selectedId);
+            }
+        }
+
+        function setBusinesses(items, { getIcon, onSelect } = {}) {
+            clearMarkers();
+            popup?.remove();
+            popup = null;
+            selectedId = null;
+            if (!map || !window.maplibregl) return;
+
+            for (const business of items) {
+                const pin = document.createElement("button");
+                pin.type = "button";
+                pin.className = "discovery-pin";
+                pin.title = business.name;
+                pin.setAttribute("aria-label", business.name + " işletmesini seç");
+                pin.textContent = typeof getIcon === "function" ? getIcon(business) : "⌖";
+                if (typeof onSelect === "function") {
+                    pin.addEventListener("click", () => onSelect(business.id));
+                }
+                const marker = new window.maplibregl.Marker({ element: pin, anchor: "bottom" })
+                    .setLngLat([business.longitude, business.latitude])
+                    .addTo(map);
+                markers.set(business.id, { marker, pin, business });
+            }
+        }
+
+        function render(items, handlers = {}) {
+            clear();
+            const currentGeneration = generation;
+            if (!window.maplibregl) {
+                setMessage("Harita yüklenemedi. İşletmeleri soldaki listeden inceleyebilirsiniz.");
+                return false;
+            }
+            if (!document.getElementById(containerId)) {
+                return false;
+            }
+            try {
+                map = new window.maplibregl.Map({
+                    container: containerId,
+                    style: styleUrl,
+                    center: defaultCenter,
+                    zoom: defaultZoom
+                });
+                map.on("error", () => {
+                    if (currentGeneration !== generation) return;
+                    if (map && !map.isStyleLoaded()) {
+                        setMessage("Harita döşemeleri yüklenemedi. İşletme listesi kullanılabilir.");
+                    }
+                });
+                map.on("load", () => {
+                    if (currentGeneration !== generation) return;
+                    setMessage("");
+                });
+                setBusinesses(items, handlers);
+                return true;
+            } catch (error) {
+                clear();
+                setMessage("Harita açılamadı. İşletmeleri soldaki listeden inceleyebilirsiniz.");
+                return false;
+            }
+        }
+
+        function selectBusiness(business) {
+            if (!business) {
+                syncSelectionHighlight(null);
+                popup?.remove();
+                popup = null;
+                return;
+            }
+            syncSelectionHighlight(business.id);
+            if (!map || !window.maplibregl) return;
+
+            map.flyTo({
+                center: [business.longitude, business.latitude],
+                zoom: selectZoom,
+                essential: true
+            });
+            popup?.remove();
+            popup = new window.maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 28 })
+                .setLngLat([business.longitude, business.latitude])
+                .setText(business.name)
+                .addTo(map);
+        }
+
+        function resetView() {
+            map?.flyTo({ center: defaultCenter, zoom: defaultZoom, essential: true });
+            setMessage("");
+        }
+
+        function locateUser() {
+            const currentGeneration = generation;
+            if (!navigator.geolocation) {
+                setMessage("Konum kullanılamıyor. İstanbul örnek görünümü açık.");
+                return;
+            }
+            navigator.geolocation.getCurrentPosition(
+                position => {
+                    if (currentGeneration !== generation) return;
+                    map?.flyTo({
+                        center: [position.coords.longitude, position.coords.latitude],
+                        zoom: defaultZoom,
+                        essential: true
+                    });
+                    setMessage("Örnek işletmeler İstanbul'dadır. İstanbul'a dön düğmesiyle tekrar görebilirsiniz.");
+                },
+                () => {
+                    if (currentGeneration !== generation) return;
+                    map?.flyTo({ center: defaultCenter, zoom: defaultZoom, essential: true });
+                    setMessage("Konum izni verilmedi. İstanbul örnek görünümü açık.");
+                },
+                { timeout: 8000 }
+            );
+        }
+
+        function getMarkerCount() {
+            return markers.size;
+        }
+
+        return {
+            render,
+            setBusinesses,
+            selectBusiness,
+            resetView,
+            locateUser,
+            setMessage,
+            clear,
+            getMarkerCount
+        };
+    }
+
+    window.DiscoveryMap = {
+        ISTANBUL,
+        create
+    };
+})();

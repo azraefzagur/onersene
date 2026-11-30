@@ -65,6 +65,21 @@ class DemoApiTests(unittest.TestCase):
         self.assertEqual(error.exception.code, 404)
         error.exception.close()
 
+    def test_discovery_map_module_is_served_before_discovery_script(self):
+        with urlopen(self.base + "/discovery-map.js") as response:
+            self.assertEqual(response.status, 200)
+            self.assertIn("application/javascript", response.headers["Content-Type"])
+            map_script = response.read().decode("utf-8")
+        self.assertIn("window.DiscoveryMap", map_script)
+
+        with urlopen(self.base + "/") as response:
+            html = response.read().decode("utf-8")
+        map_pos = html.find("discovery-map.js")
+        discovery_pos = html.find("discovery.js")
+        self.assertNotEqual(map_pos, -1)
+        self.assertNotEqual(discovery_pos, -1)
+        self.assertLess(map_pos, discovery_pos)
+
 
 if __name__ == "__main__":
     unittest.main()
