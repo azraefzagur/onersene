@@ -240,7 +240,7 @@
             ${favorite ? '<span class="list-favorite">Grubun favorisi</span>' : ""}
             ${business ? `<p>${escapeHtml(business.categoryName)} · ${escapeHtml(business.address)}</p>
                 <a href="${detailUrl(item.businessId)}" data-nav>İşletme detayını gör</a>` : ""}
-            ${!readOnly && item.addedByName ? `<p>Ekleyen: ${escapeHtml(item.addedByName)}</p>` : ""}
+            ${!readOnly ? `<p>Ekleyen: ${escapeHtml(item.addedByName || "Silinmiş kullanıcı")}</p>` : ""}
             ${canEdit ? `<form class="list-form" data-list-note>
                 <label>Liste notu <textarea name="note" maxlength="500" rows="2">${escapeHtml(item.note)}</textarea></label>
                 <button class="saved-control list-button" type="submit" aria-label="Notu kaydet">Notu kaydet</button>
