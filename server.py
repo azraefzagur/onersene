@@ -7,6 +7,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import account_api
+
 ROOT = Path(__file__).resolve().parent
 PORT = int(os.environ.get("PORT", "5050"))
 
@@ -67,6 +69,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path
+        if account_api.dispatch(self, path, BUSINESSES):
+            return
         query = parse_qs(parsed.query, keep_blank_values=True)
         if path.startswith("/api/"):
             if path == "/api/categories":
@@ -131,6 +135,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
+        if account_api.dispatch(self, urlparse(self.path).path, BUSINESSES):
+            return
         body = json.dumps(
             {"message": "Bu özellik için gerçek backend gerekli"},
             ensure_ascii=False,
