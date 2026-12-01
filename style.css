@@ -6469,3 +6469,48 @@ body.menu-modal-open {
     font-size: 12px;
     font-weight: 700;
 }
+
+.feedback-card,
+.feedback-profile {
+    margin: 12px 16px;
+    padding: 12px;
+    color: var(--text-primary);
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-primary);
+    border-radius: 12px;
+    overflow-wrap: anywhere;
+}
+
+.feedback-card[hidden] {
+    display: none;
+}
+
+.feedback-card h2 {
+    margin: 0 0 8px;
+    font-size: 16px;
+}
+
+.feedback-detail {
+    margin-top: 12px;
+}
+
+.feedback-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 8px 0;
+}
+
+.feedback-message {
+    margin: 6px 0;
+    font-size: 13px;
+}
+
+.feedback-message:empty {
+    margin: 0;
+}
+
+.feedback-message[role="alert"] {
+    color: var(--danger-text);
+}

@@ -310,7 +310,11 @@
             if (!button || button.disabled) return;
             confirmation.textContent = "";
             try {
-                await store.setStatus(id, button.dataset.savedStatus ?? null);
+                const status = button.dataset.savedStatus ?? null;
+                await store.setStatus(id, status);
+                if (status === "visited" || status === "favorite") {
+                    store.recordVisit(id, "manual").catch(error => { errorMessage.textContent = error.message; });
+                }
                 if (button === remove) statusButtons[0].focus({ preventScroll: true });
             } catch (error) {
                 errorMessage.textContent = error.message;

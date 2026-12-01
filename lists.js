@@ -394,7 +394,7 @@
                 ${place ? `<h2>${escapeHtml(place.name)}</h2>` : ""}
                 <p>${escapeHtml(data.reason)}</p>
                 ${place ? `<div class="list-actions"><a href="${detailUrl(place.id)}" data-nav>İşletme detayını gör</a>
-                    <a href="https://www.google.com/maps/dir/?api=1&amp;destination=${escapeHtml(place.latitude)},${escapeHtml(place.longitude)}"
+                    <a data-visit-directions="${place.id}" href="https://www.google.com/maps/dir/?api=1&amp;destination=${escapeHtml(place.latitude)},${escapeHtml(place.longitude)}"
                         target="_blank" rel="noopener noreferrer">Yol tarifi al</a>
                     ${button("Başka öner", "data-list-another", seen.length >= 50)}</div>` : ""}
             </section>`;

@@ -163,6 +163,7 @@
                     <p class="saved-message" data-save-alert role="alert">${store.isAvailable() ? "" : store.unavailableMessage}</p>
                     <button type="button" class="discovery-clear" data-clear-filters ${filters.categoryId || filters.q || filters.savedOnly ? "" : "hidden"}>Filtreleri temizle</button>
                 </div>
+                <section class="feedback-card" data-feedback-prompt role="region" aria-label="Gittin mi?" hidden></section>
                 <div class="discovery-results" id="discovery-results" aria-live="polite">
                     <p class="discovery-status">İşletmeler yükleniyor…</p>
                 </div>
@@ -267,6 +268,7 @@
         discoveryItems = null;
         discoveryMap.clear();
         shell(discoveryLayout(isCategoryPage, filters), isCategoryPage ? "categories" : "home");
+        leaveAccount = window.OnerseneFeedback.mountPrompt(document.querySelector("[data-feedback-prompt]"));
         try {
             const params = new URLSearchParams();
             if (filters.categoryId) params.set("categoryId", filters.categoryId);
@@ -309,8 +311,9 @@
                         <p>${escapeHtml(business.description)}</p>
                         <p><strong>Adres:</strong> ${escapeHtml(business.address)}</p>
                         <a class="primary-button" href="/?categoryId=${business.categoryId}" data-nav>Haritada keşfet</a>
-                        <a class="saved-control saved-directions" href="https://www.google.com/maps/dir/?api=1&amp;destination=${escapeHtml(business.latitude)},${escapeHtml(business.longitude)}" target="_blank" rel="noopener noreferrer">Yol tarifi al</a>
+                        <a class="saved-control saved-directions" data-visit-directions="${business.id}" href="https://www.google.com/maps/dir/?api=1&amp;destination=${escapeHtml(business.latitude)},${escapeHtml(business.longitude)}" target="_blank" rel="noopener noreferrer">Yol tarifi al</a>
                         <section class="saved-detail" data-saved-detail aria-label="Mekân kaydı"></section>
+                        <section class="feedback-detail" data-feedback-detail aria-label="Mekânı değerlendir"></section>
                     </div>
                 </article>
             </div>
@@ -336,7 +339,9 @@
             if (!business || business.id !== id) throw new Error("Geçersiz işletme yanıtı");
             if (request !== state.request) return;
             shell(detailContent(business, returnTo));
-            leaveAccount = window.OnerseneAccount.mountDetail(document.querySelector("[data-saved-detail]"), business.id);
+            const leaveDetail = window.OnerseneAccount.mountDetail(document.querySelector("[data-saved-detail]"), business.id);
+            const leaveFeedback = window.OnerseneFeedback.mountDetail(document.querySelector("[data-feedback-detail]"), business.id);
+            leaveAccount = () => { leaveDetail(); leaveFeedback(); };
         } catch (error) {
             if (request === state.request) showDetailError("İşletme yüklenemedi. Lütfen tekrar deneyin.", returnTo, true);
         }
