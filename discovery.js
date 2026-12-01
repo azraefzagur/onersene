@@ -438,6 +438,11 @@
                 ? window.OnerseneLists.renderList() : window.OnerseneLists.renderShared();
             return;
         }
+        if (location.pathname === "/privacy") {
+            ++state.request;
+            discoveryMap.clear();
+            return window.OnerseneAccount.renderPrivacy();
+        }
         if (location.pathname === "/auth") {
             ++state.request;
             discoveryMap.clear();

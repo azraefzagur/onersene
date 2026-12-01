@@ -83,7 +83,7 @@ PUBLIC_FILES = {
 
 SPA_ROUTES = (
     "/", "/auth", "/categories", "/campaigns", "/business-detail", "/profile",
-    "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns", "/menu", "/lists", "/shared",
+    "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns", "/menu", "/lists", "/shared", "/privacy",
 )
 
 
