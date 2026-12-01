@@ -373,6 +373,7 @@
                     <p class="discovery-status">İşletmeler yükleniyor…</p>
                 </div>
                 <div data-profile-history></div>
+                <section class="insights-panel" data-insights-profile aria-label="Önersene seni nasıl tanıyor?"></section>
             </div>
         </main>`, "profile");
 
@@ -402,7 +403,7 @@
                 <button type="button" class="saved-control" data-account-logout aria-label="Çıkış yap">Çıkış yap</button>
                 <p class="saved-message" data-logout-error role="alert"></p>
             </section>
-            <section class="account-profile-panel" aria-label="Tercihler">
+            <section class="account-profile-panel" aria-label="Tercihler" id="account-preferences" tabindex="-1">
                 <h2>Tercihler</h2>
                 <div data-profile-preferences></div>
             </section>`;
@@ -500,13 +501,15 @@
         const unsubscribe = store.subscribe(sync);
         const leaveLists = window.OnerseneLists.mountProfile(page.querySelector("[data-profile-lists]"));
         const leaveHistory = window.OnerseneFeedback.mountHistory(page.querySelector("[data-profile-history]"));
+        const leaveInsights = window.OnerseneFeedback.mountInsights(page.querySelector("[data-insights-profile]"));
         return () => {
             unsubscribe();
             leaveLists();
             leaveHistory();
+            leaveInsights();
             controller.abort();
         };
     }
 
-    window.OnerseneAccount = { mountDetail, renderProfile, renderAuth, topControl, topNotices };
+    window.OnerseneAccount = { mountDetail, renderProfile, renderAuth, topControl, topNotices, preferenceChoices };
 })();
