@@ -368,6 +368,14 @@ def update_vote(db, list_id, business_id, user_id, add):
     return 204, None
 
 
+def remove_membership(db, list_id, user_id):
+    args = (list_id, user_id)
+    removed = db.execute("DELETE FROM list_members WHERE list_id = ? AND user_id = ?", args)
+    if removed.rowcount:
+        db.execute("DELETE FROM list_votes WHERE list_id = ? AND user_id = ?", args)
+        touch(db, list_id)
+
+
 def list_response(db, operation, args, user_id, body, businesses, query):
     if operation == "list_all":
         return 200, list_all(db, user_id)
@@ -382,10 +390,10 @@ def list_response(db, operation, args, user_id, body, businesses, query):
     if operation == "leave":
         if role == "owner":
             raise ApiError(409, "Liste sahibi listeden ayrılamaz")
-        db.execute("DELETE FROM list_members WHERE list_id = ? AND user_id = ?", (list_id, user_id))
+        remove_membership(db, list_id, user_id)
         return 204, None
     if operation == "remove_member":
-        db.execute("DELETE FROM list_members WHERE list_id = ? AND user_id = ?", (list_id, args[1]))
+        remove_membership(db, list_id, args[1])
         return 204, None
     if operation == "suggest":
         return 200, suggest(db, list_id, user_id, query, businesses)
