@@ -4,7 +4,7 @@
 
 ## Çalıştırma
 
-Python 3 ile proje kökünde:
+Python 3.9 veya üzeriyle proje kökünde:
 
 ```powershell
 py server.py
@@ -38,13 +38,13 @@ Oturum açmadan kaydedilen mekânlar tarayıcıda saklanır. Giriş veya kayıt 
 
 ## SQLite veritabanı
 
-Hesap özelliği, `hashlib.scrypt` ve SQLite JSON işlevleri bulunan Python 3 gerektirir. Örneğin bu işlevleri sağlayan Python 3.12 ile `python3 server.py` çalıştırılabilir. macOS'teki Xcode Python'u `hashlib.scrypt` sağlamıyorsa komutu uyumlu bir Python ile çalıştırın. Python paketi kurulumu gerekmez.
+Hesap özelliği Python 3.9 ve üzerinde paket kurmadan çalışır. macOS ve Linux'ta `python3 server.py` ile başlatabilirsiniz.
 
 Veritabanı, ihtiyaç duyulduğunda `var/onersene.db` yolunda oluşturulur. `ONERSENE_DB` ile farklı bir dosya seçilebilir. Örneğin macOS/Linux'ta `ONERSENE_DB=/tmp/onersene-deneme.db PORT=5099 python3 server.py` ayrı bir demo veritabanı kullanır. Şema sürümü numaralı migrasyonlarla otomatik yönetilir.
 
 ## Güvenlik
 
-Şifreler rastgele salt ile scrypt kullanılarak özetlenir. Oturum çerezi `HttpOnly` ve `SameSite=Lax` özelliklerini taşır, veritabanında ise token'ın SHA-256 özeti tutulur. HTTPS altında çerez için `ONERSENE_SECURE_COOKIE=1` ayarlanabilir. Durum değiştiren hesap istekleri `X-Onersene-Request: 1` başlığını gerektirir. Kayıt ve başarısız giriş denemeleri hız sınırlamasına tabidir.
+Şifreler rastgele salt ile özetlenir. `hashlib.scrypt` varsa scrypt, yoksa 600.000 yinelemeli PBKDF2-SHA256 kullanılır. Daha önce scrypt ile oluşturulan bir hesaba giriş için scrypt desteği olan bir Python gerekir. Oturum çerezi `HttpOnly` ve `SameSite=Lax` özelliklerini taşır, veritabanında ise token'ın SHA-256 özeti tutulur. HTTPS altında çerez için `ONERSENE_SECURE_COOKIE=1` ayarlanabilir. Durum değiştiren hesap istekleri `X-Onersene-Request: 1` başlığını gerektirir. Kayıt ve başarısız giriş denemeleri hız sınırlamasına tabidir.
 
 ## Test
 
