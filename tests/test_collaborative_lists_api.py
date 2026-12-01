@@ -134,3 +134,22 @@ class CollaborativeListsTests(ListApiCase):
         self.assertEqual(self.request("DELETE", path + "/items/2", cookie=owner)[0], 204)
         with sqlite3.connect(self.db_path) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM list_votes").fetchone()[0], 0)
+
+    def test_leaving_and_removal_delete_only_members_own_votes_in_that_list(self):
+        _, owner, editor_user, editor, path, tokens = self.setup_list()
+        other = self.create_list(owner, "İkinci liste")
+        for target in (path, other):
+            self.enable(owner, target)
+            token = self.request("GET", target, cookie=owner)[1]["editToken"]
+            self.join(token, editor)
+            self.add_item(editor, target, 1)
+            for cookie in (owner, editor):
+                self.assertEqual(self.request("POST", target + "/items/1/vote", cookie=cookie)[0], 201)
+        self.assertEqual(self.request("DELETE", path + "/members/me", cookie=editor)[0], 204)
+        self.assertEqual(self.request("GET", path, cookie=owner)[1]["items"][0]["votes"], 1)
+        self.assertEqual(self.request("GET", other, cookie=owner)[1]["items"][0]["votes"], 2)
+        self.join(tokens["editToken"], editor)
+        self.assertEqual(self.request("POST", path + "/items/1/vote", cookie=editor)[0], 201)
+        self.assertEqual(self.request("DELETE", f"{path}/members/{editor_user['id']}", cookie=owner)[0], 204)
+        self.assertEqual(self.request("GET", path, cookie=owner)[1]["items"][0]["votes"], 1)
+        self.assertEqual(self.request("GET", other, cookie=owner)[1]["items"][0]["votes"], 2)
