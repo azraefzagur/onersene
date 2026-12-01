@@ -205,6 +205,13 @@
     function listMap(prefix) {
         const messageId = prefix + "-message";
         const map = window.DiscoveryMap?.create({ containerId: prefix + "-map", messageId });
+        const message = document.getElementById(messageId);
+        const fallback = "Harita açılamadı. Mekânları aşağıdaki listeden inceleyebilirsiniz.";
+        const normalize = () => {
+            if (!message.hidden && message.textContent !== fallback) message.textContent = fallback;
+        };
+        const observer = new MutationObserver(normalize);
+        observer.observe(message, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
         let started = false;
         return {
             show(items) {
@@ -212,14 +219,15 @@
                     ({ ...item.business, id: item.businessId }));
                 const onSelect = id => document.querySelector(`[data-list-item="${id}"]`)?.scrollIntoView({ block: "nearest" });
                 if (started) map.setBusinesses(businesses, { onSelect });
-                else if (map) started = map.render(businesses, { onSelect });
                 else {
-                    const message = document.getElementById(messageId);
-                    message.textContent = "Harita yüklenemedi. Listeyi incelemeye devam edebilirsin.";
-                    message.hidden = false;
+                    started = map?.render(businesses, { onSelect }) || false;
+                    if (!started) {
+                        message.hidden = false;
+                        normalize();
+                    }
                 }
             },
-            clear() { map?.clear(); }
+            clear() { observer.disconnect(); map?.clear(); }
         };
     }
 
@@ -257,12 +265,12 @@
         })).join("")}</ul>` : "<p>Bu listede henüz mekân yok.</p>";
     }
 
-    function pageFrame(marker, prefix) {
+    function pageFrame(marker, prefix, active = "profile") {
         shell(`<main class="content-page list-page"><div class="list-wrap" ${marker}>
             <div data-list-heading><p>Liste yükleniyor…</p></div>
             <p class="list-message" role="alert" data-list-error></p>
             <div data-list-content hidden>${mapSection(prefix)}<div data-list-items></div></div>
-        </div></main>`, "profile");
+        </div></main>`, active);
         return document.querySelector("[" + marker + "]");
     }
 
@@ -530,7 +538,7 @@
     }
 
     function renderShared() {
-        const page = pageFrame("data-shared-page", "list-shared");
+        const page = pageFrame("data-shared-page", "list-shared", "shared");
         const map = listMap("list-shared");
         const heading = page.querySelector("[data-list-heading]");
         const content = page.querySelector("[data-list-content]");
