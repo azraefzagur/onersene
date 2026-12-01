@@ -6602,3 +6602,89 @@ body.menu-modal-open {
     gap: 6px;
     padding: 6px 0;
 }
+
+.privacy-wrap {
+    box-sizing: border-box;
+    width: min(100%, 720px);
+    margin: 0 auto;
+    padding: 24px 16px 110px;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.privacy-wrap h2,
+.privacy-wrap p {
+    margin: 12px 0;
+}
+
+.privacy-note,
+.privacy-panel {
+    padding: 12px;
+    color: var(--text-primary);
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-primary);
+    border-radius: 12px;
+}
+
+.privacy-panel {
+    margin: 12px 0;
+}
+
+.privacy-notice {
+    margin: 8px 0;
+    color: var(--text-secondary);
+}
+
+.privacy-notice a {
+    color: var(--accent-hover);
+    text-decoration: underline;
+}
+
+.privacy-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.privacy-danger {
+    color: var(--danger-text);
+}
+
+.privacy-dialog {
+    box-sizing: border-box;
+    width: min(calc(100% - 24px), 460px);
+    max-height: 90vh;
+    padding: 16px;
+    color: var(--text-primary);
+    background: var(--surface-primary);
+    border: 1px solid var(--border-primary);
+    border-radius: 14px;
+}
+
+.privacy-dialog::backdrop {
+    background: var(--overlay, rgba(0, 0, 0, 0.55));
+}
+
+.privacy-delete-form {
+    display: grid;
+    gap: 10px;
+}
+
+.privacy-delete-form ul {
+    padding-inline-start: 20px;
+}
+
+.privacy-delete-form label {
+    display: grid;
+    gap: 4px;
+}
+
+.privacy-delete-form input {
+    width: 100%;
+    min-height: 42px;
+    padding: 8px;
+    color: var(--text-primary);
+    background: var(--input-background);
+    border: 1px solid var(--input-border);
+    border-radius: 8px;
+}

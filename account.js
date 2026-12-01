@@ -176,6 +176,7 @@
                     ${authField("password", "Şifre", "password", registering ? "new-password" : "current-password",
                         registering ? 'minlength="8" maxlength="128"' : "")}
                     ${registering ? '<p class="account-password-rules" id="account-password-rules" aria-live="polite"></p>' : ""}
+                    ${registering ? '<p class="privacy-notice">Hesap oluşturarak <a href="/privacy" data-nav>Gizlilik bilgilendirmesini</a> okuduğunu kabul edersin.</p>' : ""}
                     <p class="saved-message" data-auth-error role="alert"></p>
                     <button class="saved-control" type="submit" aria-label="${title}">${title}</button>
                 </form>`;
@@ -355,6 +356,136 @@
         </li>`;
     }
 
+    function renderPrivacy() {
+        shell(`<main class="content-page privacy-page"><article class="privacy-wrap" aria-labelledby="privacy-title">
+            <p class="privacy-note"><strong>Bu metin demo amaçlıdır ve hukuki inceleme gerektirir.</strong></p>
+            <h1 id="privacy-title">Gizlilik bilgilendirmesi</h1>
+            <h2>Hangi veriler tutulur?</h2>
+            <p>Hesapsız kullanımda kayıtlı mekânlar, notlar, ziyaretler, değerlendirmeler, gizlenen mekânlar ve kapatılan kartlar tarayıcıda saklanır. Tema tercihi de bu tarayıcıda tutulur.</p>
+            <p>Oturum açtığında adın, e-posta adresin, kayıtlı mekânların, tercihlerin, listelerin, üyeliklerin, oyların ve geçmişin uygulamayı çalıştıran makinedeki yerel SQLite veritabanında saklanır. Bu bilgiler oturum açmak, kayıtlarını cihazlar arasında kullanmak, liste paylaşmak ve geçmişini göstermek için kullanılır.</p>
+            <h2>Konum, şifre ve çerez</h2>
+            <p>Konum izni isteğe bağlıdır. Uygulama konumunu sunucuda saklamaz ve erişim günlüğüne yazmaz. Yol tarifi bağlantıları Google Haritalar’da açılır.</p>
+            <p>Şifren rastgele salt ile özetlenir. Uygulama yalnızca oturum için <code>HttpOnly</code> ve <code>SameSite=Lax</code> bir çerez kullanır.</p>
+            <h2>Verilerine erişim, düzeltme ve silme</h2>
+            <p>Profil’den kayıtlarını ve tercihlerini görebilir ve düzenleyebilirsin. Hesap adı ve e-postası için bu demoda düzenleme ekranı bulunmuyor.</p>
+            <p>Profil’deki <strong>Gizlilik ve veriler</strong> bölümünden verilerini JSON olarak indirebilir, hesabını silebilir veya bu tarayıcıdaki yerel verileri temizleyebilirsin. Hesabını sildiğinde başkalarının ortak listelerine eklediğin mekânlar, ekleyen adı kaldırılarak listede kalır.</p>
+            <a class="saved-control" href="/profile" data-nav>Profil’e dön</a>
+        </article></main>`, "privacy");
+    }
+
+    function mountPrivacy(panel) {
+        let current;
+        let active = true;
+
+        function sync() {
+            const user = store.currentUser();
+            if (user === current) return;
+            current = user;
+            panel.innerHTML = `<h2 tabindex="-1">Gizlilik ve veriler</h2>
+                <p class="privacy-notice"><a href="/privacy" data-nav>Gizlilik bilgilendirmesi</a></p>
+                <div class="privacy-actions">
+                    ${user ? `<button class="saved-control" type="button" data-export-data>Verilerimi indir</button>
+                        <button class="saved-control privacy-danger" type="button" data-delete-account>Hesabımı sil</button>` : ""}
+                    <button class="saved-control" type="button" data-clear-browser>Bu tarayıcıdaki yerel verileri sil</button>
+                </div>
+                <p class="feedback-message" role="alert"></p><p class="feedback-message" role="status"></p>
+                ${user ? `<dialog class="privacy-dialog" aria-labelledby="privacy-delete-title">
+                    <form class="privacy-delete-form">
+                        <h3 id="privacy-delete-title">Hesabımı sil</h3>
+                        <p>Bu işlem geri alınamaz.</p>
+                        <ul>
+                            <li>Hesabın, tüm oturumların, kayıtların ve tercihlerin silinir.</li>
+                            <li>Listelerin, üyeliklerin, oyların, ziyaretlerin ve değerlendirmelerin silinir.</li>
+                            <li>Başkalarının ortak listelerine eklediğin mekânlar, adın kaldırılarak kalır.</li>
+                        </ul>
+                        <label>Şifren <input type="password" name="password" autocomplete="current-password"
+                            required maxlength="128" autofocus></label>
+                        <p class="feedback-message" role="alert"></p>
+                        <div class="privacy-actions">
+                            <button class="saved-control privacy-danger" type="submit">Hesabı kalıcı olarak sil</button>
+                            <button class="saved-control" type="button" data-cancel-delete>Vazgeç</button>
+                        </div>
+                    </form>
+                </dialog>` : ""}`;
+
+            const clear = panel.querySelector("[data-clear-browser]");
+            const error = panel.querySelector("[role=alert]");
+            const status = panel.querySelector("[role=status]");
+            clear.onclick = () => {
+                if (!confirm("Bu tarayıcıdaki yerel kayıtlar ve geçmiş silinecek. Hesabındaki kayıtlar ve tema tercihin kalacak. Devam edilsin mi?")) return;
+                error.textContent = status.textContent = "";
+                try {
+                    store.clearLocalData();
+                    status.textContent = "Bu tarayıcıdaki yerel veriler silindi.";
+                } catch (failure) { error.textContent = failure.message; }
+            };
+            if (!user) return;
+
+            const download = panel.querySelector("[data-export-data]");
+            download.onclick = async () => {
+                download.disabled = true;
+                error.textContent = status.textContent = "";
+                try {
+                    const data = await store.exportData();
+                    if (!active || !download.isConnected) return;
+                    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+                    const link = document.createElement("a");
+                    link.href = url;
+                    link.download = "onersene-verilerim.json";
+                    document.body.append(link);
+                    link.click();
+                    link.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    status.textContent = "Verilerin indirmeye hazırlandı.";
+                } catch (failure) { error.textContent = failure.message; }
+                finally { download.disabled = false; }
+            };
+
+            const dialog = panel.querySelector("dialog");
+            const trigger = panel.querySelector("[data-delete-account]");
+            const form = dialog.querySelector("form");
+            const password = form.elements.password;
+            const problem = form.querySelector("[role=alert]");
+            const cancel = form.querySelector("[data-cancel-delete]");
+            const submit = form.querySelector('[type="submit"]');
+            let busy = false;
+            trigger.onclick = () => dialog.showModal();
+            cancel.onclick = () => dialog.close();
+            dialog.addEventListener("cancel", event => {
+                if (busy) event.preventDefault();
+            });
+            dialog.addEventListener("close", () => {
+                form.reset();
+                problem.textContent = "";
+                trigger.focus({ preventScroll: true });
+            });
+            form.addEventListener("submit", async event => {
+                event.preventDefault();
+                if (busy) return;
+                busy = true;
+                problem.textContent = "";
+                submit.disabled = cancel.disabled = password.disabled = true;
+                try {
+                    await store.deleteAccount(password.value);
+                    if (!active || store.currentUser()) return;
+                    panel.querySelector("h2")?.focus({ preventScroll: true });
+                    panel.querySelector("[role=status]").textContent = "Hesabın ve verilerin silindi";
+                } catch (failure) {
+                    problem.textContent = failure.message;
+                    password.disabled = false;
+                    password.focus();
+                } finally {
+                    busy = false;
+                    submit.disabled = cancel.disabled = password.disabled = false;
+                }
+            });
+        }
+
+        sync();
+        const unsubscribe = store.subscribe(sync);
+        return () => { active = false; unsubscribe(); };
+    }
+
     function renderProfile() {
         shell(`<main class="content-page account-page">
             <div class="account-wrap">
@@ -374,6 +505,7 @@
                 </div>
                 <div data-profile-history></div>
                 <section class="insights-panel" data-insights-profile aria-label="Önersene seni nasıl tanıyor?"></section>
+                <section class="privacy-panel" data-profile-privacy aria-label="Gizlilik ve veriler"></section>
             </div>
         </main>`, "profile");
 
@@ -502,14 +634,16 @@
         const leaveLists = window.OnerseneLists.mountProfile(page.querySelector("[data-profile-lists]"));
         const leaveHistory = window.OnerseneFeedback.mountHistory(page.querySelector("[data-profile-history]"));
         const leaveInsights = window.OnerseneFeedback.mountInsights(page.querySelector("[data-insights-profile]"));
+        const leavePrivacy = mountPrivacy(page.querySelector("[data-profile-privacy]"));
         return () => {
             unsubscribe();
             leaveLists();
             leaveHistory();
             leaveInsights();
+            leavePrivacy();
             controller.abort();
         };
     }
 
-    window.OnerseneAccount = { mountDetail, renderProfile, renderAuth, topControl, topNotices, preferenceChoices };
+    window.OnerseneAccount = { mountDetail, renderProfile, renderAuth, renderPrivacy, topControl, topNotices, preferenceChoices };
 })();

@@ -2,6 +2,7 @@
 (() => {
     const key = "onersene_local_v1";
     const hintKey = "onersene_signup_hint_dismissed";
+    const delayKey = "onersene_feedback_delay_minutes";
     const expiredMessage = "Oturumun sona erdi, tekrar giriş yap";
     const importError = "Kayıtların aktarılamadı, daha sonra tekrar denenecek";
     const statuses = Object.freeze({
@@ -178,7 +179,8 @@
         if (event.key !== null && event.key !== key && event.key !== hintKey) return;
         try {
             if (event.storageArea !== localStorage) return;
-            if (event.key !== key) hintDismissed ||= localStorage.getItem(hintKey) === "1";
+            if (event.key !== key) hintDismissed = localStorage.getItem(hintKey) === "1";
+            if (event.key === null || (event.key === key && event.newValue === null)) hintShown = false;
             if (event.key !== hintKey) {
                 const next = readData();
                 if (Object.keys(data.saved).length < 3 && Object.keys(next.saved).length >= 3) hintShown = true;
@@ -190,13 +192,13 @@
         notify("history");
     });
 
-    function clearSession(message) {
+    function clearSession(message, error = true) {
         generation++;
         user = null;
         serverSaved = {};
         serverHidden.clear();
         pending.clear();
-        notice = message ? { text: message, error: true } : null;
+        notice = message ? { text: message, error } : null;
         notify();
     }
 
@@ -462,7 +464,7 @@
 
     function localDelay() {
         try {
-            const raw = localStorage.getItem("onersene_feedback_delay_minutes");
+            const raw = localStorage.getItem(delayKey);
             if (/^\d{1,4}$/.test(raw || "") && Number(raw) <= 1440) return Number(raw);
         } catch { /* The default delay remains available without storage. */ }
         return 60;
@@ -632,12 +634,33 @@
         });
     }
 
+    async function deleteAccount(password) {
+        if (!user) throw new Error(expiredMessage);
+        const session = generation;
+        await request("DELETE", "/api/me", { password }, session);
+        if (session === generation) clearSession("Hesabın ve verilerin silindi", false);
+    }
+
+    function clearLocalData() {
+        try {
+            for (const name of [key, hintKey, delayKey]) localStorage.removeItem(name);
+        } catch {
+            throw new Error("Tarayıcıdaki yerel veriler silinemedi.");
+        }
+        data = emptyData();
+        hintDismissed = false;
+        hintShown = false;
+        notify("history");
+    }
+
     window.OnerseneStore = {
         statuses, noteLimit, unavailableMessage, getSaved, listSaved, setStatus, setNote,
         isAvailable: () => Boolean(user) || available,
         ready: () => startup,
         currentUser: () => user,
         currentNotice: () => notice,
+        exportData: () => request("GET", "/api/me/export", undefined, user ? generation : undefined),
+        deleteAccount, clearLocalData,
         api: (method, path, body) => request(method, path, body, user ? generation : undefined),
         showSignupHint: () => !user && hintShown && !hintDismissed,
         dismissSignupHint, recordVisit, getFeedbackPrompt, dismissPrompt, sendFeedback, deleteFeedback,
