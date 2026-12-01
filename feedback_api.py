@@ -2,10 +2,11 @@
 
 import os
 import re
+from collections import Counter
 from datetime import datetime, timedelta
 
 import auth
-from account_api import ApiError, NO_SESSION, read_body, send
+from account_api import ApiError, NO_SESSION, get_preferences, read_body, send
 from storage import connect, timestamp, utc_now
 
 ID = r"([1-9][0-9]{0,17})"
@@ -23,12 +24,15 @@ ROUTES = {
     ("POST", "/api/feedback"): "add_feedback",
     ("GET", "/api/me/feedback"): "feedback",
     ("GET", "/api/me/hidden"): "hidden",
+    ("GET", "/api/me/insights"): "insights",
+    ("DELETE", "/api/me/feedback"): "reset_history",
 }
 ITEM_ROUTES = (
     ("POST", re.compile(rf"/api/me/feedback-prompts/{ID}/dismiss"), "dismiss"),
     ("DELETE", re.compile(rf"/api/me/feedback/{ID}"), "delete_feedback"),
     ("PUT", re.compile(rf"/api/me/hidden/{ID}"), "hide"),
     ("DELETE", re.compile(rf"/api/me/hidden/{ID}"), "unhide"),
+    ("DELETE", re.compile(r"/api/me/insights/reasons/([^/]+)"), "forget_reason"),
 )
 
 
@@ -39,7 +43,7 @@ def match_route(method, path):
     for verb, pattern, operation in ITEM_ROUTES:
         match = pattern.fullmatch(path) if method == verb else None
         if match:
-            return operation, int(match[1])
+            return operation, match[1] if operation == "forget_reason" else int(match[1])
     return None
 
 
@@ -181,7 +185,68 @@ def hidden_record(place, created, businesses):
     return {"businessId": place, "createdAt": created, "available": place in businesses}
 
 
+def insights(db, user, businesses):
+    history = feedback_history(db, user, businesses)
+    latest = {}
+    for entry in history:
+        latest.setdefault(entry["businessId"], entry)
+    counters = {1: Counter(), -1: Counter()}
+    for entry in latest.values():
+        polarity = entry["value"]
+        counters[polarity].update(code for code in entry["reasons"] if code in REASONS[polarity])
+
+    def reasons_for(value):
+        ranked = sorted(counters[value].items(), key=lambda entry: (-entry[1], entry[0]))
+        return [{"code": code, "label": REASONS[value][code], "count": count}
+                for code, count in ranked[:5] if count >= 2]
+
+    saved = db.execute("SELECT business_id, status FROM saved_places WHERE user_id = ?", (user,)).fetchall()
+    categories = Counter()
+    names = {}
+    for entry in saved:
+        business = businesses.get(entry["business_id"])
+        if business and entry["status"] == "favorite":
+            category = business["categoryId"]
+            categories[category] += 1
+            names[category] = business["categoryName"]
+    ranked_categories = sorted(categories.items(), key=lambda entry: (-entry[1], entry[0]))
+    visits = db.execute("SELECT COUNT(*) FROM visits WHERE user_id = ?", (user,)).fetchone()[0]
+    return {
+        "likes": reasons_for(1),
+        "dislikes": reasons_for(-1),
+        "favoriteCategories": [{"categoryId": category, "name": names[category], "count": count}
+                               for category, count in ranked_categories[:5]],
+        "preferences": get_preferences(db, user),
+        "totals": {"saved": len(saved), "visits": visits, "feedback": len(history)},
+    }
+
+
+def forget_reason(db, user, code):
+    if not any(code in labels for labels in REASONS.values()):
+        raise ApiError(400, "Geçersiz geri bildirim sebebi", "code")
+    db.execute(
+        """DELETE FROM feedback_reasons WHERE reason_code = ?
+           AND feedback_id IN (SELECT id FROM place_feedback WHERE user_id = ?)""", (code, user),
+    )
+
+
+def reset_history(db, user, body):
+    if body.get("confirm") is not True:
+        raise ApiError(400, "Geçmişi sıfırlamak için onay gerekli", "confirm")
+    db.execute("DELETE FROM place_feedback WHERE user_id = ?", (user,))
+    db.execute("DELETE FROM dismissed_prompts WHERE user_id = ?", (user,))
+    db.execute("DELETE FROM visits WHERE user_id = ?", (user,))
+
+
 def respond(db, operation, identifier, user, body, businesses):
+    if operation == "insights":
+        return 200, insights(db, user, businesses)
+    if operation == "forget_reason":
+        forget_reason(db, user, identifier)
+        return 204, None
+    if operation == "reset_history":
+        reset_history(db, user, body)
+        return 204, None
     if operation == "visit":
         return create_visit(db, user, body, businesses)
     if operation == "visits":
@@ -228,6 +293,8 @@ def handle(handler, route, demo_businesses):
         if handler.command != "GET":
             body = read_body(handler, required=operation in ("visit", "add_feedback"))
             db.execute("BEGIN IMMEDIATE")
+        if operation == "insights":
+            db.execute("BEGIN")
         businesses = {place["id"]: place for place in demo_businesses}
         status, result = respond(db, operation, identifier, user["id"], body, businesses)
     send(handler, status, result)
