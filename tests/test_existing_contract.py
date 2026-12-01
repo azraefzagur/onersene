@@ -77,11 +77,12 @@ PUBLIC_FILES = {
     "/brand-logo-dark.png": "image/png",
     "/saved-store.js": "application/javascript; charset=utf-8",
     "/account.js": "application/javascript; charset=utf-8",
+    "/lists.js": "application/javascript; charset=utf-8",
 }
 
 SPA_ROUTES = (
     "/", "/auth", "/categories", "/campaigns", "/business-detail", "/profile",
-    "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns", "/menu",
+    "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns", "/menu", "/lists", "/shared",
 )
 
 

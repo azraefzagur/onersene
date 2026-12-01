@@ -6311,3 +6311,117 @@ body.menu-modal-open {
         font-size: 12px;
     }
 }
+
+.list-wrap {
+    width: min(100%, 800px);
+    margin: 0 auto;
+    padding: 24px 16px 110px;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.list-wrap h1 {
+    margin: 12px 0;
+}
+
+.list-wrap a,
+.list-profile a {
+    color: var(--accent-hover);
+}
+
+.list-profile,
+.list-detail-control,
+.list-item,
+.list-suggestion {
+    margin: 12px 0;
+    padding: 12px;
+    color: var(--text-primary);
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-primary);
+    border-radius: 12px;
+    overflow-wrap: anywhere;
+}
+
+.list-item p {
+    margin: 6px 0;
+    color: var(--text-secondary);
+}
+
+.list-note {
+    white-space: pre-wrap;
+}
+
+.list-items {
+    padding: 0;
+    list-style: none;
+}
+
+.list-form,
+.list-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: end;
+    margin: 8px 0;
+}
+
+.list-form label {
+    min-width: 0;
+    display: grid;
+    flex: 1 1 160px;
+    gap: 4px;
+}
+
+.list-form input,
+.list-form textarea,
+.list-actions select {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    padding: 8px;
+    color: var(--text-primary);
+    background: var(--input-background);
+    border: 1px solid var(--input-border);
+    border-radius: 8px;
+    font: inherit;
+}
+
+.list-form textarea {
+    resize: vertical;
+}
+
+.list-message {
+    margin: 8px 0;
+    color: var(--text-secondary);
+}
+
+.list-message:empty {
+    margin: 0;
+}
+
+.list-message[role="alert"] {
+    color: var(--danger-text);
+}
+
+.list-map {
+    position: relative;
+    margin-top: 16px;
+}
+
+.list-map-canvas {
+    position: relative;
+    min-height: 260px;
+    height: clamp(260px, 46vh, 420px);
+    overflow: hidden;
+    border: 1px solid var(--border-primary);
+    border-radius: 12px;
+    background: var(--surface-secondary);
+}
+
+.list-map:has(.list-message:not([hidden])) .list-map-canvas:empty {
+    display: none;
+}
+
+.list-suggestion {
+    border-color: var(--accent-primary);
+}
