@@ -332,7 +332,16 @@ def private_response(handler, path, saved_item, business_ids, db, user_id):
     if path == "/api/me/preferences":
         return 200, update_preferences(db, user_id, body)
     if path == "/api/me/import":
-        return 200, import_saved(db, user_id, body, business_ids)
+        from feedback_api import import_history
+
+        db.execute("BEGIN IMMEDIATE")
+        result = import_saved(db, user_id, body, business_ids) if "saved" in body else None
+        history = import_history(db, user_id, body, business_ids)
+        if result is None:
+            if not history:
+                return 200, import_saved(db, user_id, body, business_ids)
+            result = {"imported": 0, "skipped": 0}
+        return 200, {**result, **history}
 
     business_id = int(saved_item[1])
     if business_id not in business_ids:
