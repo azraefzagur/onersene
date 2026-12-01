@@ -78,6 +78,7 @@ PUBLIC_FILES = {
     "/saved-store.js": "application/javascript; charset=utf-8",
     "/account.js": "application/javascript; charset=utf-8",
     "/lists.js": "application/javascript; charset=utf-8",
+    "/feedback.js": "application/javascript; charset=utf-8",
 }
 
 SPA_ROUTES = (

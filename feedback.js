@@ -1,0 +1,215 @@
+/* Visit prompts and private feedback controls. */
+(() => {
+    const store = window.OnerseneStore;
+    const { escapeHtml } = window.OnerseneDiscovery;
+    const reasons = Object.freeze({
+        1: { quiet: "Sessizdi", fast_service: "Hızlı servis", good_price: "Uygun fiyat",
+            view: "Manzara", work_friendly: "Çalışmaya uygun", tasty: "Lezzetliydi" },
+        "-1": { crowded: "Kalabalıktı", expensive: "Pahalı", closed: "Kapalıydı",
+            wrong_info: "Bilgi yanlıştı", slow_service: "Servis yavaş" }
+    });
+
+    function button(label, attributes) {
+        return `<button class="saved-control feedback-button" type="button" ${attributes}>${label}</button>`;
+    }
+
+    function answerForm(panel, place, visitId, onClose) {
+        const isPrompt = visitId != null;
+        const controls = document.createElement("div");
+        controls.innerHTML = `<div class="feedback-actions" role="group" aria-label="Değerlendirme">
+            ${button("👍 Beğendim", 'data-feedback-value="1" aria-pressed="false"')}
+            ${button("👎 Beğenmedim", 'data-feedback-value="-1" aria-pressed="false"')}
+            ${isPrompt ? button("Gitmedim", "data-feedback-dismiss") : ""}
+            ${button("✕ Kapat", "data-feedback-close")}
+        </div>
+        <div data-feedback-reasons hidden></div>
+        <p class="feedback-message" data-feedback-error role="alert"></p>`;
+        panel.append(controls);
+        const options = controls.querySelector("[data-feedback-reasons]");
+        const error = controls.querySelector("[data-feedback-error]");
+        let value;
+        let picked = new Set();
+        let busy = false;
+
+        async function perform(action) {
+            if (busy) return;
+            busy = true;
+            const buttons = [...controls.querySelectorAll("button:not(:disabled)")];
+            buttons.forEach(button => { button.disabled = true; });
+            error.textContent = "";
+            try { await action(); }
+            catch (failure) { error.textContent = failure.message; }
+            finally { busy = false; buttons.forEach(button => { button.disabled = false; }); }
+        }
+
+        controls.addEventListener("click", event => {
+            const target = event.target.closest("button");
+            if (!target || busy) return;
+            if (target.hasAttribute("data-feedback-close") || target.hasAttribute("data-feedback-dismiss")) {
+                return perform(async () => {
+                    if (isPrompt) await store.dismissPrompt(visitId);
+                    onClose(null);
+                });
+            }
+            if (target.dataset.feedbackValue) {
+                value = Number(target.dataset.feedbackValue);
+                picked = new Set();
+                for (const choice of controls.querySelectorAll("[data-feedback-value]")) {
+                    choice.setAttribute("aria-pressed", String(Number(choice.dataset.feedbackValue) === value));
+                }
+                options.hidden = false;
+                options.innerHTML = `<p>Sebepler isteğe bağlıdır. En fazla 5 sebep seçebilirsin.</p>
+                    <div class="feedback-actions">
+                        ${Object.entries(reasons[value]).map(([code, label]) =>
+                            button(label, `data-feedback-reason="${code}" aria-pressed="false"`)).join("")}
+                    </div>
+                    <div class="feedback-actions">
+                        ${button("Gönder", "data-feedback-send")}${button("Geç", "data-feedback-skip")}
+                    </div>`;
+                options.querySelector("button").focus({ preventScroll: true });
+                return;
+            }
+            const code = target.dataset.feedbackReason;
+            if (code) {
+                if (picked.has(code)) picked.delete(code);
+                else if (picked.size < 5) picked.add(code);
+                else { error.textContent = "En fazla 5 sebep seçebilirsin."; return; }
+                error.textContent = "";
+                target.setAttribute("aria-pressed", String(picked.has(code)));
+                return;
+            }
+            if (target.hasAttribute("data-feedback-send") || target.hasAttribute("data-feedback-skip")) {
+                return perform(async () => {
+                    await store.sendFeedback({
+                        businessId: place, value, visitId,
+                        reasons: target.hasAttribute("data-feedback-skip") ? [] : [...picked]
+                    });
+                    onClose(value);
+                });
+            }
+        });
+        return controls.querySelector("button");
+    }
+
+    function thank(panel, businessId, value, after) {
+        panel.innerHTML = '<p class="feedback-message" role="status" tabindex="-1">Teşekkürler, geri bildirimin kaydedildi.</p>';
+        const status = panel.querySelector("[role=status]");
+        if (value === 1 && store.getSaved(businessId)?.status !== "favorite") {
+            panel.insertAdjacentHTML("beforeend", `<div class="feedback-favorite">
+                <p>Favorilerine ekleyelim mi?</p><div class="feedback-actions">
+                    ${button("Ekle", "data-feedback-favorite")}${button("Hayır", "data-feedback-no-favorite")}
+                </div><p class="feedback-message" role="alert"></p></div>`);
+            const offer = panel.querySelector(".feedback-favorite");
+            const add = offer.querySelector("[data-feedback-favorite]");
+            const no = offer.querySelector("[data-feedback-no-favorite]");
+            no.onclick = () => {
+                offer.remove();
+                status.focus({ preventScroll: true });
+                after?.();
+            };
+            add.onclick = async () => {
+                add.disabled = no.disabled = true;
+                try {
+                    await store.setStatus(businessId, "favorite");
+                    offer.remove();
+                    status.textContent = "Teşekkürler, geri bildirimin kaydedildi. Mekân favorilerine eklendi.";
+                    status.focus({ preventScroll: true });
+                    after?.();
+                } catch (failure) {
+                    offer.querySelector("[role=alert]").textContent = failure.message;
+                    add.disabled = no.disabled = false;
+                }
+            };
+            add.focus({ preventScroll: true });
+        } else {
+            status.focus({ preventScroll: true });
+            after?.();
+        }
+    }
+
+    function mountPrompt(panel) {
+        let active = true;
+        let answered = false;
+        let shown;
+        let version = 0;
+        let user = store.currentUser();
+
+        async function load() {
+            const request = ++version;
+            try {
+                const visit = await store.getFeedbackPrompt();
+                if (!active || answered || request !== version || shown?.id === visit?.id) return;
+                shown = visit;
+                panel.hidden = !visit;
+                panel.replaceChildren();
+                if (!visit) return;
+                panel.innerHTML = `<h2>${escapeHtml(visit.businessName)}’ye gittin mi? Nasıldı?</h2>`;
+                answerForm(panel, visit.businessId, visit.id, vote => {
+                    if (!active) return;
+                    answered = true;
+                    if (vote === null) {
+                        panel.hidden = true;
+                        panel.replaceChildren();
+                        document.getElementById("discovery-query")?.focus({ preventScroll: true });
+                    } else {
+                        thank(panel, visit.businessId, vote);
+                    }
+                });
+            } catch { /* The discovery panel remains usable if the prompt is unavailable. */ }
+        }
+
+        const unsubscribe = store.subscribe(change => {
+            const current = store.currentUser();
+            if (current !== user) {
+                user = current;
+                shown = undefined;
+                answered = false;
+                panel.hidden = true;
+                panel.replaceChildren();
+            } else if (change !== "history" || answered || (shown && !store.isHidden(shown.businessId))) {
+                return;
+            }
+            load();
+        });
+        load();
+        return () => { active = false; unsubscribe(); };
+    }
+
+    function mountDetail(panel, id) {
+        panel.innerHTML = `${button("Değerlendir", 'data-open-feedback aria-expanded="false" aria-controls="feedback-detail-form"')}
+            <div id="feedback-detail-form" hidden></div>`;
+        const trigger = panel.querySelector("[data-open-feedback]");
+        const body = panel.querySelector("#feedback-detail-form");
+
+        function close() {
+            body.hidden = true;
+            body.replaceChildren();
+            trigger.setAttribute("aria-expanded", "false");
+            trigger.focus({ preventScroll: true });
+        }
+
+        trigger.onclick = () => {
+            if (!body.hidden) return close();
+            body.hidden = false;
+            body.replaceChildren();
+            trigger.setAttribute("aria-expanded", "true");
+            answerForm(body, id, null, vote => {
+                if (vote === null) close();
+                else thank(body, id, vote);
+            }).focus({ preventScroll: true });
+        };
+        const sync = () => {
+            trigger.disabled = !store.isAvailable();
+            if (trigger.disabled && !body.hidden) close();
+        };
+        sync();
+        return store.subscribe(sync);
+    }
+
+    document.addEventListener("click", event => {
+        const link = event.target.closest("a[data-visit-directions]");
+        if (link) store.recordVisit(Number(link.dataset.visitDirections), "directions").catch(() => {});
+    });
+
+    window.OnerseneFeedback = { reasons, mountPrompt, mountDetail };
+})();
