@@ -6425,3 +6425,47 @@ body.menu-modal-open {
 .list-suggestion {
     border-color: var(--accent-primary);
 }
+
+.list-profile-group {
+    margin-top: 14px;
+}
+
+.list-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+}
+
+.list-member-panel,
+.list-join {
+    margin-top: 12px;
+}
+
+.list-join:empty {
+    margin-top: 0;
+}
+
+.list-members {
+    padding: 0;
+    list-style: none;
+}
+
+.list-members li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0;
+}
+
+.list-favorite {
+    display: inline-block;
+    margin: 6px 0;
+    padding: 3px 8px;
+    color: var(--accent-hover);
+    border: 1px solid var(--border-primary);
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+}
