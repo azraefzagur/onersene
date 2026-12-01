@@ -36,6 +36,12 @@ Harita için MapLibre ve OpenFreeMap, yazı tipi için Google Fonts kullanılır
 
 Oturum açmadan kaydedilen mekânlar tarayıcıda saklanır. Giriş veya kayıt sırasında yerel kayıtlar hesaba aktarılır. Aynı mekân için tarihi daha yeni olan kayıt saklanır. Aktarım başarısız olursa tarayıcıdaki veriler korunur ve bir sonraki açılışta tekrar denenir. Çıkışta hesaptaki veriler sunucuda kalır. Bütçe, ortam ve beslenme tercihleri Profil'de güncellenebilir.
 
+## Listeler ve paylaşım
+
+Profil'deki **Listelerim** bölümünden listelerini oluşturabilir, yeniden adlandırabilir ve silebilirsin. Mekân detayından bir listeye mekân ekleyebilir, liste sayfasında not yazabilir ve sıralamayı değiştirebilirsin. Liste başına en fazla 200 mekân, hesap başına en fazla 50 liste eklenebilir.
+
+Listeler varsayılan olarak gizlidir. **Bağlantıya sahip olanlar** seçildiğinde paylaşım bağlantısını bilen herkes listeyi salt okunur olarak açabilir. Bağlantıyı yenilemek önceki bağlantıyı geçersiz kılar. **Listemden öner** konum izni verilirse en yakın uygun mekânı, aksi durumda en yüksek puanlı uygun mekânı önerir. Konum saklanmaz.
+
 ## SQLite veritabanı
 
 Hesap özelliği Python 3.9 ve üzerinde paket kurmadan çalışır. macOS ve Linux'ta `python3 server.py` ile başlatabilirsiniz.
