@@ -54,6 +54,10 @@ Sahip ve editörler mekânlara oy verebilir. Liste, oy sayısına göre; eşitli
 
 Hesapsız geçmiş ve gizleme tercihleri tarayıcıda saklanır, hesap açıldığında veya giriş yapıldığında aktarılır. Kartın varsayılan gecikmesi 60 dakikadır. Demo sunucusunda `ONERSENE_FEEDBACK_DELAY_MINUTES` ile farklı bir gecikme denenebilir.
 
+## Önersene seni nasıl tanıyor?
+
+Profil'de, mekân başına en son değerlendirmen, favori kategorilerin ve seçtiğin tercihler özetlenir. Bir değerlendirme sebebi en az iki farklı mekânda görüldüğünde özete girer. **Bunu unut** sebebi geçmişteki değerlendirmelerden kaldırır. **Tüm geçmişi sıfırla** ziyaretleri, değerlendirmeleri ve kapatılan kartların kayıtlarını siler. Kaydedilen mekânlar, listeler, tercihler ve gizleme kayıtları kalır. Bu özet keşif sıralamasını değiştirmez.
+
 ## SQLite veritabanı
 
 Hesap özelliği Python 3.9 ve üzerinde paket kurmadan çalışır. macOS ve Linux'ta `python3 server.py` ile başlatabilirsiniz.
