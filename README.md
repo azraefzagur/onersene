@@ -21,15 +21,30 @@ Tarayıcıda [http://127.0.0.1:5050](http://127.0.0.1:5050) adresini açın. Ba�
 - Açık/koyu tema ve şeffaf Önersene logoları.
 - Konum izni verilmezse İstanbul örnek görünümü; harita yüklenmezse kullanılabilir işletme listesi.
 - Hesap açmadan mekânları gitmek istiyorum, gittim veya favorim olarak kaydetme ve kişisel not ekleme.
-- Keşif ekranında sadece kaydedilenleri gösterme, Profil'de kaydedilenleri duruma göre inceleme ve işletme detayından yol tarifi açma. Kayıtlar bu tarayıcıda saklanır.
+- Keşif ekranında sadece kaydedilenleri gösterme, Profil'de kaydedilenleri duruma göre inceleme ve işletme detayından yol tarifi açma.
+- Hesap oluşturma, giriş, çıkış, tarayıcı kayıtlarını hesaba aktarma ve tercihleri düzenleme.
 
 4 kategorideki 13 kurgusal örnek işletme [data/demo.json](data/demo.json) dosyasındadır. API, bu dosyayı [server.py](server.py) aracılığıyla sunar. Filtre örneği: `/api/businesses?categoryId=2&q=kafe`. Arama API'si `/api/businesses/search?q=kafe` yolunda `items` ve `total` alanlarını döndürür.
 
 ## Sınırlar
 
-Bu sürümde gerçek hesap, işletme yönetimi, menü, kampanya oluşturma veya yapay zekâ sohbeti yoktur. Bu sayfalar “Yakında” açıklaması gösterir. Eski [app.js](app.js) ve [i18n.js](i18n.js) sonraki aşamalar için korunur; ilk aşama yalnızca [discovery.js](discovery.js) dosyasını yükler. Türkçe dışında çeviri sunulmaz.
+İşletme yönetimi, menü, kampanya oluşturma ve yapay zekâ sohbeti sayfaları “Yakında” açıklaması gösterir. Eski [app.js](app.js) ve [i18n.js](i18n.js) sonraki aşamalar için korunur. Türkçe dışında çeviri sunulmaz.
 
-Harita için MapLibre ve OpenFreeMap, yazı tipi için Google Fonts kullanılır; bunlar internet bağlantısı gerektirir. Harita yüklenemediğinde arama ve detay akışı çalışmaya devam eder. İşletme verileri kalıcı değildir. Demo API'si desteklenmeyen işlemleri başarılıymış gibi göstermez.
+Harita için MapLibre ve OpenFreeMap, yazı tipi için Google Fonts kullanılır; bunlar internet bağlantısı gerektirir. Harita yüklenemediğinde arama ve detay akışı çalışmaya devam eder. Örnek işletme verileri `data/demo.json` dosyasından okunur. Demo API'si desteklenmeyen işlemleri başarılıymış gibi göstermez.
+
+## Hesap ve kişisel kayıtlar
+
+Oturum açmadan kaydedilen mekânlar tarayıcıda saklanır. Giriş veya kayıt sırasında yerel kayıtlar hesaba aktarılır. Aynı mekân için tarihi daha yeni olan kayıt saklanır. Aktarım başarısız olursa tarayıcıdaki veriler korunur ve bir sonraki açılışta tekrar denenir. Çıkışta hesaptaki veriler sunucuda kalır. Bütçe, ortam ve beslenme tercihleri Profil'de güncellenebilir.
+
+## SQLite veritabanı
+
+Hesap özelliği, `hashlib.scrypt` ve SQLite JSON işlevleri bulunan Python 3 gerektirir. Örneğin bu işlevleri sağlayan Python 3.12 ile `python3 server.py` çalıştırılabilir. macOS'teki Xcode Python'u `hashlib.scrypt` sağlamıyorsa komutu uyumlu bir Python ile çalıştırın. Python paketi kurulumu gerekmez.
+
+Veritabanı, ihtiyaç duyulduğunda `var/onersene.db` yolunda oluşturulur. `ONERSENE_DB` ile farklı bir dosya seçilebilir. Örneğin macOS/Linux'ta `ONERSENE_DB=/tmp/onersene-deneme.db PORT=5099 python3 server.py` ayrı bir demo veritabanı kullanır. Şema sürümü numaralı migrasyonlarla otomatik yönetilir.
+
+## Güvenlik
+
+Şifreler rastgele salt ile scrypt kullanılarak özetlenir. Oturum çerezi `HttpOnly` ve `SameSite=Lax` özelliklerini taşır, veritabanında ise token'ın SHA-256 özeti tutulur. HTTPS altında çerez için `ONERSENE_SECURE_COOKIE=1` ayarlanabilir. Durum değiştiren hesap istekleri `X-Onersene-Request: 1` başlığını gerektirir. Kayıt ve başarısız giriş denemeleri hız sınırlamasına tabidir.
 
 ## Test
 
