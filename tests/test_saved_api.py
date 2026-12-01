@@ -1,6 +1,7 @@
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
+from storage import MIGRATIONS
 from test_auth_api import AccountApiCase, SIGNUP
 
 
@@ -108,4 +109,7 @@ class SavedApiTests(AccountApiCase):
         with ThreadPoolExecutor(max_workers=4) as pool:
             self.assertEqual(list(pool.map(register, range(4))), [201] * 4)
         with sqlite3.connect(self.db_path) as db:
-            self.assertEqual(db.execute("SELECT version FROM schema_version").fetchall(), [(1,)])
+            self.assertEqual(
+                db.execute("SELECT version FROM schema_version ORDER BY version").fetchall(),
+                [(version,) for version, _ in MIGRATIONS],
+            )
