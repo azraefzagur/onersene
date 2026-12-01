@@ -3,11 +3,18 @@
 import json
 import re
 import sqlite3
+from datetime import datetime
 
 import auth
 from storage import connect, timestamp, utc_now
 
 MAX_BODY = 64 * 1024
+STATUSES = {"want", "visited", "favorite"}
+BUDGETS = {"low", "mid", "high"}
+AMBIENCES = {"quiet", "lively", "any"}
+DIETS = {"vegan", "vegetarian", "gluten_free"}
+SAVED_ITEM = re.compile(r"/api/me/saved/([1-9][0-9]{0,18})")
+IMPORT_ID = re.compile(r"[1-9][0-9]{0,18}")
 NO_SESSION = "Oturum açılmadı"
 EMAIL = re.compile(r"[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+", re.ASCII)
 AUTH_ROUTES = {
@@ -161,12 +168,166 @@ def handle_auth(handler, path):
 
 
 def dispatch(handler, path, businesses):
-    if (handler.command, path) not in AUTH_ROUTES:
+    method = handler.command
+    auth_route = (method, path) in AUTH_ROUTES
+    saved_item = SAVED_ITEM.fullmatch(path) if method in ("PUT", "DELETE") else None
+    private_route = saved_item or (method, path) in {
+        ("GET", "/api/me/saved"),
+        ("POST", "/api/me/import"),
+        ("GET", "/api/me/preferences"),
+        ("PUT", "/api/me/preferences"),
+    }
+    if not auth_route and not private_route:
         return False
     try:
         if handler.command != "GET" and handler.headers.get("X-Onersene-Request") != "1":
             raise ApiError(403, "İstek doğrulanamadı")
-        handle_auth(handler, path)
+        if auth_route:
+            handle_auth(handler, path)
+        else:
+            handle_private(handler, path, saved_item, businesses)
     except ApiError as error:
         send(handler, error.status, error.body)
     return True
+
+
+def saved_record(row, business_ids):
+    return {
+        "businessId": row["business_id"],
+        "status": row["status"],
+        "note": row["note"],
+        "updatedAt": row["updated_at"],
+        "available": row["business_id"] in business_ids,
+    }
+
+
+def validate_status(body):
+    status = body.get("status")
+    if not isinstance(status, str) or status not in STATUSES:
+        raise ApiError(400, "Geçersiz kayıt durumu", "status")
+    return status
+
+
+def validate_note(body):
+    message = "Not en fazla 500 karakter olabilir"
+    note = text_field(body, "note", message)
+    if len(note.encode("utf-16-le")) > 1000:
+        raise ApiError(400, message, "note")
+    return note
+
+
+def update_saved(db, user_id, business_id, body, business_ids):
+    status = validate_status(body)
+    note = validate_note(body) if "note" in body else None
+    row = db.execute(
+        """INSERT INTO saved_places (user_id, business_id, status, note, updated_at)
+           VALUES (?, ?, ?, COALESCE(?, ''), ?)
+           ON CONFLICT (user_id, business_id) DO UPDATE SET
+               status = excluded.status, note = COALESCE(?, saved_places.note),
+               updated_at = excluded.updated_at
+           RETURNING business_id, status, note, updated_at""",
+        (user_id, business_id, status, note, timestamp(utc_now()), note),
+    ).fetchone()
+    return saved_record(row, business_ids)
+
+
+def import_saved(db, user_id, body, business_ids):
+    entries = body.get("saved")
+    if not isinstance(entries, dict) or len(entries) > 500:
+        raise ApiError(400, "Tek seferde en fazla 500 mekân kaydı aktarılabilir", "saved")
+    imported = 0
+    for key, record in entries.items():
+        if not IMPORT_ID.fullmatch(key) or int(key) not in business_ids or not isinstance(record, dict):
+            continue
+        try:
+            status = validate_status(record)
+            note = validate_note(record)
+            date = text_field(record, "updatedAt", "Geçersiz kayıt tarihi")
+            when = datetime.fromisoformat(date[:-1] + "+00:00" if date.endswith("Z") else date)
+            if when.tzinfo is None:
+                continue
+            updated_at = timestamp(when)
+        except (ApiError, ValueError, OverflowError):
+            continue
+        result = db.execute(
+            """INSERT INTO saved_places (user_id, business_id, status, note, updated_at)
+               VALUES (?, ?, ?, ?, ?)
+               ON CONFLICT (user_id, business_id) DO UPDATE SET
+                   status = excluded.status, note = excluded.note, updated_at = excluded.updated_at
+               WHERE excluded.updated_at > saved_places.updated_at""",
+            (user_id, int(key), status, note, updated_at),
+        )
+        imported += result.rowcount
+    return {"imported": imported, "skipped": len(entries) - imported}
+
+
+def get_preferences(db, user_id):
+    row = db.execute(
+        "SELECT budget, ambience, diet FROM user_preferences WHERE user_id = ?", (user_id,)
+    ).fetchone()
+    if row is None:
+        return {"budget": None, "ambience": None, "diet": []}
+    return {"budget": row["budget"], "ambience": row["ambience"], "diet": json.loads(row["diet"])}
+
+
+def update_preferences(db, user_id, body):
+    for field, allowed in (("budget", BUDGETS), ("ambience", AMBIENCES)):
+        value = body.get(field)
+        if value is not None and (not isinstance(value, str) or value not in allowed):
+            raise ApiError(400, "Geçersiz tercih", field)
+    if "diet" in body:
+        diet = body["diet"]
+        if not isinstance(diet, list) or any(not isinstance(item, str) or item not in DIETS for item in diet):
+            raise ApiError(400, "Geçersiz beslenme tercihi", "diet")
+        body["diet"] = list(dict.fromkeys(diet))
+    db.execute("BEGIN IMMEDIATE")
+    preferences = get_preferences(db, user_id)
+    preferences.update((field, body[field]) for field in preferences if field in body)
+    db.execute(
+        """INSERT INTO user_preferences (user_id, budget, ambience, diet, updated_at)
+           VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT (user_id) DO UPDATE SET budget = excluded.budget,
+               ambience = excluded.ambience, diet = excluded.diet, updated_at = excluded.updated_at""",
+        (user_id, preferences["budget"], preferences["ambience"],
+         json.dumps(preferences["diet"]), timestamp(utc_now())),
+    )
+    return preferences
+
+
+def private_response(handler, path, saved_item, business_ids, db, user_id):
+    method = handler.command
+    if method == "GET":
+        if path == "/api/me/preferences":
+            return 200, get_preferences(db, user_id)
+        rows = db.execute(
+            "SELECT business_id, status, note, updated_at FROM saved_places WHERE user_id = ? ORDER BY business_id",
+            (user_id,),
+        )
+        return 200, [saved_record(row, business_ids) for row in rows]
+
+    body = read_body(handler, required=method != "DELETE")
+    if path == "/api/me/preferences":
+        return 200, update_preferences(db, user_id, body)
+    if path == "/api/me/import":
+        return 200, import_saved(db, user_id, body, business_ids)
+
+    business_id = int(saved_item[1])
+    if business_id not in business_ids:
+        raise ApiError(404, "İşletme bulunamadı")
+    if method == "PUT":
+        return 200, update_saved(db, user_id, business_id, body, business_ids)
+    db.execute("DELETE FROM saved_places WHERE user_id = ? AND business_id = ?", (user_id, business_id))
+    return 204, None
+
+
+def handle_private(handler, path, saved_item, businesses):
+    token = auth.read_token(handler.headers)
+    if not token:
+        raise ApiError(401, NO_SESSION)
+    with connect() as db:
+        user = auth.session_user(db, token)
+        if not user:
+            raise ApiError(401, NO_SESSION)
+        business_ids = {business["id"] for business in businesses}
+        status, body = private_response(handler, path, saved_item, business_ids, db, user["id"])
+    send(handler, status, body)
