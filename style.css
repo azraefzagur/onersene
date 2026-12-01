@@ -5993,3 +5993,174 @@ body.menu-modal-open {
         scroll-behavior: auto !important;
     }
 }
+
+/* Stage-four: saved, lists, feedback, account */
+.saved-card-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px;
+}
+
+.saved-card-button,
+.saved-control {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 6px 12px;
+    color: var(--text-secondary);
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-primary);
+    border-radius: 10px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 650;
+    text-decoration: none;
+}
+
+.saved-card-button {
+    min-width: 36px;
+    padding: 6px;
+    font-size: 16px;
+}
+
+.saved-card-button:not(:disabled):hover,
+.saved-control:not(:disabled):hover {
+    background: var(--surface-hover);
+}
+
+.saved-card-button[aria-pressed="true"],
+.saved-control[aria-pressed="true"] {
+    color: var(--text-primary);
+    background: var(--surface-hover);
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 1px var(--focus-ring);
+}
+
+.saved-card-button:focus-visible,
+.saved-control:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
+.saved-card-button:disabled,
+.saved-control:disabled {
+    cursor: default;
+    opacity: 0.55;
+}
+
+.saved-filter,
+.saved-directions {
+    margin-top: 10px;
+}
+
+.saved-detail {
+    margin-top: 18px;
+    overflow-wrap: anywhere;
+}
+
+.saved-detail h2 {
+    margin: 0 0 8px;
+    font-size: 16px;
+}
+
+.saved-actions,
+.saved-note-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.saved-note {
+    display: grid;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.saved-note[hidden] {
+    display: none;
+}
+
+.saved-note textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 10px;
+    resize: vertical;
+    font: inherit;
+    color: var(--text-primary);
+    background: var(--input-background);
+    border: 1px solid var(--input-border);
+    border-radius: 10px;
+}
+
+.saved-note-footer {
+    justify-content: space-between;
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.saved-message {
+    margin: 8px 0 0;
+    font-size: 13px;
+}
+
+.saved-message:empty {
+    margin: 0;
+}
+
+.saved-message[role="alert"] {
+    color: var(--danger-text);
+}
+
+.account-wrap {
+    box-sizing: border-box;
+    width: min(100%, 720px);
+    margin: 0 auto;
+    padding: 24px 16px 120px;
+    color: var(--text-primary);
+}
+
+.account-info {
+    margin: 12px 0 16px;
+    padding: 12px;
+    color: var(--text-secondary);
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-primary);
+    border-radius: 10px;
+}
+
+.account-results {
+    margin-top: 16px;
+}
+
+.account-items {
+    display: grid;
+    gap: 10px;
+    padding: 0;
+    list-style: none;
+}
+
+.account-item {
+    display: grid;
+    justify-items: start;
+    gap: 6px;
+    padding: 14px;
+    background: var(--surface-primary);
+    border: 1px solid var(--border-primary);
+    border-radius: 14px;
+    overflow-wrap: anywhere;
+}
+
+.account-item > span {
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.account-note {
+    margin: 0;
+    white-space: pre-wrap;
+}

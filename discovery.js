@@ -1,6 +1,9 @@
 /* First-stage discovery UI. The later-stage screens remain in app.js for future work. */
 (() => {
     const app = document.getElementById("app");
+    const store = window.OnerseneStore;
+    let discoveryItems = null;
+    let leaveAccount = null;
     const state = { categories: [], businesses: [], selectedId: null, request: 0 };
     const discoveryMap = window.DiscoveryMap?.create({
         containerId: "discovery-map",
@@ -74,7 +77,8 @@
         const params = new URLSearchParams(location.search);
         return {
             categoryId: params.get("categoryId") || params.get("id") || "",
-            q: params.get("q") || ""
+            q: params.get("q") || "",
+            savedOnly: params.get("saved") === "1"
         };
     }
 
@@ -82,6 +86,7 @@
         const params = new URLSearchParams();
         if (categoryId) params.set("categoryId", categoryId);
         if (q.trim()) params.set("q", q.trim());
+        if (queryState().savedOnly) params.set("saved", "1");
         return (location.pathname === "/categories" ? "/categories" : "/") + (params.size ? "?" + params : "");
     }
 
@@ -106,17 +111,32 @@
         </div>`;
     }
 
+    function saveButtonLabel(business, entry) {
+        return entry ? business.name + " kaydedildi" : business.name + " işletmesini kaydet";
+    }
+
+    function renderSaveButton(business) {
+        const entry = store.getSaved(business.id);
+        return `<button type="button" class="saved-card-button" data-save-id="${business.id}"
+            aria-label="${escapeHtml(saveButtonLabel(business, entry))}" aria-pressed="${Boolean(entry)}" ${store.isAvailable() ? "" : "disabled"}>
+            <span aria-hidden="true">${store.statuses[entry?.status]?.icon || store.statuses.want.icon}</span>
+        </button>`;
+    }
+
     function businessCard(business) {
         const category = state.categories.find(item => item.id === business.categoryId);
         return `<article class="discovery-card" data-business-id="${business.id}">
-            <button type="button" class="discovery-card-select" data-select-id="${business.id}" aria-label="${escapeHtml(business.name)} işletmesini haritada göster">
-                <span class="discovery-card-icon" aria-hidden="true">${category ? categoryIcon(category) : symbols.pin}</span>
-                <span class="discovery-card-main">
-                    <strong>${escapeHtml(business.name)}</strong>
-                    <span>${escapeHtml(business.categoryName)} · ${escapeHtml(business.address)}</span>
-                </span>
-                <span class="discovery-rating" aria-label="Puan ${escapeHtml(business.rating)}">${symbols.star} ${escapeHtml(business.rating)}</span>
-            </button>
+            <div class="saved-card-row">
+                <button type="button" class="discovery-card-select" data-select-id="${business.id}" aria-label="${escapeHtml(business.name)} işletmesini haritada göster">
+                    <span class="discovery-card-icon" aria-hidden="true">${category ? categoryIcon(category) : symbols.pin}</span>
+                    <span class="discovery-card-main">
+                        <strong>${escapeHtml(business.name)}</strong>
+                        <span>${escapeHtml(business.categoryName)} · ${escapeHtml(business.address)}</span>
+                    </span>
+                    <span class="discovery-rating" aria-label="Puan ${escapeHtml(business.rating)}">${symbols.star} ${escapeHtml(business.rating)}</span>
+                </button>
+                ${renderSaveButton(business)}
+            </div>
             <p>${escapeHtml(business.description)}</p>
             <a class="discovery-detail-link" href="/business-detail?id=${business.id}" data-nav>İşletme detayını gör →</a>
         </article>`;
@@ -137,7 +157,10 @@
                         </div>
                     </form>
                     ${categoryControls(filters.categoryId, isCategoryPage)}
-                    <button type="button" class="discovery-clear" data-clear-filters ${filters.categoryId || filters.q ? "" : "hidden"}>Filtreleri temizle</button>
+                    <button type="button" class="saved-control saved-filter" data-saved-filter
+                        aria-label="Sadece kaydettiklerim" aria-pressed="${filters.savedOnly}">Sadece kaydettiklerim</button>
+                    <p class="saved-message" data-save-alert role="alert">${store.isAvailable() ? "" : store.unavailableMessage}</p>
+                    <button type="button" class="discovery-clear" data-clear-filters ${filters.categoryId || filters.q || filters.savedOnly ? "" : "hidden"}>Filtreleri temizle</button>
                 </div>
                 <div class="discovery-results" id="discovery-results" aria-live="polite">
                     <p class="discovery-status">İşletmeler yükleniyor…</p>
@@ -161,6 +184,8 @@
         if (!container) return;
         if (error) {
             container.innerHTML = `<div class="discovery-status discovery-error" role="alert"><strong>İşletmeler yüklenemedi.</strong><p>Bağlantıyı kontrol edip tekrar deneyin.</p><button type="button" class="outline-button" data-retry>Tekrar dene</button></div>`;
+        } else if (!items.length && queryState().savedOnly) {
+            container.innerHTML = `<p class="discovery-result-count">0 işletme · Örnek veriler</p><div class="discovery-status"><p>Henüz kaydettiğin bir yer yok. Kartlardaki 🔖 düğmesiyle kaydedebilirsin.</p><button type="button" class="outline-button" data-clear-filters>Filtreleri temizle</button></div>`;
         } else if (!items.length) {
             container.innerHTML = `<div class="discovery-status"><strong>Sonuç bulunamadı.</strong><p>Başka bir kelime veya kategori deneyin.</p><button type="button" class="outline-button" data-clear-filters>Filtreleri temizle</button></div>`;
         } else {
@@ -178,10 +203,67 @@
         discoveryMap.selectBusiness(business);
     }
 
+    const mapHandlers = { getIcon: businessIcon, onSelect: selectBusiness };
+
+    function visibleBusinesses() {
+        return queryState().savedOnly
+            ? discoveryItems.filter(item => store.getSaved(item.id))
+            : discoveryItems;
+    }
+
+    function refreshSavedCards() {
+        const alert = document.querySelector("[data-save-alert]");
+        if (!alert) return;
+        alert.textContent = store.isAvailable() ? "" : store.unavailableMessage;
+        if (!discoveryItems) return;
+        const visible = visibleBusinesses();
+        if (visible.length !== state.businesses.length ||
+            visible.some((item, index) => item !== state.businesses[index])) {
+            const focusedId = document.activeElement?.dataset.saveId;
+            state.businesses = visible;
+            if (!visible.some(item => item.id === state.selectedId)) state.selectedId = null;
+            setResults(visible);
+            document.querySelector(`.discovery-card[data-business-id="${state.selectedId}"]`)?.classList.add("selected");
+            discoveryMap.setBusinesses?.(visible, mapHandlers);
+            if (focusedId) {
+                const button = document.querySelector(`[data-save-id="${focusedId}"]`);
+                (button || document.querySelector("[data-saved-filter]"))?.focus({ preventScroll: true });
+            }
+        }
+        const byId = new Map(state.businesses.map(item => [item.id, item]));
+        document.querySelectorAll("[data-save-id]").forEach(button => {
+            const id = Number(button.dataset.saveId);
+            const business = byId.get(id);
+            const entry = store.getSaved(id);
+            button.disabled = !store.isAvailable();
+            button.setAttribute("aria-label", saveButtonLabel(business, entry));
+            button.setAttribute("aria-pressed", String(Boolean(entry)));
+            button.firstElementChild.textContent = store.statuses[entry?.status]?.icon || store.statuses.want.icon;
+        });
+    }
+
+    store.subscribe(refreshSavedCards);
+
+    async function toggleSavedCard(button) {
+        const id = Number(button.dataset.saveId);
+        const entry = store.getSaved(id);
+        if (entry && entry.status !== "want") {
+            navigate("/business-detail?id=" + id, true);
+            return;
+        }
+        const alert = document.querySelector("[data-save-alert]");
+        try {
+            await store.setStatus(id, entry ? null : "want");
+        } catch (error) {
+            alert.textContent = error.message;
+        }
+    }
+
     async function renderDiscovery(isCategoryPage) {
         const request = ++state.request;
         const filters = queryState();
         state.selectedId = null;
+        discoveryItems = null;
         discoveryMap.clear();
         shell(discoveryLayout(isCategoryPage, filters), isCategoryPage ? "categories" : "home");
         try {
@@ -197,15 +279,13 @@
             if (!Array.isArray(categories) || !Array.isArray(businesses)) throw new Error("Geçersiz API yanıtı");
             if (request !== state.request) return;
             state.categories = categories;
-            state.businesses = businesses;
+            discoveryItems = businesses;
+            state.businesses = visibleBusinesses();
             document.querySelector(".discovery-categories")?.replaceWith(
                 document.createRange().createContextualFragment(categoryControls(filters.categoryId, isCategoryPage))
             );
-            setResults(businesses);
-            discoveryMap.render(businesses, {
-                getIcon: businessIcon,
-                onSelect: selectBusiness
-            });
+            setResults(state.businesses);
+            discoveryMap.render(state.businesses, mapHandlers);
         } catch (error) {
             if (request !== state.request) return;
             state.businesses = [];
@@ -228,6 +308,8 @@
                         <p>${escapeHtml(business.description)}</p>
                         <p><strong>Adres:</strong> ${escapeHtml(business.address)}</p>
                         <a class="primary-button" href="/?categoryId=${business.categoryId}" data-nav>Haritada keşfet</a>
+                        <a class="saved-control saved-directions" href="https://www.google.com/maps/dir/?api=1&amp;destination=${escapeHtml(business.latitude)},${escapeHtml(business.longitude)}" target="_blank" rel="noopener noreferrer">Yol tarifi al</a>
+                        <section class="saved-detail" data-saved-detail aria-label="Mekân kaydı"></section>
                     </div>
                 </article>
             </div>
@@ -251,7 +333,9 @@
             if (!response.ok) throw new Error("Sunucu hatası");
             const business = await response.json();
             if (!business || business.id !== id) throw new Error("Geçersiz işletme yanıtı");
+            if (request !== state.request) return;
             shell(detailContent(business, returnTo));
+            leaveAccount = window.OnerseneAccount.mountDetail(document.querySelector("[data-saved-detail]"), business.id);
         } catch (error) {
             if (request === state.request) showDetailError("İşletme yüklenemedi. Lütfen tekrar deneyin.", returnTo, true);
         }
@@ -274,7 +358,15 @@
     }
 
     function route() {
+        leaveAccount?.();
+        leaveAccount = null;
         document.title = "Önersene";
+        if (location.pathname === "/profile" || location.pathname === "/profile.html") {
+            ++state.request;
+            discoveryMap.clear();
+            leaveAccount = window.OnerseneAccount.renderProfile();
+            return;
+        }
         if (location.pathname === "/business-detail") return renderDetail();
         if (location.pathname === "/") return renderDiscovery(false);
         if (location.pathname === "/categories") return renderDiscovery(true);
@@ -289,6 +381,8 @@
         route();
     }
 
+    window.OnerseneDiscovery = { shell, escapeHtml, navigate, categoryIcon };
+
     document.addEventListener("click", event => {
         const link = event.target.closest("a[data-nav], a[data-back]");
         if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.button === 0) {
@@ -299,7 +393,11 @@
         }
         if (event.target.closest("[data-theme-toggle]")) {
             const next = theme() === "dark" ? "light" : "dark";
-            localStorage.setItem("yerbul_theme", next);
+            try {
+                localStorage.setItem("yerbul_theme", next);
+            } catch {
+                // A blocked storage write must not prevent an in-page theme change.
+            }
             document.documentElement.setAttribute("data-theme", next);
             document.documentElement.setAttribute("data-theme-preference", next);
             document.documentElement.style.colorScheme = next;
@@ -313,8 +411,23 @@
             navigate(discoveryUrl(categoryButton.dataset.category, document.getElementById("discovery-query")?.value || ""));
             return;
         }
+        if (event.target.closest("[data-saved-filter]")) {
+            const filters = queryState();
+            const query = document.getElementById("discovery-query")?.value || "";
+            const url = new URL(discoveryUrl(filters.categoryId, query), location.origin);
+            if (filters.savedOnly) url.searchParams.delete("saved");
+            else url.searchParams.set("saved", "1");
+            navigate(url.pathname + url.search);
+            document.querySelector("[data-saved-filter]")?.focus({ preventScroll: true });
+            return;
+        }
         if (event.target.closest("[data-clear-filters]")) {
-            navigate(discoveryUrl("", ""));
+            navigate(location.pathname);
+            return;
+        }
+        const saveButton = event.target.closest("[data-save-id]");
+        if (saveButton) {
+            toggleSavedCard(saveButton);
             return;
         }
         const selectButton = event.target.closest("[data-select-id]");
