@@ -331,6 +331,9 @@ def suggest(db, list_id, user_id, query, businesses):
         (user_id, timestamp(utc_now() - timedelta(days=7))),
     )
     blocked.update(item["business_id"] for item in recent)
+    visits = db.execute("SELECT business_id FROM visits WHERE user_id = ? AND created_at >= ?",
+                        (user_id, timestamp(utc_now() - timedelta(days=7))))
+    blocked.update(row["business_id"] for row in visits)
     candidates = [
         businesses[item["business_id"]] for item in items_for(db, list_id)
         if item["business_id"] in businesses and item["business_id"] not in blocked
