@@ -86,13 +86,15 @@ def public_user(user):
     return {"id": user["id"], "email": user["email"], "displayName": user["display_name"]}
 
 
-def send(handler, status, body=None, cookie=None):
-    if body is not None and cookie is None:
+def send(handler, status, body=None, cookie=None, disposition=None):
+    if body is not None and cookie is None and disposition is None:
         handler.send_json(status, body)
         return
     handler.send_response(status)
     if cookie is not None:
         handler.send_header("Set-Cookie", cookie)
+    if disposition is not None:
+        handler.send_header("Content-Disposition", disposition)
     if body is not None:
         encoded = json.dumps(body, ensure_ascii=False).encode("utf-8")
         handler.send_header("Content-Type", "application/json; charset=utf-8")
@@ -184,18 +186,23 @@ def dispatch(handler, path, businesses):
         ("GET", "/api/me/preferences"),
         ("PUT", "/api/me/preferences"),
     }
+    privacy_route = (method, path) == ("GET", "/api/me/export")
     from feedback_api import handle as handle_feedback, match_route as match_feedback
     from lists_api import handle as handle_list, match_route as match_list
 
     list_route = match_list(method, path) if not auth_route and not private_route else None
     feedback_route = match_feedback(method, path) if not auth_route and not private_route and not list_route else None
-    if not auth_route and not private_route and not list_route and not feedback_route:
+    if not auth_route and not private_route and not list_route and not feedback_route and not privacy_route:
         return False
     try:
         if handler.command != "GET" and handler.headers.get("X-Onersene-Request") != "1":
             raise ApiError(403, "İstek doğrulanamadı")
         if auth_route:
             handle_auth(handler, path)
+        elif privacy_route:
+            from privacy_api import handle as handle_privacy
+
+            handle_privacy(handler, businesses)
         elif list_route:
             handle_list(handler, list_route, businesses)
         elif feedback_route:
