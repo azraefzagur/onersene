@@ -20,13 +20,19 @@ ROUTES = (
     (rf"/api/lists/{ID}/items/{ID}", {"PUT": "update_item", "DELETE": "delete_item"}),
     (rf"/api/lists/{ID}/share/rotate", {"POST": "rotate"}),
     (rf"/api/lists/{ID}/suggest", {"GET": "suggest"}),
+    (rf"/api/lists/{ID}/members/me", {"DELETE": "leave"}),
+    (rf"/api/lists/{ID}/members/{ID}", {"DELETE": "remove_member"}),
 )
 ROUTES = tuple((re.compile(pattern), methods) for pattern, methods in ROUTES)
 
 
 def match_route(method, path):
-    if method == "GET" and path.startswith("/api/shared/") and "/" not in path[len("/api/shared/"):]:
-        return "shared", (path[len("/api/shared/"):],)
+    if path.startswith("/api/shared/"):
+        parts = path[len("/api/shared/"):].split("/")
+        if method == "GET" and len(parts) == 1:
+            return "shared", (parts[0],)
+        if method == "POST" and len(parts) == 2 and parts[1] == "join":
+            return "join", (parts[0],)
     for pattern, methods in ROUTES:
         operation = methods.get(method)
         match = pattern.fullmatch(path) if operation else None
@@ -70,38 +76,88 @@ def summary(row, item_count, role="owner"):
 def list_all(db, user_id):
     rows = db.execute(
         """SELECT lists.*, (SELECT COUNT(*) FROM list_items WHERE list_id = lists.id) AS item_count
-           FROM lists WHERE owner_id = ? ORDER BY updated_at DESC, id DESC""",
-        (user_id,),
+           FROM lists LEFT JOIN list_members AS member ON member.list_id = lists.id AND member.user_id = ?
+           WHERE owner_id = ? OR (is_collaborative = 1 AND member.user_id IS NOT NULL)
+           ORDER BY updated_at DESC, id DESC""",
+        (user_id, user_id),
     )
-    return [summary(row, row["item_count"]) for row in rows]
+    return [summary(row, row["item_count"], "owner" if row["owner_id"] == user_id else "editor")
+            for row in rows]
 
 
 def accessible_list(db, list_id, user_id):
-    row = db.execute("SELECT * FROM lists WHERE id = ? AND owner_id = ?", (list_id, user_id)).fetchone()
+    row = db.execute(
+        """SELECT lists.* FROM lists
+           LEFT JOIN list_members AS member ON member.list_id = lists.id AND member.user_id = ?
+           WHERE lists.id = ? AND
+                 (owner_id = ? OR (is_collaborative = 1 AND member.user_id IS NOT NULL))""",
+        (user_id, list_id, user_id),
+    ).fetchone()
     if not row:
         raise not_found()
-    return row, "owner"
+    return row, "owner" if row["owner_id"] == user_id else "editor"
+
+
+def member_rows(db, row):
+    return db.execute(
+        """SELECT id, display_name, 'owner' AS role FROM users WHERE id = ?
+           UNION ALL
+           SELECT users.id, users.display_name, member.role FROM list_members AS member
+           JOIN users ON users.id = member.user_id WHERE member.list_id = ?""",
+        (row["owner_id"], row["id"]),
+    )
 
 
 def detail(db, row, role, user_id, businesses):
-    items = [item_payload(item, businesses) for item in items_for(db, row["id"])]
+    items = []
+    for item in items_for(db, row["id"]):
+        payload = item_payload(item, businesses)
+        payload["canEdit"] = role == "owner" or item["added_by"] == user_id
+        items.append(payload)
     result = summary(row, len(items), role)
-    result.update(items=items, viewToken=row["view_token"], editToken=row["edit_token"])
+    result["items"] = items
+    result["members"] = [
+        {"userId": member["id"], "displayName": member["display_name"], "role": member["role"]}
+        for member in member_rows(db, row)
+    ]
+    if role == "owner":
+        result.update(viewToken=row["view_token"], editToken=row["edit_token"])
     return result
 
 
 def shared(db, token, businesses):
     row = db.execute(
-        """SELECT lists.id, lists.name, users.display_name FROM lists JOIN users ON users.id = lists.owner_id
-           WHERE view_token = ? AND visibility = 'link'""",
-        (token,),
+        """SELECT lists.id, lists.name, users.display_name,
+                  (is_collaborative = 1 AND edit_token = ?) AS joinable
+           FROM lists JOIN users ON users.id = lists.owner_id
+           WHERE (view_token = ? AND visibility = 'link') OR (edit_token = ? AND is_collaborative = 1)""",
+        (token, token, token),
     ).fetchone()
     if not row:
         raise ApiError(404, PUBLIC_ERROR)
-    return {
+    result = {
         "name": row["name"], "ownerName": row["display_name"],
         "items": [item_payload(item, businesses) for item in items_for(db, row["id"])],
     }
+    if row["joinable"]:
+        result["joinable"] = True
+    return result
+
+
+def join(db, token, user_id):
+    row = db.execute(
+        "SELECT id, owner_id FROM lists WHERE edit_token = ? AND is_collaborative = 1", (token,)
+    ).fetchone()
+    if not row:
+        raise ApiError(404, PUBLIC_ERROR)
+    if row["owner_id"] == user_id:
+        raise ApiError(409, "Zaten bu listenin sahibisin")
+    db.execute(
+        """INSERT INTO list_members (list_id, user_id, role, joined_at) VALUES (?, ?, 'editor', ?)
+           ON CONFLICT (list_id, user_id) DO NOTHING""",
+        (row["id"], user_id, timestamp(utc_now())),
+    )
+    return {"listId": row["id"]}
 
 
 def valid_name(body):
@@ -148,8 +204,13 @@ def create(db, user_id, body):
 def update_list(db, row, body):
     name = valid_name(body) if "name" in body else row["name"]
     visibility = valid_visibility(body) if "visibility" in body else row["visibility"]
-    db.execute("UPDATE lists SET name = ?, visibility = ?, updated_at = ? WHERE id = ?",
-               (name, visibility, timestamp(utc_now()), row["id"]))
+    collaborative = body.get("isCollaborative", bool(row["is_collaborative"]))
+    if type(collaborative) is not bool:
+        raise ApiError(400, "Geçersiz ortak liste ayarı", "isCollaborative")
+    db.execute(
+        "UPDATE lists SET name = ?, visibility = ?, is_collaborative = ?, updated_at = ? WHERE id = ?",
+        (name, visibility, int(collaborative), timestamp(utc_now()), row["id"]),
+    )
     return updated_summary(db, row["id"])
 
 
@@ -278,8 +339,20 @@ def list_response(db, operation, args, user_id, body, businesses, query):
         return 200, list_all(db, user_id)
     if operation == "create":
         return 201, create(db, user_id, body)
+    if operation == "join":
+        return 200, join(db, args[0], user_id)
     list_id = args[0]
     row, role = accessible_list(db, list_id, user_id)
+    if role != "owner" and operation in ("update", "delete", "rotate", "remove_member"):
+        raise not_found()
+    if operation == "leave":
+        if role == "owner":
+            raise ApiError(409, "Liste sahibi listeden ayrılamaz")
+        db.execute("DELETE FROM list_members WHERE list_id = ? AND user_id = ?", (list_id, user_id))
+        return 204, None
+    if operation == "remove_member":
+        db.execute("DELETE FROM list_members WHERE list_id = ? AND user_id = ?", (list_id, args[1]))
+        return 204, None
     if operation == "suggest":
         return 200, suggest(db, list_id, user_id, query, businesses)
     if operation == "detail":
@@ -295,6 +368,8 @@ def list_response(db, operation, args, user_id, body, businesses, query):
         return 201, add_item(db, list_id, user_id, body, businesses)
     business_id = args[1]
     item = find_item(db, list_id, business_id)
+    if role != "owner" and (item["added_by"] != user_id or "position" in body):
+        raise not_found()
     if operation == "update_item":
         return 200, update_item(db, item, body, businesses)
     delete_item(db, list_id, business_id)
@@ -319,6 +394,8 @@ def handle(handler, route, demo_businesses):
     token = auth.read_token(handler.headers)
     if not token:
         raise ApiError(401, NO_SESSION)
+    if operation == "join" and not TOKEN.fullmatch(args[0]):
+        raise ApiError(404, PUBLIC_ERROR)
     with connect() as db:
         user = auth.session_user(db, token)
         if not user:
