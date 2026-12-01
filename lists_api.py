@@ -1,7 +1,10 @@
 """List operations and public sharing for the discovery demo."""
 
+import math
 import re
 import secrets
+from datetime import timedelta
+from urllib.parse import parse_qs, urlparse
 
 import auth
 from account_api import ApiError, NO_SESSION, read_body, send, text_field
@@ -16,6 +19,7 @@ ROUTES = (
     (rf"/api/lists/{ID}/items", {"POST": "add_item"}),
     (rf"/api/lists/{ID}/items/{ID}", {"PUT": "update_item", "DELETE": "delete_item"}),
     (rf"/api/lists/{ID}/share/rotate", {"POST": "rotate"}),
+    (rf"/api/lists/{ID}/suggest", {"GET": "suggest"}),
 )
 ROUTES = tuple((re.compile(pattern), methods) for pattern, methods in ROUTES)
 
@@ -224,13 +228,60 @@ def rotate(db, list_id):
     return {"viewToken": view, "editToken": edit}
 
 
-def list_response(db, operation, args, user_id, body, businesses):
+def coordinates(query):
+    try:
+        lat = float(query.get("lat", [""])[0])
+        lng = float(query.get("lng", [""])[0])
+    except ValueError:
+        return None
+    return (lat, lng) if -90 <= lat <= 90 and -180 <= lng <= 180 else None
+
+
+def distance_to(origin, business):
+    lat, lng = map(math.radians, origin)
+    business_lat, business_lng = map(math.radians, (business["latitude"], business["longitude"]))
+    a = math.sin((business_lat - lat) / 2)**2
+    a += math.cos(lat) * math.cos(business_lat) * math.sin((business_lng - lng) / 2)**2
+    return 6371000 * 2 * math.asin(math.sqrt(min(1, a)))
+
+
+def suggest(db, list_id, user_id, query, businesses):
+    excluded = query.get("exclude", [""])[0].split(",")
+    if len(excluded) > 50:
+        raise ApiError(400, "En fazla 50 işletme hariç tutulabilir", "exclude")
+    blocked = {int(value) for value in excluded if re.fullmatch(ID, value)}
+    recent = db.execute(
+        """SELECT business_id FROM saved_places
+           WHERE user_id = ? AND status IN ('visited', 'favorite') AND updated_at >= ?""",
+        (user_id, timestamp(utc_now() - timedelta(days=7))),
+    )
+    blocked.update(item["business_id"] for item in recent)
+    candidates = [
+        businesses[item["business_id"]] for item in items_for(db, list_id)
+        if item["business_id"] in businesses and item["business_id"] not in blocked
+    ]
+    if not candidates:
+        return {"business": None, "reason": "Bu listede şu an önerebileceğimiz bir yer yok."}
+    origin = coordinates(query)
+    if origin is None:
+        business = max(candidates, key=lambda item: item["rating"])
+        return {"business": business, "reason": "Listendeki en yüksek puanlı yer"}
+    distance, _, business = min(
+        (distance_to(origin, item), index, item) for index, item in enumerate(candidates)
+    )
+    label = f"{round(distance)} m" if distance < 1000 else f"{distance / 1000:.1f} km".replace(".", ",")
+    return {"business": business, "reason": f"Listende sana en yakın yer ({label})"}
+
+
+def list_response(db, operation, args, user_id, body, businesses, query):
     if operation == "list_all":
         return 200, list_all(db, user_id)
     if operation == "create":
         return 201, create(db, user_id, body)
     list_id = args[0]
     row, role = accessible_list(db, list_id, user_id)
+    if operation == "suggest":
+        return 200, suggest(db, list_id, user_id, query, businesses)
     if operation == "detail":
         return 200, detail(db, row, role, user_id, businesses)
     if operation == "update":
@@ -252,6 +303,11 @@ def list_response(db, operation, args, user_id, body, businesses):
 
 def handle(handler, route, demo_businesses):
     operation, args = route
+    query = {}
+    if operation == "suggest":
+        request = urlparse(handler.path)
+        handler.requestline = f"{handler.command} {request.path} {handler.request_version}"
+        query = parse_qs(request.query)
     businesses = {business["id"]: business for business in demo_businesses}
     if operation == "shared":
         token = args[0]
@@ -271,5 +327,5 @@ def handle(handler, route, demo_businesses):
         if handler.command != "GET":
             body = read_body(handler, required=operation in ("create", "update", "add_item", "update_item"))
             db.execute("BEGIN IMMEDIATE")
-        status, result = list_response(db, operation, args, user["id"], body, businesses)
+        status, result = list_response(db, operation, args, user["id"], body, businesses, query)
     send(handler, status, result)
