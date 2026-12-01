@@ -81,6 +81,41 @@ MIGRATIONS = (
             FOREIGN KEY (list_id, business_id) REFERENCES list_items (list_id, business_id) ON DELETE CASCADE
         )""",
     )),
+    (4, (
+        """CREATE TABLE visits (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            business_id INTEGER NOT NULL,
+            source TEXT NOT NULL CHECK (source IN ('directions', 'manual')),
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX visits_by_user ON visits (user_id, created_at)",
+        """CREATE TABLE place_feedback (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            business_id INTEGER NOT NULL,
+            visit_id INTEGER UNIQUE REFERENCES visits(id) ON DELETE SET NULL,
+            value INTEGER NOT NULL CHECK (value IN (1, -1)),
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX feedback_by_user ON place_feedback (user_id, created_at)",
+        """CREATE TABLE feedback_reasons (
+            feedback_id INTEGER NOT NULL REFERENCES place_feedback(id) ON DELETE CASCADE,
+            reason_code TEXT NOT NULL,
+            PRIMARY KEY (feedback_id, reason_code)
+        )""",
+        """CREATE TABLE hidden_businesses (
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            business_id INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, business_id)
+        )""",
+        """CREATE TABLE dismissed_prompts (
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            visit_id INTEGER NOT NULL REFERENCES visits(id) ON DELETE CASCADE,
+            PRIMARY KEY (user_id, visit_id)
+        )""",
+    )),
 )
 
 
