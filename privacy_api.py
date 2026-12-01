@@ -75,14 +75,45 @@ def export_data(db, user, demo_businesses):
     }
 
 
+def delete_account(db, user, password, ip):
+    password_hash, = db.execute("SELECT password_hash FROM users WHERE id = ?", (user["id"],)).fetchone()
+
+    def verify():
+        if not isinstance(password, str) or not 1 <= len(password) <= 128:
+            return False
+        try:
+            return auth.verify_password(password, password_hash)
+        except UnicodeError:
+            return False
+
+    try:
+        allowed = auth.logins.check_login((user["email"], ip), verify)
+    except auth.ScryptUnavailable:
+        raise ApiError(
+            503, "Bu hesap bu Python sürümünde doğrulanamıyor. Python 3.11 veya üzerini kullanın."
+        ) from None
+    if allowed is None:
+        raise ApiError(429, "Çok fazla giriş denemesi. Daha sonra tekrar dene.")
+    if not allowed:
+        raise ApiError(403, "Şifre doğrulanamadı", "password")
+    db.execute("DELETE FROM users WHERE id = ?", (user["id"],))
+
+
 def handle(handler, businesses):
     token = auth.read_token(handler.headers)
     if not token:
         raise ApiError(401, NO_SESSION)
+    deleting = handler.command == "DELETE"
+    body = read_body(handler, required=True) if deleting else None
     with connect() as db:
-        db.execute("BEGIN")
+        db.execute("BEGIN IMMEDIATE" if deleting else "BEGIN")
         user = auth.session_user(db, token)
         if not user:
             raise ApiError(401, NO_SESSION)
-        result = export_data(db, user, businesses)
+        if deleting:
+            delete_account(db, user, body.get("password"), handler.client_address[0])
+        else:
+            result = export_data(db, user, businesses)
+    if deleting:
+        return send(handler, 204, cookie=auth.session_cookie())
     send(handler, 200, result, disposition='attachment; filename="onersene-verilerim.json"')

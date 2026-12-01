@@ -143,6 +143,8 @@ def login(db, body, ip):
         raise ApiError(429, "Çok fazla giriş denemesi. Daha sonra tekrar dene.")
     if not allowed:
         raise ApiError(401, "E-posta veya şifre hatalı")
+    db.execute("DELETE FROM sessions WHERE user_id = ? AND expires_at <= ?",
+               (user["id"], timestamp(utc_now())))
     return public_user(user), auth.create_session(db, user["id"])
 
 
@@ -186,7 +188,7 @@ def dispatch(handler, path, businesses):
         ("GET", "/api/me/preferences"),
         ("PUT", "/api/me/preferences"),
     }
-    privacy_route = (method, path) == ("GET", "/api/me/export")
+    privacy_route = (method, path) in {("GET", "/api/me/export"), ("DELETE", "/api/me")}
     from feedback_api import handle as handle_feedback, match_route as match_feedback
     from lists_api import handle as handle_list, match_route as match_list
 
