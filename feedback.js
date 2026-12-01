@@ -214,10 +214,104 @@
         return store.subscribe(sync);
     }
 
+    function dateLabel(value) {
+        const date = new Date(value);
+        return Number.isFinite(+date) ? date.toLocaleString("tr-TR") : "";
+    }
+
+    function mountHistory(panel) {
+        panel.innerHTML = `<section class="feedback-profile" aria-label="Geçmiş"><h2>Geçmiş</h2>
+            <p class="feedback-message" role="alert" data-history-error></p>
+            <div data-feedback-history aria-live="polite">Geçmiş yükleniyor…</div></section>
+            <section class="feedback-profile" aria-label="Gizlenen mekânlar"><h2>Gizlenen mekânlar</h2>
+                <div data-feedback-hidden aria-live="polite">Gizlenen mekânlar yükleniyor…</div></section>`;
+        const history = panel.querySelector("[data-feedback-history]");
+        const hidden = panel.querySelector("[data-feedback-hidden]");
+        const error = panel.querySelector("[data-history-error]");
+        let user = store.currentUser();
+        let revision = 0;
+        let active = true;
+        let busy = false;
+
+        async function load() {
+            const request = ++revision;
+            try {
+                const [visits, entries, places] = await Promise.all([
+                    store.listVisits(), store.listFeedback(), store.listHidden()
+                ]);
+                if (!active || request !== revision) return;
+                const name = entry => escapeHtml(entry.businessName || "Bu mekân artık listede yok");
+                history.innerHTML = `<h3>Ziyaretler</h3>${visits.length ? `<ul class="feedback-history-items">
+                    ${visits.map(visit => `<li><strong>${name(visit)}</strong>
+                        <span>${visit.source === "directions" ? "Yol tarifi" : "Elle eklendi"} · ${escapeHtml(dateLabel(visit.createdAt))}</span></li>`).join("")}
+                    </ul>` : "<p>Henüz ziyaret kaydın yok.</p>"}
+                    <h3>Değerlendirmeler</h3>${entries.length ? `<ul class="feedback-history-items">
+                    ${entries.map(entry => `<li><strong>${entry.value === 1 ? "👍 Beğendim" : "👎 Beğenmedim"} · ${name(entry)}</strong>
+                        <span>${escapeHtml(dateLabel(entry.createdAt))}</span>
+                        ${entry.reasons.length ? `<span>${escapeHtml(entry.reasons.map(code => reasons[entry.value]?.[code]).filter(Boolean).join(" · "))}</span>` : ""}
+                        ${button("Geri bildirimi sil", `data-delete-feedback="${escapeHtml(entry.id)}"`)}</li>`).join("")}</ul>` :
+                    "<p>Henüz geri bildirimin yok.</p>"}`;
+                hidden.innerHTML = places.length ? `<ul class="feedback-history-items">${places.map(place =>
+                    `<li><strong>${name(place)}</strong>${button("Gizlemeyi kaldır", `data-profile-unhide="${place.businessId}"`)}</li>`).join("")}
+                    </ul>` : "<p>Henüz gizlenen mekân yok.</p>";
+            } catch (failure) {
+                if (!active || request !== revision) return;
+                error.textContent = failure.message;
+                history.innerHTML = button("Tekrar dene", "data-history-retry");
+                hidden.replaceChildren();
+            }
+        }
+
+        panel.addEventListener("click", async event => {
+            const target = event.target.closest("button");
+            if (!target || busy) return;
+            error.textContent = "";
+            if (target.hasAttribute("data-history-retry")) return load();
+            if (!target.hasAttribute("data-delete-feedback") && !target.hasAttribute("data-profile-unhide")) return;
+            if (target.hasAttribute("data-delete-feedback") && !confirm("Bu geri bildirimi silmek istiyor musun?")) return;
+            busy = true;
+            target.disabled = true;
+            const targetSection = target.closest("section");
+            try {
+                if (target.hasAttribute("data-delete-feedback")) {
+                    const id = target.dataset.deleteFeedback;
+                    await store.deleteFeedback(store.currentUser() ? Number(id) : id);
+                } else {
+                    await store.unhide(Number(target.dataset.profileUnhide));
+                }
+                if (!active) return;
+                await load();
+                const next = targetSection.querySelector("button") || targetSection.querySelector("h2");
+                if (next) {
+                    if (next.tagName === "H2") next.tabIndex = -1;
+                    next.focus({ preventScroll: true });
+                }
+            } catch (failure) {
+                if (active) error.textContent = failure.message;
+            } finally {
+                busy = false;
+                target.disabled = false;
+            }
+        });
+
+        const unsubscribe = store.subscribe(change => {
+            const current = store.currentUser();
+            if (current !== user) {
+                user = current;
+                error.textContent = "";
+                history.textContent = "Geçmiş yükleniyor…";
+                hidden.textContent = "Gizlenen mekânlar yükleniyor…";
+                load();
+            } else if (change === "history" && !busy) load();
+        });
+        load();
+        return () => { active = false; unsubscribe(); };
+    }
+
     document.addEventListener("click", event => {
         const link = event.target.closest("a[data-visit-directions]");
         if (link) store.recordVisit(Number(link.dataset.visitDirections), "directions").catch(() => {});
     });
 
-    window.OnerseneFeedback = { reasons, mountPrompt, mountDetail };
+    window.OnerseneFeedback = { reasons, mountPrompt, mountDetail, mountHistory };
 })();

@@ -372,6 +372,7 @@
                 <div class="account-results" data-account-results aria-live="polite">
                     <p class="discovery-status">İşletmeler yükleniyor…</p>
                 </div>
+                <div data-profile-history></div>
             </div>
         </main>`, "profile");
 
@@ -498,9 +499,11 @@
         load();
         const unsubscribe = store.subscribe(sync);
         const leaveLists = window.OnerseneLists.mountProfile(page.querySelector("[data-profile-lists]"));
+        const leaveHistory = window.OnerseneFeedback.mountHistory(page.querySelector("[data-profile-history]"));
         return () => {
             unsubscribe();
             leaveLists();
+            leaveHistory();
             controller.abort();
         };
     }
