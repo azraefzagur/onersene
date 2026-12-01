@@ -20,6 +20,8 @@ Tarayıcıda [http://127.0.0.1:5050](http://127.0.0.1:5050) adresini açın. Ba�
 - İşletme detayı, boş sonuç ve hata durumları.
 - Açık/koyu tema ve şeffaf Önersene logoları.
 - Konum izni verilmezse İstanbul örnek görünümü; harita yüklenmezse kullanılabilir işletme listesi.
+- Hesap açmadan mekânları gitmek istiyorum, gittim veya favorim olarak kaydetme ve kişisel not ekleme.
+- Keşif ekranında sadece kaydedilenleri gösterme, Profil'de kaydedilenleri duruma göre inceleme ve işletme detayından yol tarifi açma. Kayıtlar bu tarayıcıda saklanır.
 
 4 kategorideki 13 kurgusal örnek işletme [data/demo.json](data/demo.json) dosyasındadır. API, bu dosyayı [server.py](server.py) aracılığıyla sunar. Filtre örneği: `/api/businesses?categoryId=2&q=kafe`. Arama API'si `/api/businesses/search?q=kafe` yolunda `items` ve `total` alanlarını döndürür.
 
