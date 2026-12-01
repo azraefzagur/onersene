@@ -63,6 +63,24 @@ MIGRATIONS = (
             PRIMARY KEY (list_id, business_id)
         )""",
     )),
+    (3, (
+        """CREATE TABLE list_members (
+            list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            role TEXT NOT NULL CHECK (role = 'editor'),
+            joined_at TEXT NOT NULL,
+            PRIMARY KEY (list_id, user_id)
+        )""",
+        "CREATE INDEX list_members_by_user ON list_members (user_id, list_id)",
+        """CREATE TABLE list_votes (
+            list_id INTEGER NOT NULL,
+            business_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (list_id, business_id, user_id),
+            FOREIGN KEY (list_id, business_id) REFERENCES list_items (list_id, business_id) ON DELETE CASCADE
+        )""",
+    )),
 )
 
 
