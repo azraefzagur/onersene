@@ -127,9 +127,14 @@ def login(db, body, ip):
     user = db.execute(
         "SELECT id, email, display_name, password_hash FROM users WHERE email = ?", (email,)
     ).fetchone()
-    allowed = auth.logins.check_login(
-        (email, ip), lambda: auth.verify_password(password, user["password_hash"] if user else None)
-    )
+    try:
+        allowed = auth.logins.check_login(
+            (email, ip), lambda: auth.verify_password(password, user["password_hash"] if user else None)
+        )
+    except auth.ScryptUnavailable:
+        raise ApiError(
+            503, "Bu hesap bu Python sürümünde doğrulanamıyor. Python 3.11 veya üzerini kullanın."
+        ) from None
     if allowed is None:
         raise ApiError(429, "Çok fazla giriş denemesi. Daha sonra tekrar dene.")
     if not allowed:
