@@ -116,7 +116,8 @@ def register(db, body):
             (email, password_hash, name, timestamp(utc_now())),
         ).lastrowid
     except sqlite3.IntegrityError as error:
-        if error.sqlite_errorcode != sqlite3.SQLITE_CONSTRAINT_UNIQUE:
+        message = str(error).lower()
+        if "unique" not in message or "users.email" not in message:
             raise
         raise ApiError(409, "Bu e-posta adresi zaten kayıtlı", "email") from None
     return {"id": user_id, "email": email, "displayName": name}, auth.create_session(db, user_id)
@@ -224,14 +225,18 @@ def validate_note(body):
 def update_saved(db, user_id, business_id, body, business_ids):
     status = validate_status(body)
     note = validate_note(body) if "note" in body else None
-    row = db.execute(
+    db.execute(
         """INSERT INTO saved_places (user_id, business_id, status, note, updated_at)
            VALUES (?, ?, ?, COALESCE(?, ''), ?)
            ON CONFLICT (user_id, business_id) DO UPDATE SET
                status = excluded.status, note = COALESCE(?, saved_places.note),
-               updated_at = excluded.updated_at
-           RETURNING business_id, status, note, updated_at""",
+               updated_at = excluded.updated_at""",
         (user_id, business_id, status, note, timestamp(utc_now()), note),
+    )
+    row = db.execute(
+        """SELECT business_id, status, note, updated_at FROM saved_places
+           WHERE user_id = ? AND business_id = ?""",
+        (user_id, business_id),
     ).fetchone()
     return saved_record(row, business_ids)
 

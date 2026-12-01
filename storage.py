@@ -36,9 +36,7 @@ MIGRATIONS = (
             user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
             budget TEXT CHECK (budget IN ('low', 'mid', 'high')),
             ambience TEXT CHECK (ambience IN ('quiet', 'lively', 'any')),
-            diet TEXT NOT NULL CHECK (
-                json_valid(diet) AND json_type(diet) = 'array'
-            ),
+            diet TEXT NOT NULL,
             updated_at TEXT NOT NULL
         )""",
     )),
@@ -85,7 +83,8 @@ def enable_wal(db):
                 raise RuntimeError("SQLite could not enable WAL")
             return
         except sqlite3.OperationalError as error:
-            if error.sqlite_errorcode & 0xff not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+            message = str(error).lower()
+            if "locked" not in message and "busy" not in message:
                 raise
             if time.monotonic() >= deadline:
                 raise
