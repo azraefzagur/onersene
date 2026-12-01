@@ -1,10 +1,12 @@
 import hashlib
+import io
 import json
 import os
 import sqlite3
 import tempfile
 import threading
 import unittest
+from contextlib import contextmanager, nullcontext, redirect_stderr
 from http.cookies import SimpleCookie
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -17,6 +19,16 @@ from server import Handler
 
 PASSWORD = "Workshop123"
 SIGNUP = {"email": " DEMO@example.test ", "password": PASSWORD, "displayName": " Ada "}
+
+
+@contextmanager
+def without_scrypt():
+    with patch.object(hashlib, "scrypt", create=True) as replacement:
+        del hashlib.scrypt
+        try:
+            yield
+        finally:
+            hashlib.scrypt = replacement
 
 
 class AccountApiCase(unittest.TestCase):
@@ -73,7 +85,12 @@ class AccountApiCase(unittest.TestCase):
 
 class AuthApiTests(AccountApiCase):
     def test_register_hashes_password_and_token(self):
-        status, user, headers = self.request("POST", "/api/auth/register", SIGNUP)
+        # Keep this test on the scrypt serialization path even on LibreSSL builds.
+        scrypt = nullcontext() if hasattr(hashlib, "scrypt") else patch.object(
+            hashlib, "scrypt", create=True, return_value=bytes(64)
+        )
+        with scrypt:
+            status, user, headers = self.request("POST", "/api/auth/register", SIGNUP)
         self.assertEqual(status, 201)
         self.assertEqual(user, {"id": 1, "email": "demo@example.test", "displayName": "Ada"})
         cookie = SimpleCookie(headers["Set-Cookie"])["onersene_session"]
@@ -141,3 +158,53 @@ class AuthApiTests(AccountApiCase):
             with self.subTest(field=field):
                 status, body, _ = self.request("POST", path, {**SIGNUP, field: value})
                 self.assertEqual((status, body["field"]), (400, field))
+
+
+    def test_pbkdf2_registration_and_login_without_scrypt(self):
+        with without_scrypt():
+            user, _ = self.signup()
+            with sqlite3.connect(self.db_path) as db:
+                stored, = db.execute("SELECT password_hash FROM users").fetchone()
+            self.assertRegex(stored, r"^pbkdf2_sha256\$600000\$[a-f0-9]{32}\$[a-f0-9]{64}$")
+            _, _, salt, digest = stored.split("$")
+            self.assertEqual(
+                digest,
+                hashlib.pbkdf2_hmac("sha256", PASSWORD.encode(), bytes.fromhex(salt), 600000, 32).hex(),
+            )
+            self.assertEqual(self.request("POST", "/api/auth/login", SIGNUP)[:2], (200, user))
+            incorrect = (401, {"message": "E-posta veya şifre hatalı"})
+            wrong = {**SIGNUP, "password": "Invalid987"}
+            self.assertEqual(self.request("POST", "/api/auth/login", wrong)[:2], incorrect)
+            with patch.object(hashlib, "pbkdf2_hmac", wraps=hashlib.pbkdf2_hmac) as dummy:
+                unknown = {**SIGNUP, "email": "missing@example.test"}
+                self.assertEqual(self.request("POST", "/api/auth/login", unknown)[:2], incorrect)
+                dummy.assert_called_once()
+        self.assertEqual(self.request("POST", "/api/auth/login", SIGNUP)[:2], (200, user))
+
+    def test_existing_scrypt_account_returns_503_without_scrypt(self):
+        self.signup()
+        # A real scrypt digest of PASSWORD using bytes(range(16)) as the salt.
+        stored = (
+            "scrypt$16384$8$1$000102030405060708090a0b0c0d0e0f$"
+            "9586622aa7fe92f9e5999e5a9072e4b759fd15df3d0ff975725655f056536f66a649"
+            "6d65136f444502203d8396b7ef923d5251c1c32b79e043371d5e9e24d218"
+        )
+        with sqlite3.connect(self.db_path) as db:
+            db.execute("UPDATE users SET password_hash = ?", (stored,))
+        if hasattr(hashlib, "scrypt"):
+            self.assertEqual(self.request("POST", "/api/auth/login", SIGNUP)[0], 200)
+        with without_scrypt():
+            status, body, headers = self.request("POST", "/api/auth/login", SIGNUP)
+        self.assertEqual(status, 503)
+        self.assertEqual(body, {
+            "message": "Bu hesap bu Python sürümünde doğrulanamıyor. Python 3.11 veya üzerini kullanın."
+        })
+        self.assertIsNone(headers.get("Set-Cookie"))
+
+    def test_unexpected_error_returns_generic_json_and_logs_details(self):
+        stderr = io.StringIO()
+        with redirect_stderr(stderr), patch("account_api.connect", side_effect=RuntimeError("test-only detail")):
+            status, body, _ = self.request("POST", "/api/auth/register", SIGNUP)
+        self.assertEqual((status, body), (500, {"message": "Beklenmeyen bir sunucu hatası oluştu"}))
+        self.assertIn("RuntimeError: test-only detail", stderr.getvalue())
+        self.assertEqual(self.request("POST", "/api/auth/register", SIGNUP)[0], 201)
