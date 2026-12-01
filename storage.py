@@ -40,6 +40,29 @@ MIGRATIONS = (
             updated_at TEXT NOT NULL
         )""",
     )),
+    (2, (
+        """CREATE TABLE lists (
+            id INTEGER PRIMARY KEY,
+            owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 60),
+            visibility TEXT NOT NULL CHECK (visibility IN ('private', 'link')),
+            is_collaborative INTEGER NOT NULL DEFAULT 0 CHECK (is_collaborative IN (0, 1)),
+            view_token TEXT NOT NULL UNIQUE,
+            edit_token TEXT NOT NULL UNIQUE,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX lists_by_owner ON lists (owner_id, updated_at)",
+        """CREATE TABLE list_items (
+            list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+            business_id INTEGER NOT NULL,
+            added_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            position INTEGER NOT NULL CHECK (position >= 0),
+            note TEXT NOT NULL CHECK (length(note) <= 500),
+            added_at TEXT NOT NULL,
+            PRIMARY KEY (list_id, business_id)
+        )""",
+    )),
 )
 
 
