@@ -6541,3 +6541,29 @@ body.menu-modal-open {
     border: 1px solid var(--border-primary);
     border-radius: 10px;
 }
+
+.feedback-profile {
+    margin-inline: 0;
+}
+
+.feedback-profile h3 {
+    margin-top: 12px;
+}
+
+.feedback-history-items {
+    padding: 0;
+    list-style: none;
+}
+
+.feedback-history-items li {
+    display: grid;
+    gap: 5px;
+    justify-items: start;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-primary);
+}
+
+.feedback-history-items span {
+    color: var(--text-secondary);
+    font-size: 13px;
+}
