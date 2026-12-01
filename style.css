@@ -6567,3 +6567,38 @@ body.menu-modal-open {
     color: var(--text-secondary);
     font-size: 13px;
 }
+
+.insights-panel {
+    margin: 12px 0;
+    padding: 12px;
+    color: var(--text-primary);
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-primary);
+    border-radius: 12px;
+    overflow-wrap: anywhere;
+}
+
+.insights-panel h3,
+.insights-panel p {
+    margin: 8px 0;
+}
+
+.insights-panel a {
+    color: var(--accent-hover);
+    text-decoration: underline;
+}
+
+.insights-items {
+    margin: 6px 0 10px;
+    padding: 0;
+    list-style: none;
+}
+
+.insights-items li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 0;
+}

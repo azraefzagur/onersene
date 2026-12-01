@@ -569,6 +569,69 @@
         }
     }
 
+    function localInsights(snapshot, businesses) {
+        const labels = window.OnerseneFeedback.reasons;
+        const recent = new Map();
+        for (const entry of recentFirst(snapshot.feedback)) {
+            if (!recent.has(entry.businessId)) recent.set(entry.businessId, entry);
+        }
+
+        const counters = { 1: new Map(), "-1": new Map() };
+        const categories = new Map();
+        const categoryNames = new Map();
+        function increment(map, key) { map.set(key, (map.get(key) || 0) + 1); }
+
+        for (const entry of recent.values()) {
+            for (const code of new Set(entry.reasons)) {
+                if (Object.hasOwn(labels[entry.value], code)) increment(counters[entry.value], code);
+            }
+        }
+        const rankReasons = value => [...counters[value]].filter(([, count]) => count >= 2)
+            .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).slice(0, 5)
+            .map(([code, count]) => ({ code, label: labels[value][code], count }));
+
+        for (const [id, entry] of Object.entries(snapshot.saved)) {
+            const business = businesses.get(Number(id));
+            if (entry.status === "favorite" && business) {
+                increment(categories, business.categoryId);
+                categoryNames.set(business.categoryId, business.categoryName);
+            }
+        }
+        const favoriteCategories = [...categories].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 5)
+            .map(([categoryId, count]) => ({ categoryId, name: categoryNames.get(categoryId), count }));
+        return {
+            likes: rankReasons(1), dislikes: rankReasons(-1), favoriteCategories, preferences: null,
+            totals: { saved: Object.keys(snapshot.saved).length, visits: snapshot.visits.length,
+                feedback: snapshot.feedback.length }
+        };
+    }
+
+    async function getInsights() {
+        await startup;
+        if (user) return request("GET", "/api/me/insights", undefined, generation);
+        return localInsights(data, await businessMap());
+    }
+
+    function forgetReason(code) {
+        return changeHistory("/api/me/insights/reasons/" + encodeURIComponent(code), "DELETE", undefined, next => {
+            const labels = window.OnerseneFeedback.reasons;
+            if (!Object.values(labels).some(group => Object.hasOwn(group, code))) {
+                throw new Error("Geçersiz geri bildirim sebebi");
+            }
+            next.feedback = next.feedback.map(entry => ({
+                ...entry, reasons: entry.reasons.filter(reason => reason !== code)
+            }));
+        });
+    }
+
+    function resetHistory() {
+        return changeHistory("/api/me/feedback", "DELETE", { confirm: true }, next => {
+            next.visits = [];
+            next.feedback = [];
+            next.dismissedPrompts = [];
+        });
+    }
+
     window.OnerseneStore = {
         statuses, noteLimit, unavailableMessage, getSaved, listSaved, setStatus, setNote,
         isAvailable: () => Boolean(user) || available,
@@ -578,7 +641,7 @@
         api: (method, path, body) => request(method, path, body, user ? generation : undefined),
         showSignupHint: () => !user && hintShown && !hintDismissed,
         dismissSignupHint, recordVisit, getFeedbackPrompt, dismissPrompt, sendFeedback, deleteFeedback,
-        listHidden, isHidden,
+        listHidden, isHidden, getInsights, forgetReason, resetHistory,
         hide: id => setHidden(id, true), unhide: id => setHidden(id, false),
         listVisits: () => listHistory("visits", "/api/me/visits"),
         listFeedback: () => listHistory("feedback", "/api/me/feedback"),
@@ -586,7 +649,11 @@
         register: credentials => authenticate("/api/auth/register", credentials),
         logout,
         getPreferences: () => preferences("GET"),
-        setPreferences: value => preferences("PUT", value),
+        async setPreferences(value) {
+            const result = await preferences("PUT", value);
+            notify("preferences");
+            return result;
+        },
         subscribe(listener) {
             listeners.add(listener);
             return () => listeners.delete(listener);

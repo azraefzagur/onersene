@@ -308,10 +308,114 @@
         return () => { active = false; unsubscribe(); };
     }
 
+    function preferenceSummary(preferences) {
+        if (!preferences) return "";
+        const { preferenceChoices } = window.OnerseneAccount;
+        const title = (group, value) => preferenceChoices[group].find(([code]) => value === code)?.[1];
+        const values = [title("budget", preferences.budget), title("ambience", preferences.ambience),
+            ...preferences.diet.map(value => title("diet", value))].filter(Boolean);
+        return `<h3>Tercihler</h3><p>${values.length ? escapeHtml(values.join(" · ")) : "Henüz tercih seçmedin."}
+            <a href="#account-preferences" data-insights-edit>Düzenle</a></p>`;
+    }
+
+    function mountInsights(panel) {
+        panel.innerHTML = `<h2 tabindex="-1">Önersene seni nasıl tanıyor?</h2>
+            <p class="feedback-message" role="alert"></p>
+            <div data-insights-results aria-live="polite">İçgörüler yükleniyor…</div>`;
+        const heading = panel.querySelector("h2");
+        const output = panel.querySelector("[data-insights-results]");
+        const error = panel.querySelector("[role=alert]");
+        let user = store.currentUser();
+        let revision = 0;
+        let active = true;
+        let busy = false;
+
+        function group(title, entries) {
+            if (!entries.length) return "";
+            return `<h3>${title}</h3><ul class="insights-items">${entries.map(entry =>
+                `<li><span><strong>${escapeHtml(entry.label)}</strong> · ${entry.count} geri bildirimden</span>
+                    <button type="button" class="saved-control" data-forget-reason="${escapeHtml(entry.code)}"
+                        aria-label="${escapeHtml(entry.label)} sebebini unut">Bunu unut</button></li>`).join("")}</ul>`;
+        }
+
+        async function load() {
+            const request = ++revision;
+            try {
+                const summary = await store.getInsights();
+                if (!active || request !== revision) return;
+                const totals = summary.totals;
+                const categories = summary.favoriteCategories;
+                const reasonsShown = summary.likes.length || summary.dislikes.length;
+                const preference = summary.preferences;
+                const anyPreferences = preference && (preference.ambience || preference.budget || preference.diet.length);
+                output.innerHTML = `
+                    ${reasonsShown || categories.length || anyPreferences ? "" :
+                        "<p>Henüz seni tanıyacak kadar veri yok. Gittiğin yerleri değerlendirdikçe burası dolacak.</p>"}
+                    ${group("Sevdiklerin", summary.likes)}${group("Sevmediklerin", summary.dislikes)}
+                    ${categories.length ? `<h3>En sevdiğin kategoriler</h3><ul class="insights-items">
+                        ${categories.map(entry => `<li>${escapeHtml(entry.name)} · ${entry.count} favori</li>`).join("")}</ul>` : ""}
+                    ${preferenceSummary(preference)}
+                    ${totals.saved || totals.visits || totals.feedback ? `
+                        <p>${totals.saved} kayıt · ${totals.visits} ziyaret · ${totals.feedback} geri bildirim</p>` : ""}
+                    ${button("Tüm geçmişi sıfırla", `data-reset-history ${store.isAvailable() ? "" : "disabled"}`)}`;
+            } catch (failure) {
+                if (!active || request !== revision) return;
+                error.textContent = failure.message;
+                output.innerHTML = button("Tekrar dene", "data-insights-retry");
+            }
+        }
+
+        panel.addEventListener("click", async event => {
+            const link = event.target.closest("[data-insights-edit]");
+            if (link) {
+                event.preventDefault();
+                const preferences = document.getElementById("account-preferences");
+                preferences?.focus({ preventScroll: true });
+                preferences?.scrollIntoView({ block: "start" });
+                return;
+            }
+            const selected = event.target.closest("[data-forget-reason], [data-reset-history], [data-insights-retry]");
+            if (!selected || busy) return;
+            error.textContent = "";
+            if (selected.hasAttribute("data-insights-retry")) return load();
+            const code = selected.dataset.forgetReason;
+            const message = code
+                ? "Bu sebep tüm geri bildirimlerinden kaldırılacak. Değerlendirmeler kalacak. Devam edilsin mi?"
+                : "Tüm ziyaretlerin, geri bildirimlerin ve kapattığın kartların kayıtları silinecek. Kaydettiğin yerler, listelerin, gizlediğin mekânlar ve tercihlerin kalacak. Geçmişi sıfırlamak istiyor musun?";
+            if (!confirm(message)) return;
+            busy = true;
+            selected.disabled = true;
+            try {
+                await (code ? store.forgetReason(code) : store.resetHistory());
+                if (active) {
+                    await load();
+                    heading.focus({ preventScroll: true });
+                }
+            } catch (failure) {
+                if (active) error.textContent = failure.message;
+            } finally {
+                busy = false;
+                selected.disabled = false;
+            }
+        });
+
+        const unsubscribe = store.subscribe(change => {
+            const current = store.currentUser();
+            if (current !== user) {
+                user = current;
+                output.textContent = "İçgörüler yükleniyor…";
+                error.textContent = "";
+                load();
+            } else if (!busy && (change === "history" || change === "preferences")) load();
+        });
+        load();
+        return () => { active = false; unsubscribe(); };
+    }
+
     document.addEventListener("click", event => {
         const link = event.target.closest("a[data-visit-directions]");
         if (link) store.recordVisit(Number(link.dataset.visitDirections), "directions").catch(() => {});
     });
 
-    window.OnerseneFeedback = { reasons, mountPrompt, mountDetail, mountHistory };
+    window.OnerseneFeedback = { reasons, mountPrompt, mountDetail, mountHistory, mountInsights };
 })();
