@@ -19,6 +19,10 @@
     let generation = 0;
     let notice = null;
     let serverSaved = {};
+    let serverHidden = new Map();
+    let businessesRequest;
+    const day = 24 * 60 * 60 * 1000;
+    const minute = 60 * 1000;
     const pending = new Map();
     let initialized = false;
     let hintDismissed = false;
@@ -76,8 +80,8 @@
         // Browsers can block storage access or writes.
     }
 
-    function notify() {
-        for (const listener of listeners) listener();
+    function notify(change) {
+        for (const listener of listeners) listener(change);
     }
 
     function currentEntry(id) {
@@ -109,6 +113,10 @@
     }
 
     function update(change) {
+        return updateLocal(next => change(next.saved));
+    }
+
+    function updateLocal(change, section) {
         if (!available) throw new Error(unavailableMessage);
         try {
             data = readData();
@@ -118,7 +126,7 @@
             throw new Error(unavailableMessage);
         }
         const next = { ...data, saved: { ...data.saved } };
-        change(next.saved);
+        const result = change(next);
         try {
             localStorage.setItem(key, JSON.stringify(next));
         } catch {
@@ -128,7 +136,8 @@
         }
         if (Object.keys(data.saved).length < 3 && Object.keys(next.saved).length >= 3) hintShown = true;
         data = next;
-        notify();
+        notify(section);
+        return result;
     }
 
     async function setStatus(id, status) {
@@ -178,13 +187,14 @@
         } catch {
             available = false;
         }
-        notify();
+        notify("history");
     });
 
     function clearSession(message) {
         generation++;
         user = null;
         serverSaved = {};
+        serverHidden.clear();
         pending.clear();
         notice = message ? { text: message, error: true } : null;
         notify();
@@ -251,24 +261,75 @@
         }
     }
 
+    function importBatches(snapshot) {
+        const encoder = new TextEncoder();
+        const visits = new Map(snapshot.visits.map(visit => [String(visit.id), visit]));
+        const batches = [];
+        let batch = emptyData();
+        let batchVisits = new Set();
+        let size = 128;
+
+        function append(section, value, visit) {
+            const key = visit && String(visit.id);
+            const bytes = entries => encoder.encode(JSON.stringify(entries)).length + 8;
+            const related = () => visit && !batchVisits.has(key);
+            if (size + bytes(value) + (related() ? bytes(visit) : 0) > 60000 ||
+                (section === "saved" ? Object.keys(batch.saved).length : batch[section].length) >= 500 ||
+                (related() && batch.visits.length >= 500)) {
+                batches.push(batch);
+                batch = emptyData();
+                batchVisits = new Set();
+                size = 128;
+            }
+            if (related()) {
+                batch.visits.push(visit);
+                batchVisits.add(key);
+                size += bytes(visit);
+            }
+            if (section === "saved") Object.assign(batch.saved, value);
+            else {
+                batch[section].push(value);
+                if (section === "visits") batchVisits.add(String(value.id));
+            }
+            size += bytes(value);
+        }
+
+        for (const [id, entry] of Object.entries(snapshot.saved)) append("saved", { [id]: entry });
+        for (const visit of snapshot.visits) append("visits", visit);
+        for (const entry of snapshot.feedback) append("feedback", entry, visits.get(String(entry.visitId)));
+        for (const entry of snapshot.hidden) append("hidden", entry);
+        for (const id of snapshot.dismissedPrompts) append("dismissedPrompts", id, visits.get(String(id)));
+        batches.push(batch);
+        return batches;
+    }
+
     async function importLocal(session) {
         if (!available) return;
         try {
-            const snapshot = readData().saved;
-            if (Object.keys(snapshot).length === 0) return;
-            const result = await request("POST", "/api/me/import", { saved: snapshot }, session);
-            if (session !== generation) return;
+            const snapshot = readData();
+            if (!Object.keys(snapshot.saved).length && !reserved.some(field => snapshot[field].length)) return;
+            let imported = 0;
+            for (const { version, ...batch } of importBatches(snapshot)) {
+                const result = await request("POST", "/api/me/import", batch, session);
+                if (session !== generation) return;
+                imported += result.imported + (result.importedVisits || 0) + (result.importedFeedback || 0) +
+                    (result.importedHidden || 0) + (result.importedDismissedPrompts || 0);
+            }
             const current = readData();
-            for (const [id, entry] of Object.entries(snapshot)) {
+            for (const [id, entry] of Object.entries(snapshot.saved)) {
                 const latest = current.saved[id];
                 if (latest && latest.updatedAt === entry.updatedAt &&
                     latest.status === entry.status && latest.note === entry.note) {
                     delete current.saved[id];
                 }
             }
+            for (const field of reserved) {
+                const uploaded = new Set(snapshot[field].map(value => JSON.stringify(value)));
+                current[field] = current[field].filter(value => !uploaded.has(JSON.stringify(value)));
+            }
             localStorage.setItem(key, JSON.stringify(current));
             data = current;
-            notice = { text: result.imported + " kaydın hesabına aktarıldı" };
+            notice = { text: imported + " kaydın hesabına aktarıldı" };
         } catch {
             if (session === generation) notice = { text: importError, error: true };
         }
@@ -278,13 +339,24 @@
         const session = ++generation;
         notice = null;
         serverSaved = {};
+        serverHidden.clear();
         pending.clear();
         await importLocal(session);
         if (session !== generation) return;
         try {
-            const records = await request("GET", "/api/me/saved", undefined, session);
+            const [saved, hidden] = await Promise.allSettled([
+                request("GET", "/api/me/saved", undefined, session),
+                request("GET", "/api/me/hidden", undefined, session)
+            ]);
             if (session !== generation) return;
-            serverSaved = Object.fromEntries(records.map(record => [record.businessId, record]));
+            if (saved.status === "fulfilled") {
+                serverSaved = Object.fromEntries(saved.value.map(record => [record.businessId, record]));
+            }
+            if (hidden.status === "fulfilled") {
+                serverHidden = new Map(hidden.value.map(record => [record.businessId, record]));
+            }
+            const failed = [saved, hidden].find(result => result.status === "rejected");
+            if (failed) throw failed.reason;
         } catch (error) {
             if (session !== generation) return;
             notice ||= { text: error.message, error: true };
@@ -337,6 +409,166 @@
         notify();
     }
 
+    function businessMap() {
+        businessesRequest ||= request("GET", "/api/businesses").then(items =>
+            new Map(items.map(item => [item.id, item]))).catch(error => {
+            businessesRequest = null;
+            throw error;
+        });
+        return businessesRequest;
+    }
+
+    function recentFirst(entries) {
+        return entries.slice().reverse().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    }
+
+    async function changeHistory(path, method, body, local) {
+        if (!initialized) await startup;
+        if (!user) return updateLocal(local, "history");
+        const session = generation;
+        const result = await request(method, path, body, session);
+        if (session === generation) notify("history");
+        return result;
+    }
+
+    function recordVisit(businessId, source) {
+        return changeHistory("/api/visits", "POST", { businessId, source }, next => {
+            if (!validId(businessId) || !["directions", "manual"].includes(source)) {
+                throw new Error("Geçersiz ziyaret kaydı.");
+            }
+            const now = new Date();
+            const createdAt = now.toISOString();
+            const cutoff = source === "directions" ? +now - 10 * minute : Date.parse(createdAt.slice(0, 10) + "T00:00:00Z");
+            const existing = next.visits.find(visit => {
+                const created = Date.parse(visit.createdAt);
+                return visit.businessId === businessId && visit.source === source && created >= cutoff && created <= +now;
+            });
+            if (existing) return { ...existing };
+            const record = { id: crypto.randomUUID(), businessId, source, createdAt };
+            next.visits = [...next.visits, record];
+            return { ...record };
+        });
+    }
+
+    async function listHistory(section, path) {
+        await startup;
+        if (user) return request("GET", path, undefined, generation);
+        const businesses = await businessMap();
+        const records = recentFirst(data[section]);
+        return (section === "visits" ? records.slice(0, 100) : records).map(record => ({
+            ...record, businessName: businesses.get(record.businessId)?.name || null
+        }));
+    }
+
+    function localDelay() {
+        try {
+            const raw = localStorage.getItem("onersene_feedback_delay_minutes");
+            if (/^\d{1,4}$/.test(raw || "") && Number(raw) <= 1440) return Number(raw);
+        } catch { /* The default delay remains available without storage. */ }
+        return 60;
+    }
+
+    async function getFeedbackPrompt() {
+        await startup;
+        if (user) return (await request("GET", "/api/me/feedback-prompts", undefined, generation))[0] || null;
+        if (!data.visits.length) return null;
+        const businesses = await businessMap();
+        const now = Date.now();
+        const threshold = now - localDelay() * minute;
+        const rated = new Set(data.feedback.map(record => record.visitId));
+        const dismissed = new Set(data.dismissedPrompts);
+        const visit = data.visits.slice().sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)).find(record => {
+            const created = Date.parse(record.createdAt);
+            return record.source === "directions" && created >= now - 7 * day && created <= threshold &&
+                businesses.has(record.businessId) && !isHidden(record.businessId) &&
+                !rated.has(record.id) && !dismissed.has(record.id);
+        });
+        return visit ? { ...visit, businessName: businesses.get(visit.businessId).name } : null;
+    }
+
+    function dismissPrompt(id) {
+        return changeHistory(`/api/me/feedback-prompts/${encodeURIComponent(id)}/dismiss`, "POST", undefined, next => {
+            if (!next.visits.some(visit => visit.id === id)) throw new Error("Ziyaret bulunamadı");
+            next.dismissedPrompts = Array.from(new Set([...next.dismissedPrompts, id]));
+        });
+    }
+
+    function sendFeedback({ businessId, value, reasons = [], visitId = null }) {
+        return changeHistory("/api/feedback", "POST", { businessId, value, reasons, visitId }, next => {
+            const labels = window.OnerseneFeedback.reasons[value];
+            const codes = [...new Set(reasons)].sort();
+            if (!validId(businessId) || !labels || codes.length > 5 || codes.some(code => !Object.hasOwn(labels, code))) {
+                throw new Error("Geçersiz geri bildirim.");
+            }
+            if (visitId !== null) {
+                if (!next.visits.some(visit => visit.id === visitId && visit.businessId === businessId)) {
+                    throw new Error("Ziyaret bulunamadı");
+                }
+                if (next.feedback.some(entry => entry.visitId === visitId)) {
+                    throw new Error("Bu ziyaret daha önce değerlendirildi");
+                }
+            }
+            const result = { id: crypto.randomUUID(), businessId, value, reasons: codes, visitId, createdAt: new Date().toISOString() };
+            next.feedback = [...next.feedback, result];
+            return { ...result };
+        });
+    }
+
+    function deleteFeedback(id) {
+        return changeHistory("/api/me/feedback/" + encodeURIComponent(id), "DELETE", undefined, next => {
+            next.feedback = next.feedback.filter(entry => entry.id !== id);
+        });
+    }
+
+    function isHidden(id) {
+        return user ? serverHidden.has(id) : data.hidden.some(entry => entry.businessId === id);
+    }
+
+    async function listHidden() {
+        await startup;
+        const businesses = await businessMap();
+        const hidden = user ? [...serverHidden.values()] : data.hidden;
+        return recentFirst(hidden).map(record => ({
+            ...record, businessName: businesses.get(record.businessId)?.name || null,
+            available: businesses.has(record.businessId)
+        }));
+    }
+
+    const hiding = new Set();
+
+    async function setHidden(id, hidden) {
+        if (!validId(id)) throw new Error("Geçersiz mekân.");
+        if (!initialized) await startup;
+        const record = { businessId: id, createdAt: new Date().toISOString(), available: true };
+        if (!user) {
+            return updateLocal(next => {
+                next.hidden = next.hidden.filter(entry => entry.businessId !== id);
+                if (hidden) next.hidden.push(record);
+            }, "history");
+        }
+        const session = generation;
+        const key = session + ":" + id;
+        if (hiding.has(key)) throw new Error("Bu mekân için bir işlem sürüyor.");
+        hiding.add(key);
+        const previous = serverHidden.get(id);
+        if (hidden) serverHidden.set(id, previous || record);
+        else serverHidden.delete(id);
+        notify("history");
+        try {
+            const saved = await request(hidden ? "PUT" : "DELETE", "/api/me/hidden/" + id, undefined, session);
+            if (session === generation && saved) serverHidden.set(id, saved);
+        } catch (error) {
+            if (session === generation) {
+                if (previous) serverHidden.set(id, previous);
+                else serverHidden.delete(id);
+            }
+            throw error;
+        } finally {
+            hiding.delete(key);
+            if (session === generation) notify("history");
+        }
+    }
+
     window.OnerseneStore = {
         statuses, noteLimit, unavailableMessage, getSaved, listSaved, setStatus, setNote,
         isAvailable: () => Boolean(user) || available,
@@ -345,7 +577,11 @@
         currentNotice: () => notice,
         api: (method, path, body) => request(method, path, body, user ? generation : undefined),
         showSignupHint: () => !user && hintShown && !hintDismissed,
-        dismissSignupHint,
+        dismissSignupHint, recordVisit, getFeedbackPrompt, dismissPrompt, sendFeedback, deleteFeedback,
+        listHidden, isHidden,
+        hide: id => setHidden(id, true), unhide: id => setHidden(id, false),
+        listVisits: () => listHistory("visits", "/api/me/visits"),
+        listFeedback: () => listHistory("feedback", "/api/me/feedback"),
         login: credentials => authenticate("/api/auth/login", credentials),
         register: credentials => authenticate("/api/auth/register", credentials),
         logout,
