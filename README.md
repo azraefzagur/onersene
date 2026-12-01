@@ -42,6 +42,12 @@ Profil'deki **Listelerim** bölümünden listelerini oluşturabilir, yeniden adl
 
 Listeler varsayılan olarak gizlidir. **Bağlantıya sahip olanlar** seçildiğinde paylaşım bağlantısını bilen herkes listeyi salt okunur olarak açabilir. Bağlantıyı yenilemek önceki bağlantıyı geçersiz kılar. **Listemden öner** konum izni verilirse en yakın uygun mekânı, aksi durumda en yüksek puanlı uygun mekânı önerir. Konum saklanmaz.
 
+## Ortak listeler ve oylama
+
+Liste sahibi **Arkadaşlarınla birlikte düzenle** seçeneğini açıp davet bağlantısını paylaşabilir. Daveti kabul eden editör mekân ekleyebilir, kendi eklediği mekânın notunu düzenleyebilir veya o mekânı kaldırabilir. Sahip gizliliği ve üyeleri yönetir. Ortaklık kapatıldığında üyelerin erişimi durur, yeniden açıldığında geri gelir.
+
+Sahip ve editörler mekânlara oy verebilir. Liste, oy sayısına göre; eşitlikte listenin belirlenmiş sırasına göre gösterilir. Davet bağlantısı da **Bağlantıyı yenile** işlemiyle değişir.
+
 ## SQLite veritabanı
 
 Hesap özelliği Python 3.9 ve üzerinde paket kurmadan çalışır. macOS ve Linux'ta `python3 server.py` ile başlatabilirsiniz.
