@@ -152,7 +152,15 @@
                         panel.replaceChildren();
                         document.getElementById("discovery-query")?.focus({ preventScroll: true });
                     } else {
-                        thank(panel, visit.businessId, vote);
+                        thank(panel, visit.businessId, vote, () => {
+                            setTimeout(() => {
+                                if (!active || !answered) return;
+                                const focused = panel.contains(document.activeElement);
+                                panel.hidden = true;
+                                panel.replaceChildren();
+                                if (focused) document.getElementById("discovery-query")?.focus({ preventScroll: true });
+                            }, 4000);
+                        });
                     }
                 });
             } catch { /* The discovery panel remains usable if the prompt is unavailable. */ }

@@ -6514,3 +6514,30 @@ body.menu-modal-open {
 .feedback-message[role="alert"] {
     color: var(--danger-text);
 }
+
+.feedback-card-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.feedback-hidden-card {
+    opacity: 0.72;
+}
+
+.feedback-place-menu {
+    position: relative;
+}
+
+.feedback-menu-options {
+    position: absolute;
+    z-index: 2;
+    inset-inline-end: 0;
+    min-width: max-content;
+    padding: 4px;
+    background: var(--surface-primary);
+    border: 1px solid var(--border-primary);
+    border-radius: 10px;
+}
