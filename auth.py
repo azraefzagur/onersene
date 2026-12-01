@@ -16,29 +16,51 @@ from storage import timestamp, utc_now
 COOKIE_NAME = "onersene_session"
 SESSION_SECONDS = 2592000
 SCRYPT_COST = (2**14, 8, 1)
+PBKDF2_ITERATIONS = 600000
 TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
 DUMMY_SALT = bytes(16)
 
 
-def digest_password(password, salt):
+class ScryptUnavailable(Exception):
+    pass
+
+
+def digest_scrypt(password, salt):
+    scrypt = getattr(hashlib, "scrypt", None)
+    if scrypt is None:
+        raise ScryptUnavailable
     n, r, p = SCRYPT_COST
-    return hashlib.scrypt(password.encode("utf-8"), salt=salt, n=n, r=r, p=p, dklen=64)
+    return scrypt(password.encode("utf-8"), salt=salt, n=n, r=r, p=p, dklen=64)
+
+
+def digest_pbkdf2(password, salt):
+    return hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), salt, iterations=PBKDF2_ITERATIONS, dklen=32
+    )
 
 
 def hash_password(password):
     salt = secrets.token_bytes(16)
-    n, r, p = SCRYPT_COST
-    return f"scrypt${n}${r}${p}${salt.hex()}${digest_password(password, salt).hex()}"
+    if hasattr(hashlib, "scrypt"):
+        n, r, p = SCRYPT_COST
+        return f"scrypt${n}${r}${p}${salt.hex()}${digest_scrypt(password, salt).hex()}"
+    return f"pbkdf2_sha256${PBKDF2_ITERATIONS}${salt.hex()}${digest_pbkdf2(password, salt).hex()}"
 
 
 def verify_password(password, encoded):
     if encoded is None:
-        hmac.compare_digest(digest_password(password, DUMMY_SALT), bytes(64))
+        digest = digest_scrypt if hasattr(hashlib, "scrypt") else digest_pbkdf2
+        dummy = digest(password, DUMMY_SALT)
+        hmac.compare_digest(dummy, bytes(len(dummy)))
         return False
-    algorithm, n, r, p, salt, digest = encoded.split("$")
-    if algorithm != "scrypt" or (int(n), int(r), int(p)) != SCRYPT_COST:
+    algorithm, *parameters, salt, digest = encoded.split("$")
+    if algorithm == "scrypt" and tuple(map(int, parameters)) == SCRYPT_COST:
+        actual = digest_scrypt(password, bytes.fromhex(salt))
+    elif algorithm == "pbkdf2_sha256" and parameters == [str(PBKDF2_ITERATIONS)]:
+        actual = digest_pbkdf2(password, bytes.fromhex(salt))
+    else:
         return False
-    return hmac.compare_digest(digest_password(password, bytes.fromhex(salt)), bytes.fromhex(digest))
+    return hmac.compare_digest(actual, bytes.fromhex(digest))
 
 
 def token_hash(token):
