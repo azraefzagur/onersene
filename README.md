@@ -48,6 +48,12 @@ Liste sahibi **Arkadaşlarınla birlikte düzenle** seçeneğini açıp davet ba
 
 Sahip ve editörler mekânlara oy verebilir. Liste, oy sayısına göre; eşitlikte listenin belirlenmiş sırasına göre gösterilir. Davet bağlantısı da **Bağlantıyı yenile** işlemiyle değişir.
 
+## Ziyaret, değerlendirme ve gizleme
+
+**Yol tarifi al** bağlantısı bir ziyaret kaydı oluşturur. Keşifte uygun ziyaretlerden sonra **Gittin mi?** kartı gösterilebilir. Mekân detayında da değerlendirme yapabilirsin. Profil'deki **Geçmiş** ziyaretleri ve değerlendirmeleri gösterir. Keşifte gizlediğin mekânları Profil'den veya keşifteki gizli mekân geçişinden yeniden açabilirsin.
+
+Hesapsız geçmiş ve gizleme tercihleri tarayıcıda saklanır, hesap açıldığında veya giriş yapıldığında aktarılır. Kartın varsayılan gecikmesi 60 dakikadır. Demo sunucusunda `ONERSENE_FEEDBACK_DELAY_MINUTES` ile farklı bir gecikme denenebilir.
+
 ## SQLite veritabanı
 
 Hesap özelliği Python 3.9 ve üzerinde paket kurmadan çalışır. macOS ve Linux'ta `python3 server.py` ile başlatabilirsiniz.
