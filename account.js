@@ -265,7 +265,8 @@
                 </div>
             </form>
             <p class="saved-message" data-saved-error role="alert"></p>
-            <p class="saved-message" data-saved-confirmation role="status"></p>`;
+            <p class="saved-message" data-saved-confirmation role="status"></p>
+            <section class="list-detail-control" data-detail-lists aria-label="Listeler"></section>`;
 
         const statusButtons = panel.querySelectorAll("[data-saved-status]");
         const remove = panel.querySelector("[data-saved-remove]");
@@ -328,7 +329,9 @@
         });
 
         sync();
-        return store.subscribe(sync);
+        const unsubscribe = store.subscribe(sync);
+        const leaveLists = window.OnerseneLists.mountBusiness(panel.querySelector("[data-detail-lists]"), id);
+        return () => { unsubscribe(); leaveLists(); };
     }
 
     function profileItem(entry, business) {
@@ -352,6 +355,7 @@
         shell(`<main class="content-page account-page">
             <div class="account-wrap">
                 <div data-profile-account></div>
+                <section class="list-profile" data-profile-lists aria-label="Listelerim"></section>
                 <h1>Kaydettiklerim</h1>
                 <p class="account-info" data-profile-storage>Kayıtların yalnızca bu tarayıcıda saklanıyor.</p>
                 <div class="saved-actions" role="group" aria-label="Kayıt sekmeleri">
@@ -489,8 +493,10 @@
         sync();
         load();
         const unsubscribe = store.subscribe(sync);
+        const leaveLists = window.OnerseneLists.mountProfile(page.querySelector("[data-profile-lists]"));
         return () => {
             unsubscribe();
+            leaveLists();
             controller.abort();
         };
     }

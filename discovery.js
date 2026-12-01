@@ -362,6 +362,13 @@
         leaveAccount?.();
         leaveAccount = null;
         document.title = "Önersene";
+        if (location.pathname === "/lists" || location.pathname === "/shared") {
+            ++state.request;
+            discoveryMap.clear();
+            leaveAccount = location.pathname === "/lists"
+                ? window.OnerseneLists.renderList() : window.OnerseneLists.renderShared();
+            return;
+        }
         if (location.pathname === "/auth") {
             ++state.request;
             discoveryMap.clear();

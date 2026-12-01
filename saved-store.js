@@ -343,6 +343,7 @@
         ready: () => startup,
         currentUser: () => user,
         currentNotice: () => notice,
+        api: (method, path, body) => request(method, path, body, user ? generation : undefined),
         showSignupHint: () => !user && hintShown && !hintDismissed,
         dismissSignupHint,
         login: credentials => authenticate("/api/auth/login", credentials),
