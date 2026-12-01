@@ -52,9 +52,10 @@
             ${brand()}
             <div class="top-actions">
                 <span class="discovery-demo-label">Örnek veriler</span>
+                <span class="account-top-control" data-account-top-control>${window.OnerseneAccount.topControl()}</span>
                 <button class="icon-button discovery-theme-button" type="button" data-theme-toggle aria-label="${theme() === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}" title="${theme() === "dark" ? "Açık tema" : "Koyu tema"}">${theme() === "dark" ? "☀" : "☾"}</button>
             </div>
-        </header>`;
+        </header>${window.OnerseneAccount.topNotices()}`;
     }
 
     function nav(active) {
@@ -361,6 +362,12 @@
         leaveAccount?.();
         leaveAccount = null;
         document.title = "Önersene";
+        if (location.pathname === "/auth") {
+            ++state.request;
+            discoveryMap.clear();
+            leaveAccount = window.OnerseneAccount.renderAuth();
+            return;
+        }
         if (location.pathname === "/profile" || location.pathname === "/profile.html") {
             ++state.request;
             discoveryMap.clear();
@@ -381,7 +388,12 @@
         route();
     }
 
-    window.OnerseneDiscovery = { shell, escapeHtml, navigate, categoryIcon };
+    function replaceRoute(url) {
+        history.replaceState({}, "", url);
+        route();
+    }
+
+    window.OnerseneDiscovery = { shell, escapeHtml, navigate, categoryIcon, replaceRoute };
 
     document.addEventListener("click", event => {
         const link = event.target.closest("a[data-nav], a[data-back]");

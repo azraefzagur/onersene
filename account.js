@@ -1,12 +1,250 @@
 /* Saved-place controls and the browser-local profile. */
 (() => {
     const store = window.OnerseneStore;
-    const { shell, escapeHtml } = window.OnerseneDiscovery;
+    const { shell, escapeHtml, replaceRoute } = window.OnerseneDiscovery;
     const profileTabs = {
         want: "Gitmek istediklerim",
         visited: "Gittiklerim",
         favorite: "Favorilerim"
     };
+
+    const preferenceChoices = {
+        budget: [["low", "Ekonomik"], ["mid", "Orta"], ["high", "Rahat"]],
+        ambience: [["quiet", "Sessiz"], ["lively", "Canlı"], ["any", "Fark etmez"]],
+        diet: [["vegan", "Vegan"], ["vegetarian", "Vejetaryen"], ["gluten_free", "Glütensiz"]]
+    };
+
+    function authLink(returnTo = location.pathname + location.search) {
+        return "/auth?" + new URLSearchParams({ returnTo });
+    }
+
+    function topControl() {
+        const user = store.currentUser();
+        if (!user) return `<a class="saved-control account-top-link" href="${escapeHtml(authLink())}" data-nav>Giriş yap</a>`;
+        const initial = Array.from(user.displayName)[0]?.toLocaleUpperCase("tr") || "○";
+        return `<a class="saved-control account-top-link account-avatar" href="/profile" data-nav
+            aria-label="Profil: ${escapeHtml(user.displayName)}">${escapeHtml(initial)}</a>`;
+    }
+
+    function topNotices() {
+        const notice = store.currentNotice();
+        const hint = store.showSignupHint();
+        return `<aside class="account-top-notices" aria-label="Hesap bildirimleri" ${notice || hint ? "" : "hidden"}>
+            <p class="account-banner" role="status" ${notice && !notice.error ? "" : "hidden"}>${notice && !notice.error ? escapeHtml(notice.text) : ""}</p>
+            <p class="account-banner account-banner-error" role="alert" ${notice?.error ? "" : "hidden"}>${notice?.error ? escapeHtml(notice.text) : ""}</p>
+            <div class="account-banner account-banner-hint" ${hint ? "" : "hidden"}>
+                <span>Kaydettiklerini kaybetme, hesap oluştur.</span>
+                <a href="${escapeHtml(authLink())}&amp;mode=register" data-nav>Hesap oluştur</a>
+                <button type="button" class="saved-control" data-dismiss-signup aria-label="Hesap oluşturma önerisini kapat">✕</button>
+            </div>
+        </aside>`;
+    }
+
+    function syncTopbar() {
+        const control = document.querySelector("[data-account-top-control]");
+        const user = store.currentUser();
+        const link = control?.firstElementChild;
+        if (link && (user ? link.getAttribute("aria-label") !== "Profil: " + user.displayName
+            : link.classList.contains("account-avatar"))) {
+            control.innerHTML = topControl();
+        }
+
+        const notices = document.querySelector(".account-top-notices");
+        if (!notices) return;
+        const notice = store.currentNotice();
+        notices.hidden = !notice && !store.showSignupHint();
+        for (const element of notices.querySelectorAll("[role]")) {
+            const matches = notice && element.matches(notice.error ? '[role="alert"]' : '[role="status"]');
+            element.hidden = !matches;
+            if (element.textContent !== (matches ? notice.text : "")) {
+                element.textContent = matches ? notice.text : "";
+            }
+        }
+        notices.querySelector(".account-banner-hint").hidden = !store.showSignupHint();
+    }
+
+    store.subscribe(syncTopbar);
+    document.addEventListener("click", event => {
+        if (event.target.closest("[data-dismiss-signup]")) {
+            store.dismissSignupHint();
+            document.querySelector(".account-top-link")?.focus({ preventScroll: true });
+        }
+    });
+
+    function safeReturnTo() {
+        const path = new URLSearchParams(location.search).get("returnTo");
+        if (!path?.startsWith("/") || path.startsWith("//") || /[\\\x00-\x20]/.test(path)) return "/profile";
+        const url = new URL(path, location.origin);
+        return url.origin === location.origin && !url.pathname.startsWith("//") && url.pathname !== "/auth"
+            ? url.pathname + url.search + url.hash : "/profile";
+    }
+
+    function preferenceSelect(name, label, value) {
+        return `<label class="account-field">${label}
+            <select name="${name}">
+                <option value="">Seçilmedi</option>
+                ${preferenceChoices[name].map(([option, title]) =>
+                    `<option value="${option}" ${option === value ? "selected" : ""}>${title}</option>`
+                ).join("")}
+            </select>
+        </label>`;
+    }
+
+    function preferenceForm(value, onboarding = false) {
+        return `<form class="account-preferences" data-account-preferences>
+            ${preferenceSelect("budget", "Bütçe tercihin nedir?", value.budget)}
+            ${preferenceSelect("ambience", "Nasıl bir ortam tercih edersin?", value.ambience)}
+            <fieldset class="account-diet">
+                <legend>Beslenme tercihlerin neler?</legend>
+                ${preferenceChoices.diet.map(([option, title]) =>
+                    `<label><input type="checkbox" name="diet" value="${option}" ${value.diet.includes(option) ? "checked" : ""}> ${title}</label>`
+                ).join("")}
+            </fieldset>
+            <div class="saved-actions">
+                <button class="saved-control" type="submit" aria-label="Tercihleri kaydet">Tercihleri kaydet</button>
+                ${onboarding ? '<button class="saved-control" type="button" data-account-skip aria-label="Şimdilik geç">Şimdilik geç</button>' : ""}
+            </div>
+            <p class="saved-message" data-preference-error role="alert"></p>
+            <p class="saved-message" data-preference-status role="status"></p>
+        </form>`;
+    }
+
+    function bindPreferenceForm(container, onSaved) {
+        const form = container.querySelector("[data-account-preferences]");
+        const error = form.querySelector("[data-preference-error]");
+        const status = form.querySelector("[data-preference-status]");
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            const values = new FormData(form);
+            const controls = Array.from(form.elements);
+            for (const control of controls) control.disabled = true;
+            error.textContent = status.textContent = "";
+            try {
+                await store.setPreferences({
+                    budget: values.get("budget") || null,
+                    ambience: values.get("ambience") || null,
+                    diet: values.getAll("diet")
+                });
+                if (!form.isConnected) return;
+                status.textContent = "Tercihlerin kaydedildi";
+                onSaved?.();
+            } catch (failure) {
+                error.textContent = failure.message;
+            } finally {
+                for (const control of controls) control.disabled = false;
+            }
+        });
+    }
+
+    function authField(name, label, type, autocomplete, extra = "") {
+        return `<div class="account-field">
+            <label for="account-${name}">${label}</label>
+            <input id="account-${name}" name="${name}" type="${type}" autocomplete="${autocomplete}"
+                aria-describedby="account-error-${name}${name === "password" && extra ? " account-password-rules" : ""}" required ${extra}>
+            <p class="saved-message" id="account-error-${name}" role="alert"></p>
+        </div>`;
+    }
+
+    function renderAuth() {
+        shell(`<main class="content-page account-page"><div class="account-wrap account-auth" data-account-auth>
+            <p class="discovery-status">Oturum kontrol ediliyor…</p>
+        </div></main>`, "profile");
+
+        const panel = document.querySelector("[data-account-auth]");
+        const destination = safeReturnTo();
+        let mode = new URLSearchParams(location.search).get("mode") === "register" ? "register" : "login";
+
+        function showOnboarding() {
+            panel.innerHTML = `<h1>Tercihlerini seç</h1>
+                ${preferenceForm({ budget: null, ambience: null, diet: [] }, true)}`;
+            bindPreferenceForm(panel, () => replaceRoute(destination));
+            panel.querySelector("[data-account-skip]").addEventListener("click", () => replaceRoute(destination));
+            panel.querySelector("select").focus({ preventScroll: true });
+        }
+
+        function showForm(focusTab = false) {
+            const registering = mode === "register";
+            const title = registering ? "Hesap oluştur" : "Giriş yap";
+            panel.innerHTML = `<h1>${title}</h1>
+                <div class="saved-actions" role="group" aria-label="Hesap işlemi">
+                    <button class="saved-control" type="button" data-auth-mode="login" aria-label="Giriş yap" aria-pressed="${!registering}">Giriş yap</button>
+                    <button class="saved-control" type="button" data-auth-mode="register" aria-label="Hesap oluştur" aria-pressed="${registering}">Hesap oluştur</button>
+                </div>
+                <form class="account-auth-form">
+                    ${registering ? authField("displayName", "Görünen ad", "text", "name", 'maxlength="50"') : ""}
+                    ${authField("email", "E-posta", "email", "username", 'maxlength="254"')}
+                    ${authField("password", "Şifre", "password", registering ? "new-password" : "current-password",
+                        registering ? 'minlength="8" maxlength="128"' : "")}
+                    ${registering ? '<p class="account-password-rules" id="account-password-rules" aria-live="polite"></p>' : ""}
+                    <p class="saved-message" data-auth-error role="alert"></p>
+                    <button class="saved-control" type="submit" aria-label="${title}">${title}</button>
+                </form>`;
+
+            for (const tab of panel.querySelectorAll("[data-auth-mode]")) {
+                tab.addEventListener("click", () => {
+                    if (mode === tab.dataset.authMode || tab.disabled) return;
+                    mode = tab.dataset.authMode;
+                    showForm(true);
+                });
+            }
+            if (focusTab) panel.querySelector(`[data-auth-mode="${mode}"]`).focus({ preventScroll: true });
+            const form = panel.querySelector("form");
+            const password = form.elements.password;
+            if (registering) {
+                const rules = panel.querySelector("#account-password-rules");
+                const updateRules = () => {
+                    const size = Array.from(password.value).length;
+                    const checks = [
+                        [size >= 8 && size <= 128, "8–128 karakter"],
+                        [/\p{L}/u.test(password.value), "en az bir harf"],
+                        [/\p{Nd}/u.test(password.value), "en az bir rakam"]
+                    ];
+                    rules.textContent = checks.map(([met, label]) => `${met ? "✓ " : ""}${label}`).join(" · ");
+                };
+                password.addEventListener("input", updateRules);
+                updateRules();
+            }
+
+            form.addEventListener("input", event => {
+                const field = event.target.name;
+                event.target.removeAttribute("aria-invalid");
+                form.querySelector("#account-error-" + field).textContent = "";
+            });
+            form.addEventListener("submit", async event => {
+                event.preventDefault();
+                const data = Object.fromEntries(new FormData(form));
+                const buttons = panel.querySelectorAll("button");
+                for (const button of buttons) button.disabled = true;
+                form.querySelectorAll('[role="alert"]').forEach(alert => { alert.textContent = ""; });
+                form.querySelectorAll("[aria-invalid]").forEach(field => field.removeAttribute("aria-invalid"));
+                try {
+                    if (registering) await store.register(data);
+                    else await store.login(data);
+                    if (!panel.isConnected) return;
+                    if (registering) showOnboarding();
+                    else replaceRoute(destination);
+                } catch (error) {
+                    const field = typeof error.field === "string" && form.elements.namedItem(error.field);
+                    if (field) {
+                        const alert = form.querySelector("#account-error-" + error.field);
+                        alert.textContent = error.message;
+                        field.setAttribute("aria-invalid", "true");
+                        field.focus();
+                    } else {
+                        form.querySelector("[data-auth-error]").textContent = error.message;
+                    }
+                } finally {
+                    for (const button of buttons) button.disabled = false;
+                }
+            });
+        }
+
+        store.ready().then(() => {
+            if (!panel.isConnected) return;
+            if (store.currentUser()) replaceRoute("/profile");
+            else showForm();
+        });
+    }
 
     function mountDetail(panel, id) {
         panel.innerHTML = `
@@ -98,8 +336,8 @@
             <li class="account-item">
                 <strong>Bu mekân artık listede yok</strong>
                 ${entry.note ? `<p class="account-note">${escapeHtml(entry.note)}</p>` : ""}
-                <button type="button" class="saved-control" data-account-remove="${entry.businessId}"
-                    aria-label="Listede olmayan mekânı kaldır" ${store.isAvailable() ? "" : "disabled"}>Kaldır</button>
+                ${store.currentUser() ? "" : `<button type="button" class="saved-control" data-account-remove="${entry.businessId}"
+                    aria-label="Listede olmayan mekânı kaldır" ${store.isAvailable() ? "" : "disabled"}>Kaldır</button>`}
             </li>`;
 
         return `<li class="account-item">
@@ -113,8 +351,9 @@
     function renderProfile() {
         shell(`<main class="content-page account-page">
             <div class="account-wrap">
+                <div data-profile-account></div>
                 <h1>Kaydettiklerim</h1>
-                <p class="account-info">Kayıtların yalnızca bu tarayıcıda saklanıyor.</p>
+                <p class="account-info" data-profile-storage>Kayıtların yalnızca bu tarayıcıda saklanıyor.</p>
                 <div class="saved-actions" role="group" aria-label="Kayıt sekmeleri">
                     ${Object.entries(profileTabs).map(([status, label]) => `
                         <button type="button" class="saved-control" data-account-tab="${status}" aria-pressed="false" aria-label="${label}">
@@ -133,10 +372,66 @@
         const results = page.querySelector("[data-account-results]");
         const errorMessage = page.querySelector("[data-account-error]");
         const controller = new AbortController();
+        const account = page.querySelector("[data-profile-account]");
+        const storageInfo = page.querySelector("[data-profile-storage]");
         let selected = "want";
         let businesses;
+        let displayedUser;
+
+        function syncAccount(user) {
+            if (displayedUser === user) return;
+            displayedUser = user;
+            storageInfo.textContent = user ? "Kayıtların hesabında saklanıyor" : "Kayıtların yalnızca bu tarayıcıda saklanıyor.";
+            if (!user) {
+                account.innerHTML = `<p class="account-info">Kaydettiklerini kaybetme, telefonunda da gör.
+                    <a href="${escapeHtml(authLink("/profile"))}&amp;mode=register" data-nav>Hesap oluştur</a></p>`;
+                return;
+            }
+            account.innerHTML = `<section class="account-profile-panel" aria-label="Hesap bilgileri">
+                <h2>${escapeHtml(user.displayName)}</h2>
+                <p>${escapeHtml(user.email)}</p>
+                <button type="button" class="saved-control" data-account-logout aria-label="Çıkış yap">Çıkış yap</button>
+                <p class="saved-message" data-logout-error role="alert"></p>
+            </section>
+            <section class="account-profile-panel" aria-label="Tercihler">
+                <h2>Tercihler</h2>
+                <div data-profile-preferences></div>
+            </section>`;
+
+            const preferences = account.querySelector("[data-profile-preferences]");
+            const logout = account.querySelector("[data-account-logout]");
+            logout.addEventListener("click", async () => {
+                logout.disabled = true;
+                const error = account.querySelector("[data-logout-error]");
+                error.textContent = "";
+                try {
+                    await store.logout();
+                    if (page.isConnected) account.querySelector("a")?.focus({ preventScroll: true });
+                } catch (failure) {
+                    error.textContent = failure.message;
+                    logout.disabled = false;
+                }
+            });
+
+            async function loadPreferences() {
+                preferences.innerHTML = "<p>Tercihler yükleniyor…</p>";
+                try {
+                    const value = await store.getPreferences();
+                    if (!preferences.isConnected) return;
+                    preferences.innerHTML = preferenceForm(value);
+                    bindPreferenceForm(preferences);
+                } catch (failure) {
+                    if (!preferences.isConnected) return;
+                    preferences.innerHTML = `<p role="alert">${escapeHtml(failure.message)}</p>
+                        <button type="button" class="saved-control" aria-label="Tercihleri tekrar yükle">Tekrar dene</button>`;
+                    preferences.querySelector("button").addEventListener("click", loadPreferences);
+                }
+            }
+            loadPreferences();
+        }
 
         function sync() {
+            syncAccount(store.currentUser());
             for (const tab of tabs) {
                 const status = tab.dataset.accountTab;
                 const count = store.listSaved(status).length;
@@ -200,5 +495,5 @@
         };
     }
 
-    window.OnerseneAccount = { mountDetail, renderProfile };
+    window.OnerseneAccount = { mountDetail, renderProfile, renderAuth, topControl, topNotices };
 })();
