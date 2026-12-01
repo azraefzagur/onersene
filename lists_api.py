@@ -22,6 +22,7 @@ ROUTES = (
     (rf"/api/lists/{ID}/suggest", {"GET": "suggest"}),
     (rf"/api/lists/{ID}/members/me", {"DELETE": "leave"}),
     (rf"/api/lists/{ID}/members/{ID}", {"DELETE": "remove_member"}),
+    (rf"/api/lists/{ID}/items/{ID}/vote", {"POST": "vote", "DELETE": "unvote"}),
 )
 ROUTES = tuple((re.compile(pattern), methods) for pattern, methods in ROUTES)
 
@@ -109,10 +110,23 @@ def member_rows(db, row):
 
 
 def detail(db, row, role, user_id, businesses):
+    rows = db.execute(
+        """SELECT item.*, adder.display_name AS added_by_name,
+                  COUNT(vote.user_id) AS votes,
+                  MAX(CASE WHEN vote.user_id = ? THEN 1 ELSE 0 END) AS voted_by_me
+           FROM list_items AS item
+           LEFT JOIN users AS adder ON adder.id = item.added_by
+           LEFT JOIN list_votes AS vote ON vote.list_id = item.list_id AND vote.business_id = item.business_id
+           WHERE item.list_id = ? GROUP BY item.list_id, item.business_id
+           ORDER BY votes DESC, item.position, item.business_id""",
+        (user_id, row["id"]),
+    )
     items = []
-    for item in items_for(db, row["id"]):
+    for item in rows:
         payload = item_payload(item, businesses)
-        payload["canEdit"] = role == "owner" or item["added_by"] == user_id
+        payload.update(votes=item["votes"], votedByMe=bool(item["voted_by_me"]),
+                       addedByName=item["added_by_name"],
+                       canEdit=role == "owner" or item["added_by"] == user_id)
         items.append(payload)
     result = summary(row, len(items), role)
     result["items"] = items
@@ -334,6 +348,26 @@ def suggest(db, list_id, user_id, query, businesses):
     return {"business": business, "reason": f"Listende sana en yakın yer ({label})"}
 
 
+def update_vote(db, list_id, business_id, user_id, add):
+    if add:
+        cursor = db.execute(
+            """INSERT INTO list_votes (list_id, business_id, user_id, created_at) VALUES (?, ?, ?, ?)
+               ON CONFLICT (list_id, business_id, user_id) DO NOTHING""",
+            (list_id, business_id, user_id, timestamp(utc_now())),
+        )
+        if cursor.rowcount == 0:
+            raise ApiError(409, "Bu işletmeye zaten oy verdin")
+        touch(db, list_id)
+        return 201, {"votedByMe": True}
+    cursor = db.execute(
+        "DELETE FROM list_votes WHERE list_id = ? AND business_id = ? AND user_id = ?",
+        (list_id, business_id, user_id),
+    )
+    if cursor.rowcount:
+        touch(db, list_id)
+    return 204, None
+
+
 def list_response(db, operation, args, user_id, body, businesses, query):
     if operation == "list_all":
         return 200, list_all(db, user_id)
@@ -368,6 +402,8 @@ def list_response(db, operation, args, user_id, body, businesses, query):
         return 201, add_item(db, list_id, user_id, body, businesses)
     business_id = args[1]
     item = find_item(db, list_id, business_id)
+    if operation in ("vote", "unvote"):
+        return update_vote(db, list_id, business_id, user_id, operation == "vote")
     if role != "owner" and (item["added_by"] != user_id or "position" in body):
         raise not_found()
     if operation == "update_item":
