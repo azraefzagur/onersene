@@ -184,10 +184,12 @@ def dispatch(handler, path, businesses):
         ("GET", "/api/me/preferences"),
         ("PUT", "/api/me/preferences"),
     }
+    from feedback_api import handle as handle_feedback, match_route as match_feedback
     from lists_api import handle as handle_list, match_route as match_list
 
     list_route = match_list(method, path) if not auth_route and not private_route else None
-    if not auth_route and not private_route and not list_route:
+    feedback_route = match_feedback(method, path) if not auth_route and not private_route and not list_route else None
+    if not auth_route and not private_route and not list_route and not feedback_route:
         return False
     try:
         if handler.command != "GET" and handler.headers.get("X-Onersene-Request") != "1":
@@ -196,6 +198,8 @@ def dispatch(handler, path, businesses):
             handle_auth(handler, path)
         elif list_route:
             handle_list(handler, list_route, businesses)
+        elif feedback_route:
+            handle_feedback(handler, feedback_route, businesses)
         else:
             handle_private(handler, path, saved_item, businesses)
     except ApiError as error:
