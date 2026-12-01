@@ -2,6 +2,7 @@
 
 import os
 import sqlite3
+import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -74,6 +75,23 @@ def migrate(db):
                 db.execute("INSERT INTO schema_version (version) VALUES (?)", (number,))
 
 
+def enable_wal(db):
+    # SQLite can return BUSY immediately during a concurrent journal-mode change.
+    deadline = time.monotonic() + 5
+    while True:
+        try:
+            mode, = db.execute("PRAGMA journal_mode = WAL").fetchone()
+            if mode != "wal":
+                raise RuntimeError("SQLite could not enable WAL")
+            return
+        except sqlite3.OperationalError as error:
+            if error.sqlite_errorcode & 0xff not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                raise
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.02)
+
+
 @contextmanager
 def connect():
     path = Path(os.environ.get("ONERSENE_DB") or DEFAULT_PATH)
@@ -83,7 +101,7 @@ def connect():
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA busy_timeout = 5000")
         db.execute("PRAGMA foreign_keys = ON")
-        db.execute("PRAGMA journal_mode = WAL").fetchone()
+        enable_wal(db)
         migrate(db)
         with db:
             yield db
