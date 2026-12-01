@@ -2,7 +2,7 @@
 
 import os
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import auth
 from account_api import ApiError, NO_SESSION, read_body, send
@@ -231,3 +231,100 @@ def handle(handler, route, demo_businesses):
         businesses = {place["id"]: place for place in demo_businesses}
         status, result = respond(db, operation, identifier, user["id"], body, businesses)
     send(handler, status, result)
+
+
+
+def import_time(value):
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value[:-1] + "+00:00" if value.endswith("Z") else value)
+        return timestamp(parsed) if parsed.tzinfo is not None else None
+    except (ValueError, OverflowError):
+        return None
+
+
+def local_id(value):
+    if type(value) is int and value > 0:
+        return str(value)
+    return value if isinstance(value, str) and 0 < len(value) <= 100 else None
+
+
+def import_history(db, user, body, businesses):
+    fields = ("visits", "feedback", "hidden", "dismissedPrompts")
+    if not any(field in body for field in fields):
+        return {}
+    for field in fields:
+        entries = body.get(field, [])
+        if not isinstance(entries, list) or len(entries) > 500:
+            raise ApiError(400, "Tek seferde en fazla 500 kayıt aktarılabilir", field)
+
+    counts = {"importedVisits": 0, "importedFeedback": 0, "importedHidden": 0, "importedDismissedPrompts": 0}
+    visits = {}
+    for record in body.get("visits", []):
+        if not isinstance(record, dict):
+            continue
+        identifier = local_id(record.get("id"))
+        place, source = record.get("businessId"), record.get("source")
+        created = import_time(record.get("createdAt"))
+        if not identifier or identifier in visits or type(place) is not int or place not in businesses or source not in SOURCES or not created:
+            continue
+        values = (user, place, source, created)
+        existing = db.execute(
+            "SELECT id FROM visits WHERE user_id = ? AND business_id = ? AND source = ? AND created_at = ? ORDER BY id LIMIT 1",
+            values,
+        ).fetchone()
+        if existing:
+            server_id = existing["id"]
+        else:
+            server_id = db.execute(
+                "INSERT INTO visits (user_id, business_id, source, created_at) VALUES (?, ?, ?, ?)", values
+            ).lastrowid
+            counts["importedVisits"] += 1
+        visits[identifier] = (server_id, place)
+
+    for record in body.get("feedback", []):
+        if not isinstance(record, dict):
+            continue
+        place = record.get("businessId")
+        created = import_time(record.get("createdAt"))
+        if type(place) is not int or place not in businesses or not created:
+            continue
+        try:
+            value, reasons = feedback_values(record)
+        except ApiError:
+            continue
+        visit = None
+        if record.get("visitId") is not None:
+            mapped = visits.get(local_id(record["visitId"]))
+            if not mapped or mapped[1] != place:
+                continue
+            visit = mapped[0]
+            exists = db.execute("SELECT 1 FROM place_feedback WHERE visit_id = ?", (visit,)).fetchone()
+        else:
+            exists = db.execute(
+                """SELECT 1 FROM place_feedback WHERE user_id = ? AND business_id = ?
+                   AND value = ? AND created_at = ? AND visit_id IS NULL""",
+                (user, place, value, created),
+            ).fetchone()
+        if not exists:
+            insert_feedback(db, user, place, visit, value, reasons, created)
+            counts["importedFeedback"] += 1
+
+    for record in body.get("hidden", []):
+        if not isinstance(record, dict):
+            continue
+        place = record.get("businessId")
+        created = import_time(record.get("createdAt"))
+        if type(place) is int and place in businesses and created:
+            counts["importedHidden"] += db.execute(
+                "INSERT OR IGNORE INTO hidden_businesses VALUES (?, ?, ?)", (user, place, created)
+            ).rowcount
+
+    for identifier in body.get("dismissedPrompts", []):
+        mapped = visits.get(local_id(identifier))
+        if mapped:
+            counts["importedDismissedPrompts"] += db.execute(
+                "INSERT OR IGNORE INTO dismissed_prompts VALUES (?, ?)", (user, mapped[0])
+            ).rowcount
+    return counts
