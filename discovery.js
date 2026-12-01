@@ -3,6 +3,8 @@
     const app = document.getElementById("app");
     const store = window.OnerseneStore;
     let discoveryItems = null;
+    let showHidden = false;
+    let hiddenKey = "";
     let leaveAccount = null;
     const state = { categories: [], businesses: [], selectedId: null, request: 0 };
     const discoveryMap = window.DiscoveryMap?.create({
@@ -126,7 +128,8 @@
 
     function businessCard(business) {
         const category = state.categories.find(item => item.id === business.categoryId);
-        return `<article class="discovery-card" data-business-id="${business.id}">
+        const hidden = store.isHidden(business.id);
+        return `<article class="discovery-card${hidden ? " feedback-hidden-card" : ""}" data-business-id="${business.id}">
             <div class="saved-card-row">
                 <button type="button" class="discovery-card-select" data-select-id="${business.id}" aria-label="${escapeHtml(business.name)} işletmesini haritada göster">
                     <span class="discovery-card-icon" aria-hidden="true">${category ? categoryIcon(category) : symbols.pin}</span>
@@ -139,7 +142,17 @@
                 ${renderSaveButton(business)}
             </div>
             <p>${escapeHtml(business.description)}</p>
-            <a class="discovery-detail-link" href="/business-detail?id=${business.id}" data-nav>İşletme detayını gör →</a>
+            <div class="feedback-card-tools">
+                <a class="discovery-detail-link" href="/business-detail?id=${business.id}" data-nav>İşletme detayını gör →</a>
+                ${hidden ? `<button type="button" class="saved-control" data-unhide-place="${business.id}">Gizlemeyi kaldır</button>` :
+                    `<div class="feedback-place-menu">
+                        <button type="button" class="saved-control" data-place-menu aria-label="${escapeHtml(business.name)} seçenekleri"
+                            aria-haspopup="menu" aria-expanded="false" aria-controls="feedback-menu-${business.id}" ${store.isAvailable() ? "" : "disabled"}>⋯</button>
+                        <div class="feedback-menu-options" id="feedback-menu-${business.id}" role="menu" aria-label="Mekân seçenekleri" hidden>
+                            <button type="button" class="saved-control" role="menuitem" data-hide-place="${business.id}">Bu mekânı gizle</button>
+                        </div>
+                    </div>`}
+            </div>
         </article>`;
     }
 
@@ -161,6 +174,7 @@
                     <button type="button" class="saved-control saved-filter" data-saved-filter
                         aria-label="Sadece kaydettiklerim" aria-pressed="${filters.savedOnly}">Sadece kaydettiklerim</button>
                     <p class="saved-message" data-save-alert role="alert">${store.isAvailable() ? "" : store.unavailableMessage}</p>
+                    <p class="feedback-message" data-hide-error role="alert"></p>
                     <button type="button" class="discovery-clear" data-clear-filters ${filters.categoryId || filters.q || filters.savedOnly ? "" : "hidden"}>Filtreleri temizle</button>
                 </div>
                 <section class="feedback-card" data-feedback-prompt role="region" aria-label="Gittin mi?" hidden></section>
@@ -193,6 +207,10 @@
         } else {
             container.innerHTML = `<p class="discovery-result-count">${items.length} işletme · Örnek veriler</p>${items.map(businessCard).join("")}`;
         }
+        if (!error && hiddenKey) {
+            container.insertAdjacentHTML("beforeend", `<button type="button" class="saved-control feedback-hidden-toggle" data-toggle-hidden
+                aria-pressed="${showHidden}">${hiddenKey.split(",").length} gizli mekân · ${showHidden ? "Gizle" : "Göster"}</button>`);
+        }
     }
 
     function selectBusiness(id) {
@@ -207,28 +225,39 @@
 
     const mapHandlers = { getIcon: businessIcon, onSelect: selectBusiness };
 
-    function visibleBusinesses() {
+    function filteredBusinesses() {
         return queryState().savedOnly
             ? discoveryItems.filter(item => store.getSaved(item.id))
             : discoveryItems;
     }
 
-    function refreshSavedCards() {
+    function visibleBusinesses(items) {
+        return showHidden ? items : items.filter(item => !store.isHidden(item.id));
+    }
+
+    function refreshSavedCards(force = false) {
         const alert = document.querySelector("[data-save-alert]");
         if (!alert) return;
         alert.textContent = store.isAvailable() ? "" : store.unavailableMessage;
         if (!discoveryItems) return;
-        const visible = visibleBusinesses();
-        if (visible.length !== state.businesses.length ||
-            visible.some((item, index) => item !== state.businesses[index])) {
+        const filtered = filteredBusinesses();
+        const hidden = filtered.filter(item => store.isHidden(item.id)).map(item => item.id).join(",");
+        if (!hidden) showHidden = false;
+        const visible = visibleBusinesses(filtered);
+        const changed = visible.length !== state.businesses.length ||
+            visible.some((item, index) => item !== state.businesses[index]);
+        if (changed || hidden !== hiddenKey || force === true) {
             const focusedId = document.activeElement?.dataset.saveId;
+            const focusedToggle = document.activeElement?.hasAttribute("data-toggle-hidden");
+            hiddenKey = hidden;
             state.businesses = visible;
             if (!visible.some(item => item.id === state.selectedId)) state.selectedId = null;
             setResults(visible);
             document.querySelector(`.discovery-card[data-business-id="${state.selectedId}"]`)?.classList.add("selected");
-            discoveryMap.setBusinesses?.(visible, mapHandlers);
-            if (focusedId) {
-                const button = document.querySelector(`[data-save-id="${focusedId}"]`);
+            if (changed) discoveryMap.setBusinesses?.(visible, mapHandlers);
+            if (focusedId || focusedToggle) {
+                const button = focusedToggle ? document.querySelector("[data-toggle-hidden]") :
+                    document.querySelector(`[data-save-id="${focusedId}"]`);
                 (button || document.querySelector("[data-saved-filter]"))?.focus({ preventScroll: true });
             }
         }
@@ -242,6 +271,37 @@
             button.setAttribute("aria-pressed", String(Boolean(entry)));
             button.firstElementChild.textContent = store.statuses[entry?.status]?.icon || store.statuses.want.icon;
         });
+        document.querySelectorAll("[data-place-menu], [data-unhide-place]").forEach(button => {
+            button.disabled = !store.isAvailable();
+        });
+    }
+
+    function closePlaceMenu(focus = false) {
+        const trigger = document.querySelector('[data-place-menu][aria-expanded="true"]');
+        if (!trigger) return;
+        trigger.setAttribute("aria-expanded", "false");
+        document.getElementById(trigger.getAttribute("aria-controls")).hidden = true;
+        if (focus) trigger.focus({ preventScroll: true });
+    }
+
+    async function toggleHidden(control) {
+        const hiding = control.hasAttribute("data-hide-place");
+        const id = Number(hiding ? control.dataset.hidePlace : control.dataset.unhidePlace);
+        const error = document.querySelector("[data-hide-error]");
+        error.textContent = "";
+        closePlaceMenu();
+        try {
+            await (hiding ? store.hide(id) : store.unhide(id));
+        } catch (failure) {
+            error.textContent = failure.message;
+        } finally {
+            if (error.isConnected) {
+                const row = document.querySelector(`[data-business-id="${id}"]`);
+                const focus = row?.querySelector("[data-place-menu], [data-unhide-place]") ||
+                    document.querySelector("[data-toggle-hidden], [data-saved-filter]");
+                focus?.focus({ preventScroll: true });
+            }
+        }
     }
 
     store.subscribe(refreshSavedCards);
@@ -266,6 +326,8 @@
         const filters = queryState();
         state.selectedId = null;
         discoveryItems = null;
+        showHidden = false;
+        hiddenKey = "";
         discoveryMap.clear();
         shell(discoveryLayout(isCategoryPage, filters), isCategoryPage ? "categories" : "home");
         leaveAccount = window.OnerseneFeedback.mountPrompt(document.querySelector("[data-feedback-prompt]"));
@@ -283,7 +345,9 @@
             if (request !== state.request) return;
             state.categories = categories;
             discoveryItems = businesses;
-            state.businesses = visibleBusinesses();
+            const filtered = filteredBusinesses();
+            hiddenKey = filtered.filter(item => store.isHidden(item.id)).map(item => item.id).join(",");
+            state.businesses = visibleBusinesses(filtered);
             document.querySelector(".discovery-categories")?.replaceWith(
                 document.createRange().createContextualFragment(categoryControls(filters.categoryId, isCategoryPage))
             );
@@ -407,7 +471,37 @@
 
     window.OnerseneDiscovery = { shell, escapeHtml, navigate, categoryIcon, replaceRoute };
 
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && document.querySelector('[data-place-menu][aria-expanded="true"]')) {
+            event.preventDefault();
+            closePlaceMenu(true);
+        }
+    });
+
     document.addEventListener("click", event => {
+        const trigger = event.target.closest("[data-place-menu]");
+        const action = event.target.closest("[data-hide-place], [data-unhide-place]");
+        if (trigger) {
+            const wasOpen = trigger.getAttribute("aria-expanded") === "true";
+            closePlaceMenu();
+            if (!wasOpen) {
+                trigger.setAttribute("aria-expanded", "true");
+                const menu = document.getElementById(trigger.getAttribute("aria-controls"));
+                menu.hidden = false;
+                menu.querySelector("button").focus({ preventScroll: true });
+            }
+            return;
+        }
+        if (action) {
+            toggleHidden(action);
+            return;
+        }
+        if (!event.target.closest(".feedback-place-menu")) closePlaceMenu();
+        if (event.target.closest("[data-toggle-hidden]")) {
+            showHidden = !showHidden;
+            refreshSavedCards(true);
+            return;
+        }
         const link = event.target.closest("a[data-nav], a[data-back]");
         if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.button === 0) {
             event.preventDefault();
