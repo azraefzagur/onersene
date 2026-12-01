@@ -6164,3 +6164,150 @@ body.menu-modal-open {
     margin: 0;
     white-space: pre-wrap;
 }
+
+.account-top-link {
+    min-height: 40px;
+    white-space: nowrap;
+}
+
+.account-avatar {
+    min-width: 40px;
+    font-size: 16px;
+}
+
+.account-top-notices {
+    padding: 6px 12px;
+    background: var(--surface-primary);
+    border-bottom: 1px solid var(--border-primary);
+}
+
+.account-top-notices[hidden],
+.account-banner[hidden] {
+    display: none;
+}
+
+.account-banner {
+    box-sizing: border-box;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 6px 0;
+    color: var(--text-primary);
+    font-size: 13px;
+}
+
+.account-banner-error {
+    color: var(--danger-text);
+}
+
+.account-banner-hint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.account-banner-hint a,
+.account-info a {
+    color: var(--accent-hover);
+    text-decoration: underline;
+}
+
+.account-banner-hint button {
+    margin-inline-start: auto;
+}
+
+.account-auth {
+    max-width: 480px;
+}
+
+.account-auth h1,
+.account-profile-panel h2 {
+    margin-bottom: 12px;
+}
+
+.account-profile-panel {
+    margin-bottom: 16px;
+    padding: 14px;
+    overflow-wrap: anywhere;
+    background: var(--surface-primary);
+    border: 1px solid var(--border-primary);
+    border-radius: 14px;
+}
+
+.account-profile-panel p {
+    margin: 8px 0;
+}
+
+.account-auth-form,
+.account-preferences,
+.account-field {
+    display: grid;
+    gap: 8px;
+}
+
+.account-auth-form {
+    margin-top: 16px;
+    gap: 12px;
+    justify-items: start;
+}
+
+.account-field {
+    width: 100%;
+    color: var(--text-primary);
+}
+
+.account-field input,
+.account-field select {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    padding: 8px 10px;
+    color: var(--text-primary);
+    background: var(--input-background);
+    border: 1px solid var(--input-border);
+    border-radius: 8px;
+    font: inherit;
+}
+
+.account-field input[aria-invalid="true"] {
+    border-color: var(--danger-text);
+}
+
+.account-password-rules {
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.account-diet {
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid var(--border-primary);
+    border-radius: 8px;
+}
+
+.account-diet label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 4px 8px 4px 0;
+}
+
+@media (min-width: 901px) {
+    .app-shell:has(.home-layout):has(.account-top-notices:not([hidden])) {
+        display: grid;
+        grid-template-rows: 70px auto minmax(0, 1fr);
+    }
+
+    .account-top-notices:not([hidden]) + .home-layout {
+        height: 100%;
+        max-height: none;
+    }
+}
+
+@media (max-width: 540px) {
+    .account-top-link {
+        padding-inline: 7px;
+        font-size: 12px;
+    }
+}
