@@ -184,13 +184,18 @@ def dispatch(handler, path, businesses):
         ("GET", "/api/me/preferences"),
         ("PUT", "/api/me/preferences"),
     }
-    if not auth_route and not private_route:
+    from lists_api import handle as handle_list, match_route as match_list
+
+    list_route = match_list(method, path) if not auth_route and not private_route else None
+    if not auth_route and not private_route and not list_route:
         return False
     try:
         if handler.command != "GET" and handler.headers.get("X-Onersene-Request") != "1":
             raise ApiError(403, "İstek doğrulanamadı")
         if auth_route:
             handle_auth(handler, path)
+        elif list_route:
+            handle_list(handler, list_route, businesses)
         else:
             handle_private(handler, path, saved_item, businesses)
     except ApiError as error:
