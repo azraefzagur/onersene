@@ -3,6 +3,7 @@
 import json
 import re
 import sqlite3
+import traceback
 from datetime import datetime
 
 import auth
@@ -194,6 +195,9 @@ def dispatch(handler, path, businesses):
             handle_private(handler, path, saved_item, businesses)
     except ApiError as error:
         send(handler, error.status, error.body)
+    except Exception:
+        traceback.print_exc()
+        send(handler, 500, {"message": "Beklenmeyen bir sunucu hatası oluştu"})
     return True
 
 
