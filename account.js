@@ -1,0 +1,204 @@
+/* Saved-place controls and the browser-local profile. */
+(() => {
+    const store = window.OnerseneStore;
+    const { shell, escapeHtml } = window.OnerseneDiscovery;
+    const profileTabs = {
+        want: "Gitmek istediklerim",
+        visited: "Gittiklerim",
+        favorite: "Favorilerim"
+    };
+
+    function mountDetail(panel, id) {
+        panel.innerHTML = `
+            <h2>Kaydet</h2>
+            <div class="saved-actions" role="group" aria-label="Kayıt durumu">
+                ${Object.entries(store.statuses).map(([status, { label, icon }]) => `
+                    <button type="button" class="saved-control" data-saved-status="${status}" aria-label="${label}" aria-pressed="false">
+                        <span aria-hidden="true">${icon}</span> ${label}
+                    </button>`).join("")}
+                <button type="button" class="saved-control" data-saved-remove aria-label="Kaydedilenlerden çıkar">Kaydedilenlerden çıkar</button>
+            </div>
+            <form class="saved-note" data-saved-note hidden>
+                <label for="saved-note-input">Kişisel not</label>
+                <textarea id="saved-note-input" rows="3" maxlength="${store.noteLimit}" aria-describedby="saved-note-count"></textarea>
+                <div class="saved-note-footer">
+                    <span id="saved-note-count"></span>
+                    <button type="submit" class="saved-control" aria-label="Notu kaydet">Notu kaydet</button>
+                </div>
+            </form>
+            <p class="saved-message" data-saved-error role="alert"></p>
+            <p class="saved-message" data-saved-confirmation role="status"></p>`;
+
+        const statusButtons = panel.querySelectorAll("[data-saved-status]");
+        const remove = panel.querySelector("[data-saved-remove]");
+        const form = panel.querySelector("[data-saved-note]");
+        const textarea = form.querySelector("textarea");
+        const submit = form.querySelector("button");
+        const counter = form.querySelector("#saved-note-count");
+        const errorMessage = panel.querySelector("[data-saved-error]");
+        const confirmation = panel.querySelector("[data-saved-confirmation]");
+        let previousNote;
+
+        function updateCount() {
+            counter.textContent = `${textarea.value.length}/${store.noteLimit} karakter`;
+        }
+
+        function sync() {
+            const entry = store.getSaved(id);
+            const available = store.isAvailable();
+            for (const button of statusButtons) {
+                button.disabled = !available;
+                button.setAttribute("aria-pressed", String(button.dataset.savedStatus === entry?.status));
+            }
+            remove.disabled = !entry || !available;
+            form.hidden = !entry;
+            textarea.disabled = submit.disabled = !available;
+            if (!entry || textarea.value === previousNote || previousNote === undefined) {
+                textarea.value = entry?.note || "";
+            }
+            previousNote = entry?.note;
+            updateCount();
+            errorMessage.textContent = available ? "" : store.unavailableMessage;
+        }
+
+        textarea.addEventListener("input", () => {
+            updateCount();
+            confirmation.textContent = "";
+        });
+
+        panel.addEventListener("click", async event => {
+            const button = event.target.closest("[data-saved-status], [data-saved-remove]");
+            if (!button || button.disabled) return;
+            confirmation.textContent = "";
+            try {
+                await store.setStatus(id, button.dataset.savedStatus ?? null);
+                if (button === remove) statusButtons[0].focus({ preventScroll: true });
+            } catch (error) {
+                errorMessage.textContent = error.message;
+            }
+        });
+
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            confirmation.textContent = "";
+            try {
+                await store.setNote(id, textarea.value);
+                confirmation.textContent = "Not kaydedildi";
+            } catch (error) {
+                errorMessage.textContent = error.message;
+            }
+        });
+
+        sync();
+        return store.subscribe(sync);
+    }
+
+    function profileItem(entry, business) {
+        if (!business) return `
+            <li class="account-item">
+                <strong>Bu mekân artık listede yok</strong>
+                ${entry.note ? `<p class="account-note">${escapeHtml(entry.note)}</p>` : ""}
+                <button type="button" class="saved-control" data-account-remove="${entry.businessId}"
+                    aria-label="Listede olmayan mekânı kaldır" ${store.isAvailable() ? "" : "disabled"}>Kaldır</button>
+            </li>`;
+
+        return `<li class="account-item">
+            <strong>${escapeHtml(business.name)}</strong>
+            <span>${escapeHtml(business.categoryName)}</span>
+            ${entry.note ? `<p class="account-note">${escapeHtml(entry.note)}</p>` : ""}
+            <a class="saved-control" href="/business-detail?id=${entry.businessId}" data-nav>İşletme detayını gör</a>
+        </li>`;
+    }
+
+    function renderProfile() {
+        shell(`<main class="content-page account-page">
+            <div class="account-wrap">
+                <h1>Kaydettiklerim</h1>
+                <p class="account-info">Kayıtların yalnızca bu tarayıcıda saklanıyor.</p>
+                <div class="saved-actions" role="group" aria-label="Kayıt sekmeleri">
+                    ${Object.entries(profileTabs).map(([status, label]) => `
+                        <button type="button" class="saved-control" data-account-tab="${status}" aria-pressed="false" aria-label="${label}">
+                            ${label} <span data-account-count></span>
+                        </button>`).join("")}
+                </div>
+                <p class="saved-message" data-account-error role="alert"></p>
+                <div class="account-results" data-account-results aria-live="polite">
+                    <p class="discovery-status">İşletmeler yükleniyor…</p>
+                </div>
+            </div>
+        </main>`, "profile");
+
+        const page = document.querySelector(".account-page");
+        const tabs = page.querySelectorAll("[data-account-tab]");
+        const results = page.querySelector("[data-account-results]");
+        const errorMessage = page.querySelector("[data-account-error]");
+        const controller = new AbortController();
+        let selected = "want";
+        let businesses;
+
+        function sync() {
+            for (const tab of tabs) {
+                const status = tab.dataset.accountTab;
+                const count = store.listSaved(status).length;
+                tab.setAttribute("aria-pressed", String(selected === status));
+                tab.setAttribute("aria-label", `${profileTabs[status]}, ${count} kayıt`);
+                tab.querySelector("[data-account-count]").textContent = `(${count})`;
+            }
+            errorMessage.textContent = store.isAvailable() ? "" : store.unavailableMessage;
+            if (!businesses) return;
+
+            const entries = store.listSaved(selected);
+            results.innerHTML = entries.length
+                ? `<ul class="account-items">${entries.map(entry => profileItem(entry, businesses.get(entry.businessId))).join("")}</ul>`
+                : `<div class="discovery-status"><p>Henüz bu sekmede bir yer yok. Keşfet sayfasında 🔖 düğmesiyle kaydetmeye başla.</p><a class="saved-control" href="/" data-nav>Keşfet</a></div>`;
+        }
+
+        async function load() {
+            results.innerHTML = '<p class="discovery-status">İşletmeler yükleniyor…</p>';
+            try {
+                const response = await fetch("/api/businesses", { cache: "no-store", signal: controller.signal });
+                if (!response.ok) throw new Error("API yanıtı başarısız");
+                const items = await response.json();
+                if (!Array.isArray(items)) throw new Error("Geçersiz işletme yanıtı");
+                if (controller.signal.aborted) return;
+                businesses = new Map(items.map(business => [business.id, business]));
+                sync();
+            } catch {
+                if (controller.signal.aborted) return;
+                results.innerHTML = `<div class="discovery-status discovery-error" role="alert"><strong>İşletmeler yüklenemedi.</strong><p>Bağlantıyı kontrol edip tekrar deneyin.</p><button type="button" class="saved-control" data-account-retry aria-label="Tekrar dene">Tekrar dene</button></div>`;
+            }
+        }
+
+        page.addEventListener("click", async event => {
+            const tab = event.target.closest("[data-account-tab]");
+            if (tab) {
+                selected = tab.dataset.accountTab;
+                sync();
+                return;
+            }
+            if (event.target.closest("[data-account-retry]")) {
+                load();
+                return;
+            }
+            const remove = event.target.closest("[data-account-remove]");
+            if (remove && !remove.disabled) {
+                try {
+                    await store.setStatus(Number(remove.dataset.accountRemove), null);
+                    page.querySelector(`[data-account-tab="${selected}"]`).focus({ preventScroll: true });
+                } catch (error) {
+                    errorMessage.textContent = error.message;
+                }
+            }
+        });
+
+        sync();
+        load();
+        const unsubscribe = store.subscribe(sync);
+        return () => {
+            unsubscribe();
+            controller.abort();
+        };
+    }
+
+    window.OnerseneAccount = { mountDetail, renderProfile };
+})();
