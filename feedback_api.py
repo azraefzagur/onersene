@@ -10,13 +10,25 @@ from storage import connect, timestamp, utc_now
 
 ID = r"([1-9][0-9]{0,17})"
 SOURCES = ("directions", "manual")
+REASONS = {
+    1: {"quiet": "Sessizdi", "fast_service": "Hızlı servis", "good_price": "Uygun fiyat",
+        "view": "Manzara", "work_friendly": "Çalışmaya uygun", "tasty": "Lezzetliydi"},
+    -1: {"crowded": "Kalabalıktı", "expensive": "Pahalı", "closed": "Kapalıydı",
+         "wrong_info": "Bilgi yanlıştı", "slow_service": "Servis yavaş"},
+}
 ROUTES = {
     ("POST", "/api/visits"): "visit",
     ("GET", "/api/me/visits"): "visits",
     ("GET", "/api/me/feedback-prompts"): "prompts",
+    ("POST", "/api/feedback"): "add_feedback",
+    ("GET", "/api/me/feedback"): "feedback",
+    ("GET", "/api/me/hidden"): "hidden",
 }
 ITEM_ROUTES = (
     ("POST", re.compile(rf"/api/me/feedback-prompts/{ID}/dismiss"), "dismiss"),
+    ("DELETE", re.compile(rf"/api/me/feedback/{ID}"), "delete_feedback"),
+    ("PUT", re.compile(rf"/api/me/hidden/{ID}"), "hide"),
+    ("DELETE", re.compile(rf"/api/me/hidden/{ID}"), "unhide"),
 )
 
 
@@ -102,6 +114,73 @@ def owned_visit(db, user, visit_id):
     return row
 
 
+def feedback_values(body):
+    value = body.get("value")
+    if type(value) is not int or value not in REASONS:
+        raise ApiError(400, "Geçersiz geri bildirim değeri", "value")
+    reasons = body.get("reasons", [])
+    if not isinstance(reasons, list) or any(type(code) is not str or code not in REASONS[value] for code in reasons):
+        raise ApiError(400, "Geçersiz geri bildirim sebebi", "reasons")
+    reasons = sorted(set(reasons))
+    if len(reasons) > 5:
+        raise ApiError(400, "En fazla 5 sebep seçilebilir", "reasons")
+    return value, reasons
+
+
+def insert_feedback(db, user, place, visit, value, reasons, created):
+    feedback_id = db.execute(
+        "INSERT INTO place_feedback (user_id, business_id, visit_id, value, created_at) VALUES (?, ?, ?, ?, ?)",
+        (user, place, visit, value, created),
+    ).lastrowid
+    db.executemany(
+        "INSERT INTO feedback_reasons (feedback_id, reason_code) VALUES (?, ?)",
+        ((feedback_id, code) for code in reasons),
+    )
+    return feedback_id
+
+
+def feedback_payload(identifier, place, visit, value, reasons, created, businesses):
+    return {"id": identifier, "businessId": place, "businessName": business_name(businesses, place),
+            "visitId": visit, "value": value, "reasons": reasons, "createdAt": created}
+
+
+def add_feedback(db, user, body, businesses):
+    place = business_id(body.get("businessId"), businesses)
+    value, reasons = feedback_values(body)
+    visit = body.get("visitId")
+    if visit is not None:
+        if type(visit) is not int or not 0 < visit <= 2**63 - 1:
+            raise ApiError(404, "Ziyaret bulunamadı")
+        if owned_visit(db, user, visit)["business_id"] != place:
+            raise ApiError(404, "Ziyaret bulunamadı")
+        if db.execute("SELECT 1 FROM place_feedback WHERE visit_id = ?", (visit,)).fetchone():
+            raise ApiError(409, "Bu ziyaret daha önce değerlendirildi")
+    created = timestamp(utc_now())
+    identifier = insert_feedback(db, user, place, visit, value, reasons, created)
+    return feedback_payload(identifier, place, visit, value, reasons, created, businesses)
+
+
+def feedback_history(db, user, businesses):
+    rows = db.execute(
+        """SELECT f.*, r.reason_code FROM place_feedback AS f
+           LEFT JOIN feedback_reasons AS r ON r.feedback_id = f.id WHERE f.user_id = ?
+           ORDER BY f.created_at DESC, f.id DESC, r.reason_code""", (user,),
+    )
+    records = {}
+    for row in rows:
+        identifier = row["id"]
+        if identifier not in records:
+            records[identifier] = feedback_payload(identifier, row["business_id"], row["visit_id"],
+                                                  row["value"], [], row["created_at"], businesses)
+        if row["reason_code"] is not None:
+            records[identifier]["reasons"].append(row["reason_code"])
+    return list(records.values())
+
+
+def hidden_record(place, created, businesses):
+    return {"businessId": place, "createdAt": created, "available": place in businesses}
+
+
 def respond(db, operation, identifier, user, body, businesses):
     if operation == "visit":
         return create_visit(db, user, body, businesses)
@@ -110,8 +189,29 @@ def respond(db, operation, identifier, user, body, businesses):
         return 200, [visit_payload(row, businesses) for row in rows]
     if operation == "prompts":
         return 200, prompts(db, user, businesses)
-    owned_visit(db, user, identifier)
-    db.execute("INSERT OR IGNORE INTO dismissed_prompts (user_id, visit_id) VALUES (?, ?)", (user, identifier))
+    if operation == "dismiss":
+        owned_visit(db, user, identifier)
+        db.execute("INSERT OR IGNORE INTO dismissed_prompts (user_id, visit_id) VALUES (?, ?)", (user, identifier))
+        return 204, None
+    if operation == "add_feedback":
+        return 201, add_feedback(db, user, body, businesses)
+    if operation == "feedback":
+        return 200, feedback_history(db, user, businesses)
+    if operation == "delete_feedback":
+        deleted = db.execute("DELETE FROM place_feedback WHERE user_id = ? AND id = ?", (user, identifier))
+        if not deleted.rowcount:
+            raise ApiError(404, "Geri bildirim bulunamadı")
+        return 204, None
+    if operation == "hidden":
+        rows = db.execute("SELECT * FROM hidden_businesses WHERE user_id = ? ORDER BY created_at DESC, business_id", (user,))
+        return 200, [hidden_record(row["business_id"], row["created_at"], businesses) for row in rows]
+    if operation == "hide":
+        place = business_id(identifier, businesses)
+        db.execute("INSERT OR IGNORE INTO hidden_businesses (user_id, business_id, created_at) VALUES (?, ?, ?)",
+                   (user, place, timestamp(utc_now())))
+        row = db.execute("SELECT created_at FROM hidden_businesses WHERE user_id = ? AND business_id = ?", (user, place)).fetchone()
+        return 200, hidden_record(place, row["created_at"], businesses)
+    db.execute("DELETE FROM hidden_businesses WHERE user_id = ? AND business_id = ?", (user, identifier))
     return 204, None
 
 
@@ -126,7 +226,7 @@ def handle(handler, route, demo_businesses):
             raise ApiError(401, NO_SESSION)
         body = {}
         if handler.command != "GET":
-            body = read_body(handler, required=operation == "visit")
+            body = read_body(handler, required=operation in ("visit", "add_feedback"))
             db.execute("BEGIN IMMEDIATE")
         businesses = {place["id"]: place for place in demo_businesses}
         status, result = respond(db, operation, identifier, user["id"], body, businesses)
