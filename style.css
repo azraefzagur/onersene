@@ -5993,3 +5993,698 @@ body.menu-modal-open {
         scroll-behavior: auto !important;
     }
 }
+
+/* Stage-four: saved, lists, feedback, account */
+.saved-card-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px;
+}
+
+.saved-card-button,
+.saved-control {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 6px 12px;
+    color: var(--text-secondary);
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-primary);
+    border-radius: 10px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 650;
+    text-decoration: none;
+}
+
+.saved-card-button {
+    min-width: 36px;
+    padding: 6px;
+    font-size: 16px;
+}
+
+.saved-card-button:not(:disabled):hover,
+.saved-control:not(:disabled):hover {
+    background: var(--surface-hover);
+}
+
+.saved-card-button[aria-pressed="true"],
+.saved-control[aria-pressed="true"] {
+    color: var(--text-primary);
+    background: var(--surface-hover);
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 1px var(--focus-ring);
+}
+
+.saved-card-button:focus-visible,
+.saved-control:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
+.saved-card-button:disabled,
+.saved-control:disabled {
+    cursor: default;
+    opacity: 0.55;
+}
+
+.saved-filter,
+.saved-directions {
+    margin-top: 10px;
+}
+
+.saved-detail {
+    margin-top: 18px;
+    overflow-wrap: anywhere;
+}
+
+.saved-detail h2 {
+    margin: 0 0 8px;
+    font-size: 16px;
+}
+
+.saved-actions,
+.saved-note-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.saved-note {
+    display: grid;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.saved-note[hidden] {
+    display: none;
+}
+
+.saved-note textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 10px;
+    resize: vertical;
+    font: inherit;
+    color: var(--text-primary);
+    background: var(--input-background);
+    border: 1px solid var(--input-border);
+    border-radius: 10px;
+}
+
+.saved-note-footer {
+    justify-content: space-between;
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.saved-message {
+    margin: 8px 0 0;
+    font-size: 13px;
+}
+
+.saved-message:empty {
+    margin: 0;
+}
+
+.saved-message[role="alert"] {
+    color: var(--danger-text);
+}
+
+.account-wrap {
+    box-sizing: border-box;
+    width: min(100%, 720px);
+    margin: 0 auto;
+    padding: 24px 16px 120px;
+    color: var(--text-primary);
+}
+
+.account-info {
+    margin: 12px 0 16px;
+    padding: 12px;
+    color: var(--text-secondary);
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-primary);
+    border-radius: 10px;
+}
+
+.account-results {
+    margin-top: 16px;
+}
+
+.account-items {
+    display: grid;
+    gap: 10px;
+    padding: 0;
+    list-style: none;
+}
+
+.account-item {
+    display: grid;
+    justify-items: start;
+    gap: 6px;
+    padding: 14px;
+    background: var(--surface-primary);
+    border: 1px solid var(--border-primary);
+    border-radius: 14px;
+    overflow-wrap: anywhere;
+}
+
+.account-item > span {
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.account-note {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.account-top-link {
+    min-height: 40px;
+    white-space: nowrap;
+}
+
+.account-avatar {
+    min-width: 40px;
+    font-size: 16px;
+}
+
+.account-top-notices {
+    padding: 6px 12px;
+    background: var(--surface-primary);
+    border-bottom: 1px solid var(--border-primary);
+}
+
+.account-top-notices[hidden],
+.account-banner[hidden] {
+    display: none;
+}
+
+.account-banner {
+    box-sizing: border-box;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 6px 0;
+    color: var(--text-primary);
+    font-size: 13px;
+}
+
+.account-banner-error {
+    color: var(--danger-text);
+}
+
+.account-banner-hint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.account-banner-hint a,
+.account-info a {
+    color: var(--accent-hover);
+    text-decoration: underline;
+}
+
+.account-banner-hint button {
+    margin-inline-start: auto;
+}
+
+.account-auth {
+    max-width: 480px;
+}
+
+.account-auth h1,
+.account-profile-panel h2 {
+    margin-bottom: 12px;
+}
+
+.account-profile-panel {
+    margin-bottom: 16px;
+    padding: 14px;
+    overflow-wrap: anywhere;
+    background: var(--surface-primary);
+    border: 1px solid var(--border-primary);
+    border-radius: 14px;
+}
+
+.account-profile-panel p {
+    margin: 8px 0;
+}
+
+.account-auth-form,
+.account-preferences,
+.account-field {
+    display: grid;
+    gap: 8px;
+}
+
+.account-auth-form {
+    margin-top: 16px;
+    gap: 12px;
+    justify-items: start;
+}
+
+.account-field {
+    width: 100%;
+    color: var(--text-primary);
+}
+
+.account-field input,
+.account-field select {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    padding: 8px 10px;
+    color: var(--text-primary);
+    background: var(--input-background);
+    border: 1px solid var(--input-border);
+    border-radius: 8px;
+    font: inherit;
+}
+
+.account-field input[aria-invalid="true"] {
+    border-color: var(--danger-text);
+}
+
+.account-password-rules {
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.account-diet {
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid var(--border-primary);
+    border-radius: 8px;
+}
+
+.account-diet label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 4px 8px 4px 0;
+}
+
+@media (min-width: 901px) {
+    .app-shell:has(.home-layout):has(.account-top-notices:not([hidden])) {
+        display: grid;
+        grid-template-rows: 70px auto minmax(0, 1fr);
+    }
+
+    .account-top-notices:not([hidden]) + .home-layout {
+        height: 100%;
+        max-height: none;
+    }
+}
+
+@media (max-width: 540px) {
+    .account-top-link {
+        padding-inline: 7px;
+        font-size: 12px;
+    }
+}
+
+.list-wrap {
+    width: min(100%, 800px);
+    margin: 0 auto;
+    padding: 24px 16px 110px;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.list-wrap h1 {
+    margin: 12px 0;
+}
+
+.list-wrap a,
+.list-profile a {
+    color: var(--accent-hover);
+}
+
+.list-profile,
+.list-detail-control,
+.list-item,
+.list-suggestion {
+    margin: 12px 0;
+    padding: 12px;
+    color: var(--text-primary);
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-primary);
+    border-radius: 12px;
+    overflow-wrap: anywhere;
+}
+
+.list-item p {
+    margin: 6px 0;
+    color: var(--text-secondary);
+}
+
+.list-note {
+    white-space: pre-wrap;
+}
+
+.list-items {
+    padding: 0;
+    list-style: none;
+}
+
+.list-form,
+.list-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: end;
+    margin: 8px 0;
+}
+
+.list-form label {
+    min-width: 0;
+    display: grid;
+    flex: 1 1 160px;
+    gap: 4px;
+}
+
+.list-form input,
+.list-form textarea,
+.list-actions select {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    padding: 8px;
+    color: var(--text-primary);
+    background: var(--input-background);
+    border: 1px solid var(--input-border);
+    border-radius: 8px;
+    font: inherit;
+}
+
+.list-form textarea {
+    resize: vertical;
+}
+
+.list-message {
+    margin: 8px 0;
+    color: var(--text-secondary);
+}
+
+.list-message:empty {
+    margin: 0;
+}
+
+.list-message[role="alert"] {
+    color: var(--danger-text);
+}
+
+.list-map {
+    position: relative;
+    margin-top: 16px;
+}
+
+.list-map-canvas {
+    position: relative;
+    min-height: 260px;
+    height: clamp(260px, 46vh, 420px);
+    overflow: hidden;
+    border: 1px solid var(--border-primary);
+    border-radius: 12px;
+    background: var(--surface-secondary);
+}
+
+.list-map:has(.list-message:not([hidden])) .list-map-canvas:empty {
+    display: none;
+}
+
+.list-suggestion {
+    border-color: var(--accent-primary);
+}
+
+.list-profile-group {
+    margin-top: 14px;
+}
+
+.list-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+}
+
+.list-member-panel,
+.list-join {
+    margin-top: 12px;
+}
+
+.list-join:empty {
+    margin-top: 0;
+}
+
+.list-members {
+    padding: 0;
+    list-style: none;
+}
+
+.list-members li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0;
+}
+
+.list-favorite {
+    display: inline-block;
+    margin: 6px 0;
+    padding: 3px 8px;
+    color: var(--accent-hover);
+    border: 1px solid var(--border-primary);
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.feedback-card,
+.feedback-profile {
+    margin: 12px 16px;
+    padding: 12px;
+    color: var(--text-primary);
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-primary);
+    border-radius: 12px;
+    overflow-wrap: anywhere;
+}
+
+.feedback-card[hidden] {
+    display: none;
+}
+
+.feedback-card h2 {
+    margin: 0 0 8px;
+    font-size: 16px;
+}
+
+.feedback-detail {
+    margin-top: 12px;
+}
+
+.feedback-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 8px 0;
+}
+
+.feedback-message {
+    margin: 6px 0;
+    font-size: 13px;
+}
+
+.feedback-message:empty {
+    margin: 0;
+}
+
+.feedback-message[role="alert"] {
+    color: var(--danger-text);
+}
+
+.feedback-card-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.feedback-hidden-card {
+    opacity: 0.72;
+}
+
+.feedback-place-menu {
+    position: relative;
+}
+
+.feedback-menu-options {
+    position: absolute;
+    z-index: 2;
+    inset-inline-end: 0;
+    min-width: max-content;
+    padding: 4px;
+    background: var(--surface-primary);
+    border: 1px solid var(--border-primary);
+    border-radius: 10px;
+}
+
+.feedback-profile {
+    margin-inline: 0;
+}
+
+.feedback-profile h3 {
+    margin-top: 12px;
+}
+
+.feedback-history-items {
+    padding: 0;
+    list-style: none;
+}
+
+.feedback-history-items li {
+    display: grid;
+    gap: 5px;
+    justify-items: start;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-primary);
+}
+
+.feedback-history-items span {
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.insights-panel {
+    margin: 12px 0;
+    padding: 12px;
+    color: var(--text-primary);
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-primary);
+    border-radius: 12px;
+    overflow-wrap: anywhere;
+}
+
+.insights-panel h3,
+.insights-panel p {
+    margin: 8px 0;
+}
+
+.insights-panel a {
+    color: var(--accent-hover);
+    text-decoration: underline;
+}
+
+.insights-items {
+    margin: 6px 0 10px;
+    padding: 0;
+    list-style: none;
+}
+
+.insights-items li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 0;
+}
+
+.privacy-wrap {
+    box-sizing: border-box;
+    width: min(100%, 720px);
+    margin: 0 auto;
+    padding: 24px 16px 110px;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.privacy-wrap h2,
+.privacy-wrap p {
+    margin: 12px 0;
+}
+
+.privacy-note,
+.privacy-panel {
+    padding: 12px;
+    color: var(--text-primary);
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-primary);
+    border-radius: 12px;
+}
+
+.privacy-panel {
+    margin: 12px 0;
+}
+
+.privacy-notice {
+    margin: 8px 0;
+    color: var(--text-secondary);
+}
+
+.privacy-notice a {
+    color: var(--accent-hover);
+    text-decoration: underline;
+}
+
+.privacy-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.privacy-danger {
+    color: var(--danger-text);
+}
+
+.privacy-dialog {
+    box-sizing: border-box;
+    width: min(calc(100% - 24px), 460px);
+    max-height: 90vh;
+    padding: 16px;
+    color: var(--text-primary);
+    background: var(--surface-primary);
+    border: 1px solid var(--border-primary);
+    border-radius: 14px;
+}
+
+.privacy-dialog::backdrop {
+    background: var(--overlay, rgba(0, 0, 0, 0.55));
+}
+
+.privacy-delete-form {
+    display: grid;
+    gap: 10px;
+}
+
+.privacy-delete-form ul {
+    padding-inline-start: 20px;
+}
+
+.privacy-delete-form label {
+    display: grid;
+    gap: 4px;
+}
+
+.privacy-delete-form input {
+    width: 100%;
+    min-height: 42px;
+    padding: 8px;
+    color: var(--text-primary);
+    background: var(--input-background);
+    border: 1px solid var(--input-border);
+    border-radius: 8px;
+}

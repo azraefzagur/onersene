@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 .edge-*-check/
 *-check.png
+var/

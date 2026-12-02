@@ -7,6 +7,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import account_api
+
 ROOT = Path(__file__).resolve().parent
 PORT = int(os.environ.get("PORT", "5050"))
 
@@ -67,6 +69,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path
+        if account_api.dispatch(self, path, BUSINESSES):
+            return
         query = parse_qs(parsed.query, keep_blank_values=True)
         if path.startswith("/api/"):
             if path == "/api/categories":
@@ -111,8 +115,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(401, {"message": "Oturum açılmadı"})
             return self.send_json(404, {"message": "Bu API demo sunucusunda bulunmuyor"})
 
-        public_files = {"/app.js", "/discovery.js", "/discovery-map.js", "/i18n.js", "/style.css", "/index.html", "/brand-logo-light.png", "/brand-logo-dark.png"}
-        spa_routes = {"/", "/auth", "/categories", "/campaigns", "/business-detail", "/profile", "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns", "/menu"}
+        public_files = {"/app.js", "/discovery.js", "/discovery-map.js", "/i18n.js", "/style.css", "/index.html", "/brand-logo-light.png", "/brand-logo-dark.png", "/saved-store.js", "/account.js", "/lists.js", "/feedback.js"}
+        spa_routes = {"/", "/auth", "/categories", "/campaigns", "/business-detail", "/profile", "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns", "/menu", "/lists", "/shared", "/privacy"}
         if path in public_files:
             file_path = ROOT / path.lstrip("/")
         elif path in spa_routes:
@@ -131,6 +135,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
+        if account_api.dispatch(self, urlparse(self.path).path, BUSINESSES):
+            return
         body = json.dumps(
             {"message": "Bu özellik için gerçek backend gerekli"},
             ensure_ascii=False,
