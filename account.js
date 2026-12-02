@@ -1,0 +1,649 @@
+/* Saved-place controls and the browser-local profile. */
+(() => {
+    const store = window.OnerseneStore;
+    const { shell, escapeHtml, replaceRoute } = window.OnerseneDiscovery;
+    const profileTabs = {
+        want: "Gitmek istediklerim",
+        visited: "Gittiklerim",
+        favorite: "Favorilerim"
+    };
+
+    const preferenceChoices = {
+        budget: [["low", "Ekonomik"], ["mid", "Orta"], ["high", "Rahat"]],
+        ambience: [["quiet", "Sessiz"], ["lively", "Canlı"], ["any", "Fark etmez"]],
+        diet: [["vegan", "Vegan"], ["vegetarian", "Vejetaryen"], ["gluten_free", "Glütensiz"]]
+    };
+
+    function authLink(returnTo = location.pathname + location.search) {
+        return "/auth?" + new URLSearchParams({ returnTo });
+    }
+
+    function topControl() {
+        const user = store.currentUser();
+        if (!user) return `<a class="saved-control account-top-link" href="${escapeHtml(authLink())}" data-nav>Giriş yap</a>`;
+        const initial = Array.from(user.displayName)[0]?.toLocaleUpperCase("tr") || "○";
+        return `<a class="saved-control account-top-link account-avatar" href="/profile" data-nav
+            aria-label="Profil: ${escapeHtml(user.displayName)}">${escapeHtml(initial)}</a>`;
+    }
+
+    function topNotices() {
+        const notice = store.currentNotice();
+        const hint = store.showSignupHint();
+        return `<aside class="account-top-notices" aria-label="Hesap bildirimleri" ${notice || hint ? "" : "hidden"}>
+            <p class="account-banner" role="status" ${notice && !notice.error ? "" : "hidden"}>${notice && !notice.error ? escapeHtml(notice.text) : ""}</p>
+            <p class="account-banner account-banner-error" role="alert" ${notice?.error ? "" : "hidden"}>${notice?.error ? escapeHtml(notice.text) : ""}</p>
+            <div class="account-banner account-banner-hint" ${hint ? "" : "hidden"}>
+                <span>Kaydettiklerini kaybetme, hesap oluştur.</span>
+                <a href="${escapeHtml(authLink())}&amp;mode=register" data-nav>Hesap oluştur</a>
+                <button type="button" class="saved-control" data-dismiss-signup aria-label="Hesap oluşturma önerisini kapat">✕</button>
+            </div>
+        </aside>`;
+    }
+
+    function syncTopbar() {
+        const control = document.querySelector("[data-account-top-control]");
+        const user = store.currentUser();
+        const link = control?.firstElementChild;
+        if (link && (user ? link.getAttribute("aria-label") !== "Profil: " + user.displayName
+            : link.classList.contains("account-avatar"))) {
+            control.innerHTML = topControl();
+        }
+
+        const notices = document.querySelector(".account-top-notices");
+        if (!notices) return;
+        const notice = store.currentNotice();
+        notices.hidden = !notice && !store.showSignupHint();
+        for (const element of notices.querySelectorAll("[role]")) {
+            const matches = notice && element.matches(notice.error ? '[role="alert"]' : '[role="status"]');
+            element.hidden = !matches;
+            if (element.textContent !== (matches ? notice.text : "")) {
+                element.textContent = matches ? notice.text : "";
+            }
+        }
+        notices.querySelector(".account-banner-hint").hidden = !store.showSignupHint();
+    }
+
+    store.subscribe(syncTopbar);
+    document.addEventListener("click", event => {
+        if (event.target.closest("[data-dismiss-signup]")) {
+            store.dismissSignupHint();
+            document.querySelector(".account-top-link")?.focus({ preventScroll: true });
+        }
+    });
+
+    function safeReturnTo() {
+        const path = new URLSearchParams(location.search).get("returnTo");
+        if (!path?.startsWith("/") || path.startsWith("//") || /[\\\x00-\x20]/.test(path)) return "/profile";
+        const url = new URL(path, location.origin);
+        return url.origin === location.origin && !url.pathname.startsWith("//") && url.pathname !== "/auth"
+            ? url.pathname + url.search + url.hash : "/profile";
+    }
+
+    function preferenceSelect(name, label, value) {
+        return `<label class="account-field">${label}
+            <select name="${name}">
+                <option value="">Seçilmedi</option>
+                ${preferenceChoices[name].map(([option, title]) =>
+                    `<option value="${option}" ${option === value ? "selected" : ""}>${title}</option>`
+                ).join("")}
+            </select>
+        </label>`;
+    }
+
+    function preferenceForm(value, onboarding = false) {
+        return `<form class="account-preferences" data-account-preferences>
+            ${preferenceSelect("budget", "Bütçe tercihin nedir?", value.budget)}
+            ${preferenceSelect("ambience", "Nasıl bir ortam tercih edersin?", value.ambience)}
+            <fieldset class="account-diet">
+                <legend>Beslenme tercihlerin neler?</legend>
+                ${preferenceChoices.diet.map(([option, title]) =>
+                    `<label><input type="checkbox" name="diet" value="${option}" ${value.diet.includes(option) ? "checked" : ""}> ${title}</label>`
+                ).join("")}
+            </fieldset>
+            <div class="saved-actions">
+                <button class="saved-control" type="submit" aria-label="Tercihleri kaydet">Tercihleri kaydet</button>
+                ${onboarding ? '<button class="saved-control" type="button" data-account-skip aria-label="Şimdilik geç">Şimdilik geç</button>' : ""}
+            </div>
+            <p class="saved-message" data-preference-error role="alert"></p>
+            <p class="saved-message" data-preference-status role="status"></p>
+        </form>`;
+    }
+
+    function bindPreferenceForm(container, onSaved) {
+        const form = container.querySelector("[data-account-preferences]");
+        const error = form.querySelector("[data-preference-error]");
+        const status = form.querySelector("[data-preference-status]");
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            const values = new FormData(form);
+            const controls = Array.from(form.elements);
+            for (const control of controls) control.disabled = true;
+            error.textContent = status.textContent = "";
+            try {
+                await store.setPreferences({
+                    budget: values.get("budget") || null,
+                    ambience: values.get("ambience") || null,
+                    diet: values.getAll("diet")
+                });
+                if (!form.isConnected) return;
+                status.textContent = "Tercihlerin kaydedildi";
+                onSaved?.();
+            } catch (failure) {
+                error.textContent = failure.message;
+            } finally {
+                for (const control of controls) control.disabled = false;
+            }
+        });
+    }
+
+    function authField(name, label, type, autocomplete, extra = "") {
+        return `<div class="account-field">
+            <label for="account-${name}">${label}</label>
+            <input id="account-${name}" name="${name}" type="${type}" autocomplete="${autocomplete}"
+                aria-describedby="account-error-${name}${name === "password" && extra ? " account-password-rules" : ""}" required ${extra}>
+            <p class="saved-message" id="account-error-${name}" role="alert"></p>
+        </div>`;
+    }
+
+    function renderAuth() {
+        shell(`<main class="content-page account-page"><div class="account-wrap account-auth" data-account-auth>
+            <p class="discovery-status">Oturum kontrol ediliyor…</p>
+        </div></main>`, "profile");
+
+        const panel = document.querySelector("[data-account-auth]");
+        const destination = safeReturnTo();
+        let mode = new URLSearchParams(location.search).get("mode") === "register" ? "register" : "login";
+
+        function showOnboarding() {
+            panel.innerHTML = `<h1>Tercihlerini seç</h1>
+                ${preferenceForm({ budget: null, ambience: null, diet: [] }, true)}`;
+            bindPreferenceForm(panel, () => replaceRoute(destination));
+            panel.querySelector("[data-account-skip]").addEventListener("click", () => replaceRoute(destination));
+            panel.querySelector("select").focus({ preventScroll: true });
+        }
+
+        function showForm(focusTab = false) {
+            const registering = mode === "register";
+            const title = registering ? "Hesap oluştur" : "Giriş yap";
+            panel.innerHTML = `<h1>${title}</h1>
+                <div class="saved-actions" role="group" aria-label="Hesap işlemi">
+                    <button class="saved-control" type="button" data-auth-mode="login" aria-label="Giriş yap" aria-pressed="${!registering}">Giriş yap</button>
+                    <button class="saved-control" type="button" data-auth-mode="register" aria-label="Hesap oluştur" aria-pressed="${registering}">Hesap oluştur</button>
+                </div>
+                <form class="account-auth-form">
+                    ${registering ? authField("displayName", "Görünen ad", "text", "name", 'maxlength="50"') : ""}
+                    ${authField("email", "E-posta", "email", "username", 'maxlength="254"')}
+                    ${authField("password", "Şifre", "password", registering ? "new-password" : "current-password",
+                        registering ? 'minlength="8" maxlength="128"' : "")}
+                    ${registering ? '<p class="account-password-rules" id="account-password-rules" aria-live="polite"></p>' : ""}
+                    ${registering ? '<p class="privacy-notice">Hesap oluşturarak <a href="/privacy" data-nav>Gizlilik bilgilendirmesini</a> okuduğunu kabul edersin.</p>' : ""}
+                    <p class="saved-message" data-auth-error role="alert"></p>
+                    <button class="saved-control" type="submit" aria-label="${title}">${title}</button>
+                </form>`;
+
+            for (const tab of panel.querySelectorAll("[data-auth-mode]")) {
+                tab.addEventListener("click", () => {
+                    if (mode === tab.dataset.authMode || tab.disabled) return;
+                    mode = tab.dataset.authMode;
+                    showForm(true);
+                });
+            }
+            if (focusTab) panel.querySelector(`[data-auth-mode="${mode}"]`).focus({ preventScroll: true });
+            const form = panel.querySelector("form");
+            const password = form.elements.password;
+            if (registering) {
+                const rules = panel.querySelector("#account-password-rules");
+                const updateRules = () => {
+                    const size = Array.from(password.value).length;
+                    const checks = [
+                        [size >= 8 && size <= 128, "8–128 karakter"],
+                        [/\p{L}/u.test(password.value), "en az bir harf"],
+                        [/\p{Nd}/u.test(password.value), "en az bir rakam"]
+                    ];
+                    rules.textContent = checks.map(([met, label]) => `${met ? "✓ " : ""}${label}`).join(" · ");
+                };
+                password.addEventListener("input", updateRules);
+                updateRules();
+            }
+
+            form.addEventListener("input", event => {
+                const field = event.target.name;
+                event.target.removeAttribute("aria-invalid");
+                form.querySelector("#account-error-" + field).textContent = "";
+            });
+            form.addEventListener("submit", async event => {
+                event.preventDefault();
+                const data = Object.fromEntries(new FormData(form));
+                const buttons = panel.querySelectorAll("button");
+                for (const button of buttons) button.disabled = true;
+                form.querySelectorAll('[role="alert"]').forEach(alert => { alert.textContent = ""; });
+                form.querySelectorAll("[aria-invalid]").forEach(field => field.removeAttribute("aria-invalid"));
+                try {
+                    if (registering) await store.register(data);
+                    else await store.login(data);
+                    if (!panel.isConnected) return;
+                    if (registering) showOnboarding();
+                    else replaceRoute(destination);
+                } catch (error) {
+                    const field = typeof error.field === "string" && form.elements.namedItem(error.field);
+                    if (field) {
+                        const alert = form.querySelector("#account-error-" + error.field);
+                        alert.textContent = error.message;
+                        field.setAttribute("aria-invalid", "true");
+                        field.focus();
+                    } else {
+                        form.querySelector("[data-auth-error]").textContent = error.message;
+                    }
+                } finally {
+                    for (const button of buttons) button.disabled = false;
+                }
+            });
+        }
+
+        store.ready().then(() => {
+            if (!panel.isConnected) return;
+            if (store.currentUser()) replaceRoute("/profile");
+            else showForm();
+        });
+    }
+
+    function mountDetail(panel, id) {
+        panel.innerHTML = `
+            <h2>Kaydet</h2>
+            <div class="saved-actions" role="group" aria-label="Kayıt durumu">
+                ${Object.entries(store.statuses).map(([status, { label, icon }]) => `
+                    <button type="button" class="saved-control" data-saved-status="${status}" aria-label="${label}" aria-pressed="false">
+                        <span aria-hidden="true">${icon}</span> ${label}
+                    </button>`).join("")}
+                <button type="button" class="saved-control" data-saved-remove aria-label="Kaydedilenlerden çıkar">Kaydedilenlerden çıkar</button>
+            </div>
+            <form class="saved-note" data-saved-note hidden>
+                <label for="saved-note-input">Kişisel not</label>
+                <textarea id="saved-note-input" rows="3" maxlength="${store.noteLimit}" aria-describedby="saved-note-count"></textarea>
+                <div class="saved-note-footer">
+                    <span id="saved-note-count"></span>
+                    <button type="submit" class="saved-control" aria-label="Notu kaydet">Notu kaydet</button>
+                </div>
+            </form>
+            <p class="saved-message" data-saved-error role="alert"></p>
+            <p class="saved-message" data-saved-confirmation role="status"></p>
+            <section class="list-detail-control" data-detail-lists aria-label="Listeler"></section>`;
+
+        const statusButtons = panel.querySelectorAll("[data-saved-status]");
+        const remove = panel.querySelector("[data-saved-remove]");
+        const form = panel.querySelector("[data-saved-note]");
+        const textarea = form.querySelector("textarea");
+        const submit = form.querySelector("button");
+        const counter = form.querySelector("#saved-note-count");
+        const errorMessage = panel.querySelector("[data-saved-error]");
+        const confirmation = panel.querySelector("[data-saved-confirmation]");
+        let previousNote;
+
+        function updateCount() {
+            counter.textContent = `${textarea.value.length}/${store.noteLimit} karakter`;
+        }
+
+        function sync() {
+            const entry = store.getSaved(id);
+            const available = store.isAvailable();
+            for (const button of statusButtons) {
+                button.disabled = !available;
+                button.setAttribute("aria-pressed", String(button.dataset.savedStatus === entry?.status));
+            }
+            remove.disabled = !entry || !available;
+            form.hidden = !entry;
+            textarea.disabled = submit.disabled = !available;
+            if (!entry || textarea.value === previousNote || previousNote === undefined) {
+                textarea.value = entry?.note || "";
+            }
+            previousNote = entry?.note;
+            updateCount();
+            errorMessage.textContent = available ? "" : store.unavailableMessage;
+        }
+
+        textarea.addEventListener("input", () => {
+            updateCount();
+            confirmation.textContent = "";
+        });
+
+        panel.addEventListener("click", async event => {
+            const button = event.target.closest("[data-saved-status], [data-saved-remove]");
+            if (!button || button.disabled) return;
+            confirmation.textContent = "";
+            try {
+                const status = button.dataset.savedStatus ?? null;
+                await store.setStatus(id, status);
+                if (status === "visited" || status === "favorite") {
+                    store.recordVisit(id, "manual").catch(error => { errorMessage.textContent = error.message; });
+                }
+                if (button === remove) statusButtons[0].focus({ preventScroll: true });
+            } catch (error) {
+                errorMessage.textContent = error.message;
+            }
+        });
+
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            confirmation.textContent = "";
+            try {
+                await store.setNote(id, textarea.value);
+                confirmation.textContent = "Not kaydedildi";
+            } catch (error) {
+                errorMessage.textContent = error.message;
+            }
+        });
+
+        sync();
+        const unsubscribe = store.subscribe(sync);
+        const leaveLists = window.OnerseneLists.mountBusiness(panel.querySelector("[data-detail-lists]"), id);
+        return () => { unsubscribe(); leaveLists(); };
+    }
+
+    function profileItem(entry, business) {
+        if (!business) return `
+            <li class="account-item">
+                <strong>Bu mekân artık listede yok</strong>
+                ${entry.note ? `<p class="account-note">${escapeHtml(entry.note)}</p>` : ""}
+                ${store.currentUser() ? "" : `<button type="button" class="saved-control" data-account-remove="${entry.businessId}"
+                    aria-label="Listede olmayan mekânı kaldır" ${store.isAvailable() ? "" : "disabled"}>Kaldır</button>`}
+            </li>`;
+
+        return `<li class="account-item">
+            <strong>${escapeHtml(business.name)}</strong>
+            <span>${escapeHtml(business.categoryName)}</span>
+            ${entry.note ? `<p class="account-note">${escapeHtml(entry.note)}</p>` : ""}
+            <a class="saved-control" href="/business-detail?id=${entry.businessId}" data-nav>İşletme detayını gör</a>
+        </li>`;
+    }
+
+    function renderPrivacy() {
+        shell(`<main class="content-page privacy-page"><article class="privacy-wrap" aria-labelledby="privacy-title">
+            <p class="privacy-note"><strong>Bu metin demo amaçlıdır ve hukuki inceleme gerektirir.</strong></p>
+            <h1 id="privacy-title">Gizlilik bilgilendirmesi</h1>
+            <h2>Hangi veriler tutulur?</h2>
+            <p>Hesapsız kullanımda kayıtlı mekânlar, notlar, ziyaretler, değerlendirmeler, gizlenen mekânlar ve kapatılan kartlar tarayıcıda saklanır. Tema tercihi de bu tarayıcıda tutulur.</p>
+            <p>Oturum açtığında adın, e-posta adresin, kayıtlı mekânların, tercihlerin, listelerin, üyeliklerin, oyların ve geçmişin uygulamayı çalıştıran makinedeki yerel SQLite veritabanında saklanır. Bu bilgiler oturum açmak, kayıtlarını cihazlar arasında kullanmak, liste paylaşmak ve geçmişini göstermek için kullanılır.</p>
+            <h2>Konum, şifre ve çerez</h2>
+            <p>Konum izni isteğe bağlıdır. Uygulama konumunu sunucuda saklamaz ve erişim günlüğüne yazmaz. Yol tarifi bağlantıları Google Haritalar’da açılır.</p>
+            <p>Şifren rastgele salt ile özetlenir. Uygulama yalnızca oturum için <code>HttpOnly</code> ve <code>SameSite=Lax</code> bir çerez kullanır.</p>
+            <h2>Verilerine erişim, düzeltme ve silme</h2>
+            <p>Profil’den kayıtlarını ve tercihlerini görebilir ve düzenleyebilirsin. Hesap adı ve e-postası için bu demoda düzenleme ekranı bulunmuyor.</p>
+            <p>Profil’deki <strong>Gizlilik ve veriler</strong> bölümünden verilerini JSON olarak indirebilir, hesabını silebilir veya bu tarayıcıdaki yerel verileri temizleyebilirsin. Hesabını sildiğinde başkalarının ortak listelerine eklediğin mekânlar, ekleyen adı kaldırılarak listede kalır.</p>
+            <a class="saved-control" href="/profile" data-nav>Profil’e dön</a>
+        </article></main>`, "privacy");
+    }
+
+    function mountPrivacy(panel) {
+        let current;
+        let active = true;
+
+        function sync() {
+            const user = store.currentUser();
+            if (user === current) return;
+            current = user;
+            panel.innerHTML = `<h2 tabindex="-1">Gizlilik ve veriler</h2>
+                <p class="privacy-notice"><a href="/privacy" data-nav>Gizlilik bilgilendirmesi</a></p>
+                <div class="privacy-actions">
+                    ${user ? `<button class="saved-control" type="button" data-export-data>Verilerimi indir</button>
+                        <button class="saved-control privacy-danger" type="button" data-delete-account>Hesabımı sil</button>` : ""}
+                    <button class="saved-control" type="button" data-clear-browser>Bu tarayıcıdaki yerel verileri sil</button>
+                </div>
+                <p class="feedback-message" role="alert"></p><p class="feedback-message" role="status"></p>
+                ${user ? `<dialog class="privacy-dialog" aria-labelledby="privacy-delete-title">
+                    <form class="privacy-delete-form">
+                        <h3 id="privacy-delete-title">Hesabımı sil</h3>
+                        <p>Bu işlem geri alınamaz.</p>
+                        <ul>
+                            <li>Hesabın, tüm oturumların, kayıtların ve tercihlerin silinir.</li>
+                            <li>Listelerin, üyeliklerin, oyların, ziyaretlerin ve değerlendirmelerin silinir.</li>
+                            <li>Başkalarının ortak listelerine eklediğin mekânlar, adın kaldırılarak kalır.</li>
+                        </ul>
+                        <label>Şifren <input type="password" name="password" autocomplete="current-password"
+                            required maxlength="128" autofocus></label>
+                        <p class="feedback-message" role="alert"></p>
+                        <div class="privacy-actions">
+                            <button class="saved-control privacy-danger" type="submit">Hesabı kalıcı olarak sil</button>
+                            <button class="saved-control" type="button" data-cancel-delete>Vazgeç</button>
+                        </div>
+                    </form>
+                </dialog>` : ""}`;
+
+            const clear = panel.querySelector("[data-clear-browser]");
+            const error = panel.querySelector("[role=alert]");
+            const status = panel.querySelector("[role=status]");
+            clear.onclick = () => {
+                if (!confirm("Bu tarayıcıdaki yerel kayıtlar ve geçmiş silinecek. Hesabındaki kayıtlar ve tema tercihin kalacak. Devam edilsin mi?")) return;
+                error.textContent = status.textContent = "";
+                try {
+                    store.clearLocalData();
+                    status.textContent = "Bu tarayıcıdaki yerel veriler silindi.";
+                } catch (failure) { error.textContent = failure.message; }
+            };
+            if (!user) return;
+
+            const download = panel.querySelector("[data-export-data]");
+            download.onclick = async () => {
+                download.disabled = true;
+                error.textContent = status.textContent = "";
+                try {
+                    const data = await store.exportData();
+                    if (!active || !download.isConnected) return;
+                    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+                    const link = document.createElement("a");
+                    link.href = url;
+                    link.download = "onersene-verilerim.json";
+                    document.body.append(link);
+                    link.click();
+                    link.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    status.textContent = "Verilerin indirmeye hazırlandı.";
+                } catch (failure) { error.textContent = failure.message; }
+                finally { download.disabled = false; }
+            };
+
+            const dialog = panel.querySelector("dialog");
+            const trigger = panel.querySelector("[data-delete-account]");
+            const form = dialog.querySelector("form");
+            const password = form.elements.password;
+            const problem = form.querySelector("[role=alert]");
+            const cancel = form.querySelector("[data-cancel-delete]");
+            const submit = form.querySelector('[type="submit"]');
+            let busy = false;
+            trigger.onclick = () => dialog.showModal();
+            cancel.onclick = () => dialog.close();
+            dialog.addEventListener("cancel", event => {
+                if (busy) event.preventDefault();
+            });
+            dialog.addEventListener("close", () => {
+                form.reset();
+                problem.textContent = "";
+                trigger.focus({ preventScroll: true });
+            });
+            form.addEventListener("submit", async event => {
+                event.preventDefault();
+                if (busy) return;
+                busy = true;
+                problem.textContent = "";
+                submit.disabled = cancel.disabled = password.disabled = true;
+                try {
+                    await store.deleteAccount(password.value);
+                    if (!active || store.currentUser()) return;
+                    panel.querySelector("h2")?.focus({ preventScroll: true });
+                    panel.querySelector("[role=status]").textContent = "Hesabın ve verilerin silindi";
+                } catch (failure) {
+                    problem.textContent = failure.message;
+                    password.disabled = false;
+                    password.focus();
+                } finally {
+                    busy = false;
+                    submit.disabled = cancel.disabled = password.disabled = false;
+                }
+            });
+        }
+
+        sync();
+        const unsubscribe = store.subscribe(sync);
+        return () => { active = false; unsubscribe(); };
+    }
+
+    function renderProfile() {
+        shell(`<main class="content-page account-page">
+            <div class="account-wrap">
+                <div data-profile-account></div>
+                <section class="list-profile" data-profile-lists aria-label="Listelerim"></section>
+                <h1>Kaydettiklerim</h1>
+                <p class="account-info" data-profile-storage>Kayıtların yalnızca bu tarayıcıda saklanıyor.</p>
+                <div class="saved-actions" role="group" aria-label="Kayıt sekmeleri">
+                    ${Object.entries(profileTabs).map(([status, label]) => `
+                        <button type="button" class="saved-control" data-account-tab="${status}" aria-pressed="false" aria-label="${label}">
+                            ${label} <span data-account-count></span>
+                        </button>`).join("")}
+                </div>
+                <p class="saved-message" data-account-error role="alert"></p>
+                <div class="account-results" data-account-results aria-live="polite">
+                    <p class="discovery-status">İşletmeler yükleniyor…</p>
+                </div>
+                <div data-profile-history></div>
+                <section class="insights-panel" data-insights-profile aria-label="Önersene seni nasıl tanıyor?"></section>
+                <section class="privacy-panel" data-profile-privacy aria-label="Gizlilik ve veriler"></section>
+            </div>
+        </main>`, "profile");
+
+        const page = document.querySelector(".account-page");
+        const tabs = page.querySelectorAll("[data-account-tab]");
+        const results = page.querySelector("[data-account-results]");
+        const errorMessage = page.querySelector("[data-account-error]");
+        const controller = new AbortController();
+        const account = page.querySelector("[data-profile-account]");
+        const storageInfo = page.querySelector("[data-profile-storage]");
+        let selected = "want";
+        let businesses;
+        let displayedUser;
+
+        function syncAccount(user) {
+            if (displayedUser === user) return;
+            displayedUser = user;
+            storageInfo.textContent = user ? "Kayıtların hesabında saklanıyor" : "Kayıtların yalnızca bu tarayıcıda saklanıyor.";
+            if (!user) {
+                account.innerHTML = `<p class="account-info">Kaydettiklerini kaybetme, telefonunda da gör.
+                    <a href="${escapeHtml(authLink("/profile"))}&amp;mode=register" data-nav>Hesap oluştur</a></p>`;
+                return;
+            }
+            account.innerHTML = `<section class="account-profile-panel" aria-label="Hesap bilgileri">
+                <h2>${escapeHtml(user.displayName)}</h2>
+                <p>${escapeHtml(user.email)}</p>
+                <button type="button" class="saved-control" data-account-logout aria-label="Çıkış yap">Çıkış yap</button>
+                <p class="saved-message" data-logout-error role="alert"></p>
+            </section>
+            <section class="account-profile-panel" aria-label="Tercihler" id="account-preferences" tabindex="-1">
+                <h2>Tercihler</h2>
+                <div data-profile-preferences></div>
+            </section>`;
+
+            const preferences = account.querySelector("[data-profile-preferences]");
+            const logout = account.querySelector("[data-account-logout]");
+            logout.addEventListener("click", async () => {
+                logout.disabled = true;
+                const error = account.querySelector("[data-logout-error]");
+                error.textContent = "";
+                try {
+                    await store.logout();
+                    if (page.isConnected) account.querySelector("a")?.focus({ preventScroll: true });
+                } catch (failure) {
+                    error.textContent = failure.message;
+                    logout.disabled = false;
+                }
+            });
+
+            async function loadPreferences() {
+                preferences.innerHTML = "<p>Tercihler yükleniyor…</p>";
+                try {
+                    const value = await store.getPreferences();
+                    if (!preferences.isConnected) return;
+                    preferences.innerHTML = preferenceForm(value);
+                    bindPreferenceForm(preferences);
+                } catch (failure) {
+                    if (!preferences.isConnected) return;
+                    preferences.innerHTML = `<p role="alert">${escapeHtml(failure.message)}</p>
+                        <button type="button" class="saved-control" aria-label="Tercihleri tekrar yükle">Tekrar dene</button>`;
+                    preferences.querySelector("button").addEventListener("click", loadPreferences);
+                }
+            }
+            loadPreferences();
+        }
+
+        function sync() {
+            syncAccount(store.currentUser());
+            for (const tab of tabs) {
+                const status = tab.dataset.accountTab;
+                const count = store.listSaved(status).length;
+                tab.setAttribute("aria-pressed", String(selected === status));
+                tab.setAttribute("aria-label", `${profileTabs[status]}, ${count} kayıt`);
+                tab.querySelector("[data-account-count]").textContent = `(${count})`;
+            }
+            errorMessage.textContent = store.isAvailable() ? "" : store.unavailableMessage;
+            if (!businesses) return;
+
+            const entries = store.listSaved(selected);
+            results.innerHTML = entries.length
+                ? `<ul class="account-items">${entries.map(entry => profileItem(entry, businesses.get(entry.businessId))).join("")}</ul>`
+                : `<div class="discovery-status"><p>Henüz bu sekmede bir yer yok. Keşfet sayfasında 🔖 düğmesiyle kaydetmeye başla.</p><a class="saved-control" href="/" data-nav>Keşfet</a></div>`;
+        }
+
+        async function load() {
+            results.innerHTML = '<p class="discovery-status">İşletmeler yükleniyor…</p>';
+            try {
+                const response = await fetch("/api/businesses", { cache: "no-store", signal: controller.signal });
+                if (!response.ok) throw new Error("API yanıtı başarısız");
+                const items = await response.json();
+                if (!Array.isArray(items)) throw new Error("Geçersiz işletme yanıtı");
+                if (controller.signal.aborted) return;
+                businesses = new Map(items.map(business => [business.id, business]));
+                sync();
+            } catch {
+                if (controller.signal.aborted) return;
+                results.innerHTML = `<div class="discovery-status discovery-error" role="alert"><strong>İşletmeler yüklenemedi.</strong><p>Bağlantıyı kontrol edip tekrar deneyin.</p><button type="button" class="saved-control" data-account-retry aria-label="Tekrar dene">Tekrar dene</button></div>`;
+            }
+        }
+
+        page.addEventListener("click", async event => {
+            const tab = event.target.closest("[data-account-tab]");
+            if (tab) {
+                selected = tab.dataset.accountTab;
+                sync();
+                return;
+            }
+            if (event.target.closest("[data-account-retry]")) {
+                load();
+                return;
+            }
+            const remove = event.target.closest("[data-account-remove]");
+            if (remove && !remove.disabled) {
+                try {
+                    await store.setStatus(Number(remove.dataset.accountRemove), null);
+                    page.querySelector(`[data-account-tab="${selected}"]`).focus({ preventScroll: true });
+                } catch (error) {
+                    errorMessage.textContent = error.message;
+                }
+            }
+        });
+
+        sync();
+        load();
+        const unsubscribe = store.subscribe(sync);
+        const leaveLists = window.OnerseneLists.mountProfile(page.querySelector("[data-profile-lists]"));
+        const leaveHistory = window.OnerseneFeedback.mountHistory(page.querySelector("[data-profile-history]"));
+        const leaveInsights = window.OnerseneFeedback.mountInsights(page.querySelector("[data-insights-profile]"));
+        const leavePrivacy = mountPrivacy(page.querySelector("[data-profile-privacy]"));
+        return () => {
+            unsubscribe();
+            leaveLists();
+            leaveHistory();
+            leaveInsights();
+            leavePrivacy();
+            controller.abort();
+        };
+    }
+
+    window.OnerseneAccount = { mountDetail, renderProfile, renderAuth, renderPrivacy, topControl, topNotices, preferenceChoices };
+})();
