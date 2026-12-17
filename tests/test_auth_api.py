@@ -92,7 +92,7 @@ class AuthApiTests(AccountApiCase):
         with scrypt:
             status, user, headers = self.request("POST", "/api/auth/register", SIGNUP)
         self.assertEqual(status, 201)
-        self.assertEqual(user, {"id": 1, "email": "demo@example.test", "displayName": "Ada"})
+        self.assertEqual(user, {"id": 1, "email": "demo@example.test", "displayName": "Ada", "role": "user"})
         cookie = SimpleCookie(headers["Set-Cookie"])["onersene_session"]
         self.assertTrue(cookie["httponly"])
         self.assertEqual(cookie["samesite"], "Lax")

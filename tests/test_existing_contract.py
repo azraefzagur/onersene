@@ -8,6 +8,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from datetime import date
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -56,7 +57,6 @@ GET_API_CASES = (
     ]),
     ("/api/locations/districts/1/neighborhoods", 200, [{"id": 1, "name": "Çarşı"}]),
     ("/api/locations/cities/1/tax-offices", 200, [{"id": 1, "name": "Beşiktaş Vergi Dairesi"}]),
-    ("/api/campaigns", 200, []),
     ("/api/visits/frequent", 200, []),
     ("/api/yeri/status", 200, {"status": "unavailable", "errorCode": "DEMO_ONLY"}),
     ("/api/auth/me", 401, NO_SESSION),
@@ -65,6 +65,9 @@ GET_API_CASES = (
     ("/api/businesses/not-an-id", 404, UNKNOWN_API),
     ("/api/locations/cities/999/districts", 404, UNKNOWN_API),
 )
+
+# Public GET routes added with business accounts; they must not create files either.
+BUSINESS_GET_PATHS = ("/api/campaigns", "/api/config", "/api/amenities", "/api/businesses/1/extras")
 
 PUBLIC_FILES = {
     "/app.js": "application/javascript; charset=utf-8",
@@ -79,11 +82,14 @@ PUBLIC_FILES = {
     "/account.js": "application/javascript; charset=utf-8",
     "/lists.js": "application/javascript; charset=utf-8",
     "/feedback.js": "application/javascript; charset=utf-8",
+    "/business.js": "application/javascript; charset=utf-8",
+    "/app.css": "text/css; charset=utf-8",
 }
 
 SPA_ROUTES = (
     "/", "/auth", "/categories", "/campaigns", "/business-detail", "/profile",
     "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns", "/menu", "/lists", "/shared", "/privacy",
+    "/panel", "/panel/edit", "/panel/campaigns", "/panel/menu",
 )
 
 
@@ -128,6 +134,19 @@ class ExistingContractTests(unittest.TestCase):
         for path, status, payload in GET_API_CASES:
             with self.subTest(path=path):
                 self.assert_json_response(path, status, payload)
+
+    def test_campaigns_lists_active_demo_campaigns(self):
+        status, _, body = self.request("/api/campaigns")
+        self.assertEqual(status, 200)
+        campaigns = json.loads(body)
+        today = date.today().isoformat()
+        self.assertEqual(len(campaigns), len(DEMO["campaigns"]))
+        for campaign in campaigns:
+            with self.subTest(campaign=campaign["title"]):
+                business = BUSINESS_BY_ID[campaign["businessId"]]
+                self.assertEqual(campaign["business"]["name"], business["name"])
+                self.assertLessEqual(campaign["startsOn"], today)
+                self.assertGreaterEqual(campaign["endsOn"], today)
 
     def test_unsupported_write_methods(self):
         for method in ("POST", "PUT", "DELETE"):
@@ -206,7 +225,7 @@ check_no_new_paths("server shutdown")
             env = os.environ.copy()
             env.pop("ONERSENE_DB", None)
             result = subprocess.run(
-                [sys.executable, "-B", "-c", probe, *(path for path, _, _ in GET_API_CASES)],
+                [sys.executable, "-B", "-c", probe, *(path for path, _, _ in GET_API_CASES), *BUSINESS_GET_PATHS],
                 cwd=project, env=env, capture_output=True, text=True, timeout=30,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

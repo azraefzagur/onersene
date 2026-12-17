@@ -22,8 +22,10 @@ AUTH_ROUTES = {
     ("POST", "/api/auth/register"),
     ("POST", "/api/auth/login"),
     ("POST", "/api/auth/logout"),
+    ("POST", "/api/auth/google"),
     ("GET", "/api/auth/me"),
 }
+ROLES = {"user", "business"}
 
 
 class ApiError(Exception):
@@ -83,7 +85,14 @@ def credentials(body):
 
 
 def public_user(user):
-    return {"id": user["id"], "email": user["email"], "displayName": user["display_name"]}
+    return {"id": user["id"], "email": user["email"], "displayName": user["display_name"], "role": user["role"]}
+
+
+def account_role(body):
+    role = body.get("role", "user")
+    if not isinstance(role, str) or role not in ROLES:
+        raise ApiError(400, "Geçersiz hesap türü", "role")
+    return role
 
 
 def send(handler, status, body=None, cookie=None, disposition=None):
@@ -112,6 +121,7 @@ def register(db, body):
     name = text_field(body, "displayName", name_error).strip()
     if not 1 <= len(name) <= 50:
         raise ApiError(400, name_error, "displayName")
+    role = account_role(body)
     password_hash = auth.hash_password(password)
     try:
         user_id = db.execute(
@@ -123,13 +133,15 @@ def register(db, body):
         if "unique" not in message or "users.email" not in message:
             raise
         raise ApiError(409, "Bu e-posta adresi zaten kayıtlı", "email") from None
-    return {"id": user_id, "email": email, "displayName": name}, auth.create_session(db, user_id)
+    db.execute("INSERT INTO user_accounts (user_id, role) VALUES (?, ?)", (user_id, role))
+    return {"id": user_id, "email": email, "displayName": name, "role": role}, auth.create_session(db, user_id)
 
 
 def login(db, body, ip):
     email, password = credentials(body)
     user = db.execute(
-        "SELECT id, email, display_name, password_hash FROM users WHERE email = ?", (email,)
+        """SELECT users.id, email, display_name, password_hash, COALESCE(account.role, 'user') AS role
+           FROM users LEFT JOIN user_accounts AS account ON account.user_id = users.id WHERE email = ?""", (email,)
     ).fetchone()
     try:
         allowed = auth.logins.check_login(
@@ -165,6 +177,10 @@ def handle_auth(handler, path):
                 db.execute("DELETE FROM sessions WHERE token_hash = ?", (auth.token_hash(token),))
         return send(handler, 204, cookie=auth.session_cookie())
     ip = handler.client_address[0]
+    if path == "/api/auth/google":
+        import google_auth
+
+        return google_auth.handle(handler, ip)
     if path == "/api/auth/register" and not auth.registrations.accept_request(ip):
         raise ApiError(429, "Çok fazla kayıt denemesi. Daha sonra tekrar dene.")
     body = read_body(handler, required=True)

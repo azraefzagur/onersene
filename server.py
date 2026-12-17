@@ -8,14 +8,14 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import account_api
+import business_api
+import catalog
 
 ROOT = Path(__file__).resolve().parent
 PORT = int(os.environ.get("PORT", "5050"))
 
-DEMO_DATA = json.loads((ROOT / "data" / "demo.json").read_text(encoding="utf-8"))
-CATEGORIES = DEMO_DATA["categories"]
-BUSINESSES = DEMO_DATA["businesses"]
-CITIES = DEMO_DATA["cities"]
+CATEGORIES = catalog.CATEGORIES
+CITIES = catalog.CITIES
 
 
 def search_text(value):
@@ -69,10 +69,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path
-        if account_api.dispatch(self, path, BUSINESSES):
-            return
         query = parse_qs(parsed.query, keep_blank_values=True)
+        if path.startswith("/api/") and self.dispatch_api(path, query):
+            return
         if path.startswith("/api/"):
+            businesses = catalog.all_businesses()
             if path == "/api/categories":
                 return self.send_json(200, CATEGORIES)
             if path in ("/api/businesses", "/api/businesses/search"):
@@ -89,7 +90,7 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send_json(404, {"message": "Kategori bulunamadı"})
                 term = search_text((query.get("q") or query.get("search") or [""])[0].strip())
                 size = min(100, size)
-                items = [b for b in BUSINESSES if matches_business(b, category_id, term)]
+                items = [b for b in businesses if matches_business(b, category_id, term)]
                 if path.endswith("/search"):
                     total = len(items)
                     start = (page - 1) * size
@@ -97,7 +98,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(200, items)
             if path.startswith("/api/businesses/") and path.rsplit("/", 1)[-1].isdigit():
                 business_id = int(path.rsplit("/", 1)[-1])
-                business = next((b for b in BUSINESSES if b["id"] == business_id), None)
+                business = next((b for b in businesses if b["id"] == business_id), None)
                 return self.send_json(200, business) if business else self.send_json(404, {"message": "İşletme bulunamadı"})
             if path == "/api/locations/cities":
                 return self.send_json(200, CITIES)
@@ -107,7 +108,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(200, [{"id": 1, "name": "Çarşı"}])
             if path == "/api/locations/cities/1/tax-offices":
                 return self.send_json(200, [{"id": 1, "name": "Beşiktaş Vergi Dairesi"}])
-            if path in ("/api/campaigns", "/api/visits/frequent"):
+            if path == "/api/visits/frequent":
                 return self.send_json(200, [])
             if path == "/api/yeri/status":
                 return self.send_json(200, {"status": "unavailable", "errorCode": "DEMO_ONLY"})
@@ -115,8 +116,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(401, {"message": "Oturum açılmadı"})
             return self.send_json(404, {"message": "Bu API demo sunucusunda bulunmuyor"})
 
-        public_files = {"/app.js", "/discovery.js", "/discovery-map.js", "/i18n.js", "/style.css", "/index.html", "/brand-logo-light.png", "/brand-logo-dark.png", "/saved-store.js", "/account.js", "/lists.js", "/feedback.js"}
-        spa_routes = {"/", "/auth", "/categories", "/campaigns", "/business-detail", "/profile", "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns", "/menu", "/lists", "/shared", "/privacy"}
+        public_files = {"/app.js", "/discovery.js", "/discovery-map.js", "/i18n.js", "/style.css", "/index.html", "/brand-logo-light.png", "/brand-logo-dark.png", "/saved-store.js", "/account.js", "/lists.js", "/feedback.js", "/business.js", "/app.css"}
+        spa_routes = {"/", "/auth", "/categories", "/campaigns", "/business-detail", "/profile", "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns", "/menu", "/lists", "/shared", "/privacy", "/panel", "/panel/edit", "/panel/campaigns", "/panel/menu"}
         if path in public_files:
             file_path = ROOT / path.lstrip("/")
         elif path in spa_routes:
@@ -134,8 +135,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def dispatch_api(self, path, query):
+        if business_api.dispatch(self, path, query):
+            return True
+        return account_api.dispatch(self, path, catalog.all_businesses())
+
     def do_POST(self):
-        if account_api.dispatch(self, urlparse(self.path).path, BUSINESSES):
+        parsed = urlparse(self.path)
+        if self.dispatch_api(parsed.path, parse_qs(parsed.query, keep_blank_values=True)):
             return
         body = json.dumps(
             {"message": "Bu özellik için gerçek backend gerekli"},

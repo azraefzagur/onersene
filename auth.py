@@ -18,6 +18,7 @@ SESSION_SECONDS = 2592000
 SCRYPT_COST = (2**14, 8, 1)
 PBKDF2_ITERATIONS = 600000
 TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
+NO_PASSWORD = "!google"
 DUMMY_SALT = bytes(16)
 
 
@@ -48,7 +49,8 @@ def hash_password(password):
 
 
 def verify_password(password, encoded):
-    if encoded is None:
+    # Accounts created with Google sign-in have no usable password ("!google").
+    if encoded is None or "$" not in encoded:
         digest = digest_scrypt if hasattr(hashlib, "scrypt") else digest_pbkdf2
         dummy = digest(password, DUMMY_SALT)
         hmac.compare_digest(dummy, bytes(len(dummy)))
@@ -95,8 +97,9 @@ def create_session(db, user_id):
 
 def session_user(db, token):
     return db.execute(
-        """SELECT users.id, users.email, users.display_name FROM sessions
-           JOIN users ON users.id = sessions.user_id
+        """SELECT users.id, users.email, users.display_name, COALESCE(account.role, 'user') AS role
+           FROM sessions JOIN users ON users.id = sessions.user_id
+           LEFT JOIN user_accounts AS account ON account.user_id = users.id
            WHERE sessions.token_hash = ? AND sessions.expires_at > ?""",
         (token_hash(token), timestamp(utc_now())),
     ).fetchone()
