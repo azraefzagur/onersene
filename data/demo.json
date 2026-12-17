@@ -35,7 +35,13 @@
       "longitude": 29.0073,
       "address": "Beşiktaş, İstanbul",
       "rating": 4.8,
-      "description": "Sakin bir çalışma ortamı ve kahve"
+      "description": "Sakin bir çalışma ortamı ve kahve",
+      "amenities": [
+        "wifi",
+        "outlets",
+        "quiet",
+        "card"
+      ]
     },
     {
       "id": 2,
@@ -46,7 +52,12 @@
       "longitude": 28.9842,
       "address": "Beyoğlu, İstanbul",
       "rating": 4.6,
-      "description": "Günlük menü ve yöresel lezzetler"
+      "description": "Günlük menü ve yöresel lezzetler",
+      "amenities": [
+        "card",
+        "kids",
+        "accessible"
+      ]
     },
     {
       "id": 3,
@@ -57,7 +68,12 @@
       "longitude": 29.0195,
       "address": "Üsküdar, İstanbul",
       "rating": 4.3,
-      "description": "Temel ihtiyaçlar için yakın market"
+      "description": "Temel ihtiyaçlar için yakın market",
+      "amenities": [
+        "parking",
+        "card",
+        "delivery"
+      ]
     },
     {
       "id": 4,
@@ -68,7 +84,13 @@
       "longitude": 28.9941,
       "address": "Harbiye, İstanbul",
       "rating": 4.7,
-      "description": "Kitap okumak ve çalışmak için sessiz köşe"
+      "description": "Kitap okumak ve çalışmak için sessiz köşe",
+      "amenities": [
+        "wifi",
+        "outlets",
+        "quiet",
+        "card"
+      ]
     },
     {
       "id": 5,
@@ -79,7 +101,13 @@
       "longitude": 28.993,
       "address": "Kabataş, İstanbul",
       "rating": 4.5,
-      "description": "Deniz manzarası eşliğinde kahve ve tatlı"
+      "description": "Deniz manzarası eşliğinde kahve ve tatlı",
+      "amenities": [
+        "outdoor",
+        "sea_view",
+        "card",
+        "pets"
+      ]
     },
     {
       "id": 6,
@@ -90,7 +118,11 @@
       "longitude": 28.9985,
       "address": "Beşiktaş, İstanbul",
       "rating": 4.4,
-      "description": "Ev yemekleri ve öğle menüsü"
+      "description": "Ev yemekleri ve öğle menüsü",
+      "amenities": [
+        "card",
+        "accessible"
+      ]
     },
     {
       "id": 7,
@@ -101,7 +133,12 @@
       "longitude": 28.977,
       "address": "Karaköy, İstanbul",
       "rating": 4.7,
-      "description": "Paylaşımlık tabaklar ve yöresel lezzetler"
+      "description": "Paylaşımlık tabaklar ve yöresel lezzetler",
+      "amenities": [
+        "outdoor",
+        "card",
+        "sea_view"
+      ]
     },
     {
       "id": 8,
@@ -112,7 +149,13 @@
       "longitude": 29.021,
       "address": "Ortaköy, İstanbul",
       "rating": 4.2,
-      "description": "Akşam yemeği için sakin bir durak"
+      "description": "Akşam yemeği için sakin bir durak",
+      "amenities": [
+        "sea_view",
+        "outdoor",
+        "parking",
+        "card"
+      ]
     },
     {
       "id": 9,
@@ -123,7 +166,11 @@
       "longitude": 28.9866,
       "address": "Harbiye, İstanbul",
       "rating": 4.4,
-      "description": "Günlük alışveriş için mahalle marketi"
+      "description": "Günlük alışveriş için mahalle marketi",
+      "amenities": [
+        "card",
+        "delivery"
+      ]
     },
     {
       "id": 10,
@@ -134,7 +181,11 @@
       "longitude": 28.991,
       "address": "Kabataş, İstanbul",
       "rating": 4.1,
-      "description": "Hızlı alışveriş ve temel ürünler"
+      "description": "Hızlı alışveriş ve temel ürünler",
+      "amenities": [
+        "card",
+        "open_24h"
+      ]
     },
     {
       "id": 11,
@@ -145,7 +196,11 @@
       "longitude": 28.998,
       "address": "Beşiktaş, İstanbul",
       "rating": 4.6,
-      "description": "Sağlık ürünleri ve reçeteli ilaçlar"
+      "description": "Sağlık ürünleri ve reçeteli ilaçlar",
+      "amenities": [
+        "accessible",
+        "card"
+      ]
     },
     {
       "id": 12,
@@ -156,7 +211,10 @@
       "longitude": 28.973,
       "address": "Beyoğlu, İstanbul",
       "rating": 4.5,
-      "description": "Mahalle eczanesi ve sağlık danışmanlığı"
+      "description": "Mahalle eczanesi ve sağlık danışmanlığı",
+      "amenities": [
+        "card"
+      ]
     },
     {
       "id": 13,
@@ -167,13 +225,84 @@
       "longitude": 29.025,
       "address": "Üsküdar, İstanbul",
       "rating": 4.3,
-      "description": "Temel eczane ve sağlık ürünleri"
+      "description": "Temel eczane ve sağlık ürünleri",
+      "amenities": [
+        "open_24h",
+        "parking",
+        "accessible",
+        "card"
+      ]
     }
   ],
-  "cities": [
+  "campaigns": [
     {
-      "id": 1,
-      "name": "İstanbul"
+      "businessId": 1,
+      "title": "Filtre kahvede %20 indirim",
+      "description": "Hafta içi 09.00–12.00 arası tüm filtre kahvelerde geçerli.",
+      "discountText": "%20",
+      "startOffsetDays": -7,
+      "endOffsetDays": 60
+    },
+    {
+      "businessId": 4,
+      "title": "İkinci kahve hediye",
+      "description": "Kitap kulübü üyelerine ikinci kahve bizden.",
+      "discountText": "1+1",
+      "startOffsetDays": -3,
+      "endOffsetDays": 45
+    },
+    {
+      "businessId": 10,
+      "title": "Hafta içi %10 indirim",
+      "description": "Pazartesi–Cuma tüm temel gıda ürünlerinde.",
+      "discountText": "%10",
+      "startOffsetDays": -10,
+      "endOffsetDays": 30
+    },
+    {
+      "businessId": 7,
+      "title": "Öğle menüsü 250 TL",
+      "description": "Ana yemek, salata ve içecek. 12.00–15.00 arası.",
+      "discountText": "250 TL",
+      "startOffsetDays": -1,
+      "endOffsetDays": 40
+    }
+  ],
+  "menuItems": [
+    {
+      "businessId": 1,
+      "section": "Kahveler",
+      "name": "Filtre kahve",
+      "description": "Günün çekirdeği",
+      "price": 95
+    },
+    {
+      "businessId": 1,
+      "section": "Kahveler",
+      "name": "Latte",
+      "description": "",
+      "price": 120
+    },
+    {
+      "businessId": 1,
+      "section": "Tatlılar",
+      "name": "Cheesecake",
+      "description": "Frambuaz soslu",
+      "price": 160
+    },
+    {
+      "businessId": 7,
+      "section": "Ana yemekler",
+      "name": "Hünkâr beğendi",
+      "description": "",
+      "price": 340
+    },
+    {
+      "businessId": 7,
+      "section": "Başlangıçlar",
+      "name": "Meze tabağı",
+      "description": "4 çeşit",
+      "price": 220
     }
   ]
 }
