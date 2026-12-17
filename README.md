@@ -15,6 +15,7 @@ Bir semtte ne yapacağına karar veremediğinde Önersene, mekânları keşfetme
 | 5 | Profil’de içgörüler, sebep unutma ve geçmişi sıfırlama |
 | 6 | Ortak listeler, davetle üyelik ve oylama |
 | 7 | Verileri indirme, yerel verileri temizleme ve hesabı silme |
+| 8 | İşletme hesapları, işletme paneli, kampanyalar, menüler, Google ile giriş ve AI öneri asistanı |
 
 ## Kurulum ve çalıştırma
 
@@ -35,6 +36,13 @@ Tarayıcıda [http://127.0.0.1:5050](http://127.0.0.1:5050) adresini aç. Başka
 6. Bir mekâna yol tarifi aç veya detaydan değerlendir. Yol tarifinden sonra keşifte **Gittin mi?** kartı çıkabilir. Varsayılan gecikme 60 dakikadır. Geçici deneme sunucusunda `ONERSENE_FEEDBACK_DELAY_MINUTES=0` ile kartı hemen deneyebilirsin. Gizlenen mekânları Profil’den yeniden görünür yapabilirsin.
 7. Profil’deki içgörüleri incele. **Bunu unut** bir sebebi değerlendirmelerden kaldırır. **Tüm geçmişi sıfırla** ziyaretleri, değerlendirmeleri ve kapatılan kartları siler. Bu özet keşif sıralamasını değiştirmez.
 8. Profil’de **Gizlilik ve veriler** bölümünden JSON indir, yalnızca bu tarayıcıdaki verileri temizle veya şifrenle hesabını sil.
+9. Giriş ekranında **İşletme** seçeneğiyle işletme hesabı aç. İşletme hesapları haritayı görmez, **Özet** paneline gider. İşletme bilgilerini, fiziki şartları ve haritadaki konumu kaydet. Ardından kampanya ve menü ekle. Özet sayfası son 7 günün görüntülenme ve öneri sayılarını, yayındaki kampanyaları ve profil doluluğunu gösterir.
+10. Kullanıcılar kampanyalı işletmeleri haritada turuncu işaretle görür, **Kampanyası olanlar** ile süzer ve **Kampanyalar** sayfasında listeler. **Öneri** sohbetinde ihtiyacını yaz. Asistan istenen kategoride, yakınlığa, aktif kampanyalara ve fiziki şartlara bakarak 3 işletme önerir.
+
+### Google ile giriş ve Claude
+
+- **Google ile giriş:** Google Cloud Console’da bir OAuth istemci kimliği (Web) oluştur, `http://localhost:5050` adresini yetkili JavaScript kaynaklarına ekle ve sunucuyu `GOOGLE_CLIENT_ID` ile başlat. Değişken yoksa Google düğmesi gösterilmez.
+- **AI önerileri:** `pip install -r requirements.txt` ile `anthropic` paketini kur ve `ant auth login` çalıştır (veya `ANTHROPIC_API_KEY` ayarla). Asistan `claude-opus-5-5` modeliyle adaylar arasından seçim yapar. Paket veya kimlik bilgisi yoksa, istek başarısız olursa ya da `ONERSENE_AI=off` ise aynı öneriler kurallarla üretilir. Claude yalnızca sunucunun seçtiği adaylar arasından seçer; listede olmayan bir işletme önerilmez. `AI_REQUESTS_PER_HOUR` saatlik sınırı değiştirir (varsayılan 30).
 
 ## Mimari
 
@@ -92,12 +100,22 @@ Durum değiştiren yeni uç noktalar `X-Onersene-Request: 1` başlığını ve g
 | DELETE | `/api/me/insights/reasons/{code}` | Evet | Sebebi unut |
 | GET | `/api/me/export` | Evet | Kişisel verileri JSON olarak indir |
 | DELETE | `/api/me` | Evet | Şifre doğrulamasıyla hesabı sil |
+| POST | `/api/auth/google` | Hayır | Google kimlik belirteciyle giriş veya kayıt (`role`: `user` ya da `business`) |
+| GET | `/api/config`, `/api/amenities`, `/api/campaigns` | Hayır | Google istemci kimliği, fiziki şartlar ve aktif kampanyalar |
+| GET | `/api/businesses/{id}/extras` | Hayır | Fiziki şartlar, çalışma saatleri, kampanyalar ve menü |
+| POST | `/api/ai/recommend` | Hayır | `message` ve isteğe bağlı konumla 3 öneri |
+| GET | `/api/my/dashboard` | İşletme | Özet sayfası verileri |
+| GET, POST, PUT | `/api/my/business` | İşletme | İşletme bilgilerini oku, oluştur veya güncelle |
+| GET, POST | `/api/my/campaigns`, `/api/my/menu` | İşletme | Kampanyaları veya menüyü listele, ekle |
+| PUT, DELETE | `/api/my/campaigns/{id}`, `/api/my/menu/{id}` | İşletme | Kaydı güncelle veya sil |
+
+`/api/auth/register` isteğe bağlı `role` alanı alır. Hesap yanıtlarında `role` alanı bulunur.
 
 ## Veritabanı
 
 SQLite dosyası ihtiyaç duyulduğunda `var/onersene.db` konumunda oluşturulur. `ONERSENE_DB` farklı bir dosya seçer. Örneğin `ONERSENE_DB=/tmp/onersene-deneme.db PORT=5099 python3 server.py` ayrı bir demo veritabanı kullanır.
 
-Migrasyon 1 hesap, oturum, kayıt ve tercih tablolarını kurar. Migrasyon 2 listeleri, 3 üyelikleri ve oyları, 4 ziyaretleri, değerlendirmeleri ve gizlemeyi ekler. Hesap verilerini sıfırlamak için sunucuyu durdur, gerekiyorsa veritabanını yedekle, ardından seçilen veritabanı dosyasını ve varsa yanındaki `-wal` ile `-shm` dosyalarını sil. İlk hesap isteğinde şema yeniden oluşturulur. Tarayıcı verileri Profil’den ayrıca temizlenir.
+Migrasyon 1 hesap, oturum, kayıt ve tercih tablolarını kurar. Migrasyon 2 listeleri, 3 üyelikleri ve oyları, 4 ziyaretleri, değerlendirmeleri ve gizlemeyi ekler. Migrasyon 5 hesap türünü ve Google bağlantısını (`user_accounts`), işletme sahiplerinin işletmelerini, kampanyalarını, menülerini ve günlük sayaçlarını ekler. Sahiplerin işletmeleri 1000’den başlayan kimlikler alır; örnek işletmeler, kampanyaları ve menüleri `data/demo.json` dosyasından gelir. Hesap verilerini sıfırlamak için sunucuyu durdur, gerekiyorsa veritabanını yedekle, ardından seçilen veritabanı dosyasını ve varsa yanındaki `-wal` ile `-shm` dosyalarını sil. İlk hesap isteğinde şema yeniden oluşturulur. Tarayıcı verileri Profil’den ayrıca temizlenir.
 
 ## Güvenlik ve gizlilik
 
@@ -120,13 +138,14 @@ python3 -B -m unittest discover -s tests -v
 | `test_lists_api.py`, `test_collaborative_lists_api.py` | Listeler, paylaşım, öneri, üyelik ve oylar |
 | `test_feedback_api.py`, `test_insights_api.py` | Ziyaret, değerlendirme, gizleme ve içgörüler |
 | `test_privacy_api.py` | Dışa aktarma, hesap silme ve süresi dolmuş oturumlar |
+| `test_business_api.py` | İşletme hesapları, Google ile giriş, kampanya ve menü yönetimi, özet sayaçları ve AI önerileri |
 
 ## Sınırlar
 
 Demo işletme verileri `data/demo.json` dosyasında kurgusaldır. MapLibre, OpenFreeMap ve Google Fonts için internet bağlantısı gerekir. Harita yüklenemediğinde liste, arama ve detay kullanılabilir.
 
-E-posta doğrulama ve şifre sıfırlama yok. Kampanya, menü, işletme paneli ve AI sohbeti “Yakında” görünümünü gösterir. Arayüz Türkçedir. Gizlilik metni demo amaçlıdır ve hukuki inceleme gerektirir. Eski `app.js`, `i18n.js` ve SQL Server taslakları korunuyor. ASP.NET Core, SQL Server, Dapper, JWT ve Gemini bu demonun kurulumunda kullanılmıyor.
+E-posta doğrulama ve şifre sıfırlama yok. Yalnızca Google ile açılan hesaplarda şifre olmadığı için Profil’den hesap silme henüz çalışmaz. Arayüz Türkçedir. Gizlilik metni demo amaçlıdır ve hukuki inceleme gerektirir. Eski `app.js`, `i18n.js` ve SQL Server taslakları korunuyor. ASP.NET Core, SQL Server, Dapper, JWT ve Gemini bu demonun kurulumunda kullanılmıyor.
 
 ## Yol haritası
 
-Gerçek işletme verileri, doğrulanmış hesaplar, işletme yönetimi, menü ve kampanyalar sonraki çalışmalar için değerlendirilebilir.
+Gerçek işletme verileri, doğrulanmış hesaplar ve işletme fotoğrafları sonraki çalışmalar için değerlendirilebilir.

@@ -50,7 +50,7 @@
 .os-auth-card h1 { margin: 0; font-size: 1.6rem; }
 .os-segmented { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 999px; background: var(--surface-secondary); border: 1px solid var(--border-subtle); }
 .os-segmented button { border: 0; background: none; padding: 9px; border-radius: 999px; font: inherit; font-weight: 600; color: var(--text-muted); cursor: pointer; }
-.os-segmented button[aria-selected="true"] { background: var(--surface-elevated); color: var(--accent-primary); box-shadow: var(--card-shadow); }
+.os-segmented button[aria-pressed="true"] { background: var(--surface-elevated); color: var(--accent-primary); box-shadow: var(--card-shadow); }
 .os-google { min-height: 44px; display: flex; justify-content: center; }
 .os-google:empty { display: none; }
 .os-divider { display: flex; align-items: center; gap: 10px; color: var(--text-muted); font-size: .85rem; margin: 0; }

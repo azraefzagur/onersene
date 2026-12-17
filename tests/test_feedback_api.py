@@ -145,4 +145,4 @@ class FeedbackApiTests(ListApiCase):
         with sqlite3.connect(self.db_path) as db:
             after = dict(db.execute("SELECT name, sql FROM sqlite_master"))
             self.assertEqual({name: after[name] for name in before}, before)
-            self.assertEqual(db.execute("SELECT MAX(version) FROM schema_version").fetchone(), (4,))
+            self.assertEqual(db.execute("SELECT MAX(version) FROM schema_version").fetchone(), (MIGRATIONS[-1][0],))

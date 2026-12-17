@@ -234,6 +234,12 @@
       ]
     }
   ],
+  "cities": [
+    {
+      "id": 1,
+      "name": "İstanbul"
+    }
+  ],
   "campaigns": [
     {
       "businessId": 1,
