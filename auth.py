@@ -9,7 +9,6 @@ import threading
 import time
 from collections import deque
 from datetime import timedelta
-from http.cookies import CookieError, SimpleCookie
 
 from storage import timestamp, utc_now
 
@@ -70,13 +69,20 @@ def token_hash(token):
 
 
 def read_token(headers):
-    cookie = SimpleCookie()
-    try:
-        cookie.load(headers.get("Cookie", ""))
-    except CookieError:
-        return None
-    token = cookie[COOKIE_NAME].value if COOKIE_NAME in cookie else ""
-    return token if TOKEN_PATTERN.fullmatch(token) else None
+    # JSON-valued cookies such as g_state can break whole-header parsing.
+    # Only accept one unambiguous session value in the format we issue.
+    fields = (headers.get_all("Cookie", []) if hasattr(headers, "get_all")
+              else [headers.get("Cookie", "")])
+    token = None
+    for field in fields:
+        for pair in field.split(";"):
+            name, separator, value = pair.strip().partition("=")
+            if name.strip() != COOKIE_NAME:
+                continue
+            if token is not None or not separator or not TOKEN_PATTERN.fullmatch(value):
+                return None
+            token = value
+    return token
 
 
 def session_cookie(token=None):
