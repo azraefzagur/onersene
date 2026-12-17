@@ -12,7 +12,7 @@ import math
 import os
 import unicodedata
 
-from . import db
+import catalog
 
 log = logging.getLogger("onersene.ai")
 
@@ -87,7 +87,7 @@ def rank(businesses, campaigns_by_business, origin, amenities, campaign_bias):
     for business in businesses:
         km = distance_km(origin[0], origin[1], business["latitude"], business["longitude"])
         proximity = 1 / (1 + km)
-        matched = [key for key in amenities if key in business["amenities"]]
+        matched = [key for key in amenities if key in business.get("amenities", [])]
         amenity_score = len(matched) / len(amenities) if amenities else 0.5
         campaigns = campaigns_by_business.get(business["id"], [])
         rating = (business["rating"] or 3.5) / 5
@@ -112,7 +112,7 @@ def rule_reason(candidate):
     if candidate["campaigns"]:
         parts.append(f"aktif kampanya: {candidate['campaigns'][0]['title']}")
     if candidate["matchedAmenities"]:
-        parts.append(", ".join(db.AMENITIES[key] for key in candidate["matchedAmenities"]).lower() + " var")
+        parts.append(", ".join(catalog.AMENITIES[key] for key in candidate["matchedAmenities"]).lower() + " var")
     if candidate["business"]["rating"]:
         parts.append(f"puanı {candidate['business']['rating']}")
     text = "; ".join(parts)
@@ -189,8 +189,8 @@ class ClaudeRecommender:
                     "adres": c["business"]["address"],
                     "puan": c["business"]["rating"],
                     "distanceKm": c["distanceKm"],
-                    "amenities": [db.AMENITIES[key] for key in c["business"]["amenities"] if key in db.AMENITIES],
-                    "istekleUyanOzellikler": [db.AMENITIES[key] for key in c["matchedAmenities"]],
+                    "amenities": [catalog.AMENITIES[key] for key in c["business"].get("amenities", []) if key in catalog.AMENITIES],
+                    "istekleUyanOzellikler": [catalog.AMENITIES[key] for key in c["matchedAmenities"]],
                     "aktifKampanyalar": [
                         {"baslik": k["title"], "aciklama": k["description"], "indirim": k["discountText"], "bitis": k["endsOn"]}
                         for k in c["campaigns"]
@@ -230,20 +230,18 @@ class ClaudeRecommender:
             return None
 
 
-def recommend(conn, message, latitude=None, longitude=None, claude=None):
-    categories = [{"id": row["id"], "name": row["name"], "mapIcon": row["map_icon"]}
-                  for row in conn.execute("SELECT * FROM categories ORDER BY id")]
-    category = detect_category(message, categories)
+def recommend(message, latitude=None, longitude=None, claude=None):
+    category = detect_category(message, catalog.CATEGORIES)
     amenities = detect_amenities(message)
     campaign_bias = wants_campaign(message)
     location_known = latitude is not None and longitude is not None
     origin = (latitude, longitude) if location_known else ISTANBUL_CENTER
 
-    businesses = db.list_businesses(conn)
+    businesses = catalog.all_businesses()
     if category:
         businesses = [b for b in businesses if b["categoryId"] == category["id"]]
     campaigns_by_business = {}
-    for campaign in db.active_campaigns(conn):
+    for campaign in catalog.active_campaigns():
         campaigns_by_business.setdefault(campaign["businessId"], []).append(campaign)
 
     candidates = rank(businesses, campaigns_by_business, origin, amenities, campaign_bias)[:MAX_CANDIDATES]
@@ -280,8 +278,8 @@ def recommend(conn, message, latitude=None, longitude=None, claude=None):
     return {
         "source": source,
         "intro": intro,
-        "category": category,
-        "detectedAmenities": [{"key": key, "label": db.AMENITIES[key]} for key in amenities],
+        "category": {key: category[key] for key in ("id", "name", "mapIcon")} if category else None,
+        "detectedAmenities": [{"key": key, "label": catalog.AMENITIES[key]} for key in amenities],
         "locationUsed": location_known,
         "recommendations": [
             {
@@ -289,7 +287,7 @@ def recommend(conn, message, latitude=None, longitude=None, claude=None):
                 "reason": reason,
                 "distanceKm": by_id[business["id"]]["distanceKm"],
                 "campaigns": by_id[business["id"]]["campaigns"],
-                "matchedAmenities": [db.AMENITIES[key] for key in by_id[business["id"]]["matchedAmenities"]],
+                "matchedAmenities": [catalog.AMENITIES[key] for key in by_id[business["id"]]["matchedAmenities"]],
             }
             for business, reason in chosen
         ],
