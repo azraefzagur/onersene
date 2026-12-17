@@ -1,114 +1,132 @@
 # Önersene
 
-Önersene, yakındaki işletmeleri ve kampanyalarını haritada gösteren, kullanıcının isteğine göre 3 mekân öneren bir web uygulamasıdır. İşletmeler kendi hesaplarıyla giriş yapıp bilgilerini, kampanyalarını ve menülerini yönetir.
+## Önersene nedir
 
-Arayüz HTML, CSS ve JavaScript ile yazılmıştır. Sunucu Python standart kütüphanesiyle çalışır ve verileri SQLite'ta tutar. AI önerileri için isteğe bağlı olarak `anthropic` paketi kullanılır.
-
-## Çalıştırma
-
-Python 3.10 veya üzeri gerekir. Proje kökünde:
-
-```powershell
-py server.py
-```
-
-Tarayıcıda [http://localhost:5050](http://localhost:5050) adresini açın. Veritabanı ilk çalıştırmada `data/onersene.db` olarak oluşturulur ve [data/demo.json](data/demo.json) içindeki 13 örnek işletme, kampanya ve menü kayıtları yüklenir.
-
-### Ortam değişkenleri
-
-| Değişken | Varsayılan | Açıklama |
-|---|---|---|
-| `PORT` | `5050` | Sunucu portu |
-| `HOST` | `127.0.0.1` | Dinlenecek adres |
-| `ONERSENE_DB` | `data/onersene.db` | SQLite dosyası |
-| `GOOGLE_CLIENT_ID` | (boş) | Google ile giriş için OAuth istemci kimliği. Boşsa Google düğmesi gösterilmez. |
-| `COOKIE_SECURE` | (boş) | HTTPS arkasında `1` yapın; oturum çerezi yalnızca HTTPS üzerinden gönderilir. |
-| `AI_REQUESTS_PER_HOUR` | `30` | Kullanıcı (veya IP) başına saatlik öneri sınırı |
-| `ONERSENE_AI` | (boş) | `off` yapılırsa Claude çağrılmaz, öneriler yalnızca kurallarla üretilir. |
-| `LOG_LEVEL` | `INFO` | Günlük seviyesi |
-
-PowerShell'de örnek: `$env:GOOGLE_CLIENT_ID = "....apps.googleusercontent.com"; py server.py`
-
-### Google ile giriş
-
-1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → Kimlik bilgileri → **OAuth istemci kimliği** → uygulama türü **Web uygulaması**.
-2. **Yetkili JavaScript kaynakları** alanına `http://localhost` ve `http://localhost:5050` ekleyin (yayında kendi `https://` alan adınızı).
-3. Oluşan istemci kimliğini `GOOGLE_CLIENT_ID` olarak ayarlayın.
-
-Tarayıcı Google'dan bir kimlik jetonu alır. Sunucu bu jetonun imzasını, süresini, uygulamaya ait olup olmadığını ve e-postanın doğrulandığını Google üzerinden kontrol eder. Aynı e-postayla daha önce açılmış bir hesap varsa Google hesabı ona bağlanır. İlk girişte giriş ekranında seçilen hesap türü (Kullanıcı / İşletme) kullanılır.
-
-### AI önerileri (Claude)
-
-```powershell
-py -m pip install -r requirements.txt
-ant auth login        # veya: $env:ANTHROPIC_API_KEY = "..."
-py server.py
-```
-
-Paket kurulu değilse ya da kimlik bilgisi yoksa öneri sohbeti yine çalışır; o durumda öneriler kurallarla seçilir ve hazır gerekçelerle gösterilir.
+Bir semtte ne yapacağına karar veremediğinde Önersene, mekânları keşfetmene, aklındakileri kaydetmene ve arkadaşlarınla bir liste üzerinden karar vermene yardımcı olur. Bu yerel demo, İstanbul’da dört kategoriden 13 kurgusal işletmeyle çalışır.
 
 ## Özellikler
 
-**Ziyaretçi ve kullanıcı**
-- Haritada işletmeler; aktif kampanyası olanlar turuncu ve **%** işaretli. "Yalnızca kampanyası olanlar" filtresi.
-- Arama, kategori filtresi, konum gösterme.
-- İşletme detayı: adres, çalışma saatleri, telefon, fiziki şartlar, aktif kampanyalar ve menü.
-- Kampanyalar sayfası: yayındaki tüm kampanyalar.
-- **Öneri al** sohbeti: kullanıcı ne aradığını yazar (ör. "kampanyalı bir market", "laptopla çalışabileceğim sessiz kafe"), 3 öneri alır.
-- E-posta/şifre veya Google ile kayıt ve giriş; profil, şifre belirleme ve değiştirme.
+| Aşama | Özellik |
+|---|---|
+| 1 | Keşif, kategori ve metin filtreleri, harita, hesap açmadan kaydetme, favoriler ve kişisel notlar |
+| 2 | Hesap, oturum, tarayıcı verilerini hesaba aktarma ve tercih düzenleme |
+| 3 | Özel listeler, salt okunur paylaşım, notlar ve **Listemden öner** |
+| 4 | Ziyaret kaydı, **Gittin mi?** kartı, değerlendirme ve mekân gizleme |
+| 5 | Profil’de içgörüler, sebep unutma ve geçmişi sıfırlama |
+| 6 | Ortak listeler, davetle üyelik ve oylama |
+| 7 | Verileri indirme, yerel verileri temizleme ve hesabı silme |
 
-**İşletme**
-- İşletme hesabıyla giriş (e-posta veya Google).
-- İşletme bilgileri: ad, kategori, açıklama, adres, telefon, çalışma saatleri, fiziki şartlar (Wi-Fi, priz, sessiz ortam, açık alan, otopark, engelli erişimi vb.) ve haritaya tıklayarak konum seçme.
-- Kampanya ekleme, düzenleme, durdurma ve silme; başlangıç/bitiş tarihi. Yayındaki kampanyalar hemen haritada ve öneri sohbetinde görünür.
-- Menü bölümleri ve ürünleri: ekleme, düzenleme, silme.
+## Kurulum ve çalıştırma
 
-Bir işletme hesabına bir işletme bağlanır. İşletme sahibi yalnızca kendi kayıtlarını görebilir ve değiştirebilir.
+Python 3.9 veya üzeri gerekir. Python paketi ve ayrı bir veritabanı kurulumu gerekmez. Proje kökünden başlat:
 
-## Öneri nasıl seçiliyor
+- Windows: `py server.py`
+- macOS veya Linux: `python3 server.py`
 
-1. **Kategori:** Mesajdan kategori çıkarılır ("market", "bakkal", "süt" → Market; "kahve", "kafe" → Kafe; "yemek" → Restoran; "ilaç" → Eczane). Kategori bulunursa yalnızca o kategorideki işletmeler aday olur.
-2. **Fiziki şartlar:** Mesajdaki istekler ("sessiz", "priz", "bahçe", "otopark", "çocuk"…) işletmenin işaretlediği özelliklerle eşleştirilir.
-3. **Sıralama:** yakınlık (paylaşılan konuma, konum yoksa İstanbul merkezine göre), aktif kampanya (mesajda "indirim/kampanya" geçiyorsa daha ağır basar), fiziki şart uyumu ve puan.
-4. **Claude:** En iyi 8 aday Claude'a (`claude-opus-5-5`) gönderilir. Claude bunlardan 3'ünü seçip gerekçelerini yazar. Yanıt bir JSON şemasına bağlıdır ve sunucu, aday listesinde olmayan bir işletmeyi kabul etmez. Claude yanıt veremezse kural sıralaması kullanılır. Bir isteği Claude güvenlik nedeniyle reddederse sunucu tarafındaki yedek model devreye girer (`server-side-fallback`).
+Tarayıcıda [http://127.0.0.1:5050](http://127.0.0.1:5050) adresini aç. Başka bir port için Windows PowerShell’de başlatmadan önce `$env:PORT = 5051` ayarla. macOS veya Linux’ta `PORT=5051 python3 server.py` kullan.
 
-Mesaj en fazla 500 karakter olabilir. Anahtarlar yalnızca sunucuda tutulur; tarayıcıya gönderilmez.
+## Kullanım
 
-## API özeti
+1. Ana sayfada veya Kategoriler’de işletme adı, kategori ya da semt ara. Bir kartı seçerek haritada bul. Konum izni verilmezse İstanbul örnek görünümü kullanılır.
+2. Mekânı kaydet, detaydan durumunu seç ve kişisel not ekle. **Sadece kaydettiklerim** anahtarından kayıtlarını süz.
+3. Hesap oluştur veya giriş yap. Tarayıcıdaki veriler aktarılır. Aynı kaydın yeni tarihli sürümü korunur. Başarısız aktarım sonraki açılışta yeniden denenir. Profil’de bütçe, ortam ve beslenme tercihlerini düzenle.
+4. Profil’den liste oluştur ve mekân detayından listeye öğe ekle. Bir hesap en fazla 50 liste, bir liste en fazla 200 öğe içerebilir. **Listemden öner** konum izni varsa en yakın uygun mekânı, aksi durumda en yüksek puanlı uygun mekânı önerir.
+5. Listeyi **Bağlantıya sahip olanlar** seçeneğiyle salt okunur paylaş. Düzenleme ve oylama için ortaklığı açıp ayrı davet bağlantısını gönder. Bağlantıları yenilemek eskilerini geçersiz kılar. Ortaklık kapatılıp açıldığında üyelik geri gelir. Ayrılan veya çıkarılan üyenin o listedeki oyları silinir.
+6. Bir mekâna yol tarifi aç veya detaydan değerlendir. Yol tarifinden sonra keşifte **Gittin mi?** kartı çıkabilir. Varsayılan gecikme 60 dakikadır. Geçici deneme sunucusunda `ONERSENE_FEEDBACK_DELAY_MINUTES=0` ile kartı hemen deneyebilirsin. Gizlenen mekânları Profil’den yeniden görünür yapabilirsin.
+7. Profil’deki içgörüleri incele. **Bunu unut** bir sebebi değerlendirmelerden kaldırır. **Tüm geçmişi sıfırla** ziyaretleri, değerlendirmeleri ve kapatılan kartları siler. Bu özet keşif sıralamasını değiştirmez.
+8. Profil’de **Gizlilik ve veriler** bölümünden JSON indir, yalnızca bu tarayıcıdaki verileri temizle veya şifrenle hesabını sil.
 
-| Yöntem | Yol | Açıklama |
-|---|---|---|
-| GET | `/api/config` | Google istemci kimliği ve AI durumu |
-| GET | `/api/categories`, `/api/amenities` | Kategoriler, fiziki şart listesi |
-| GET | `/api/businesses?categoryId=&q=&withCampaign=1` | İşletmeler |
-| GET | `/api/businesses/search?q=&page=&pageSize=` | Sayfalı arama (`items`, `total`) |
-| GET | `/api/businesses/{id}` | Detay + aktif kampanyalar + menü |
-| GET | `/api/campaigns` | Aktif kampanyalar |
-| POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/google`, `/api/auth/logout` | Üyelik |
-| GET / PUT | `/api/auth/me`, `/api/auth/profile`, `/api/auth/password` | Oturum ve profil |
-| GET / POST / PUT | `/api/my/business` | İşletme sahibinin işletmesi |
-| GET / POST, PUT / DELETE | `/api/my/campaigns`, `/api/my/campaigns/{id}` | Kampanyalar |
-| GET / POST, PUT / DELETE | `/api/my/menu`, `/api/my/menu/{id}` | Menü |
-| POST | `/api/ai/recommend` | `{message, latitude?, longitude?}` → 3 öneri |
+## Mimari
 
-Yazma istekleri `Content-Type: application/json` olmalıdır. Başka bir siteden gelen (`Origin` başlığı farklı olan) yazma istekleri reddedilir. Oturum `HttpOnly`, `SameSite=Lax` çerezde tutulur ve şifreler PBKDF2-SHA256 ile saklanır.
+| Dosya | Görev |
+|---|---|
+| `index.html`, `style.css` | Sayfa kabuğu, açık ve koyu tema, duyarlı düzen |
+| `discovery.js`, `discovery-map.js` | Rotalar, filtreler, keşif listesi ve MapLibre haritası |
+| `saved-store.js` | Tarayıcı depolaması, oturum önbelleği, veri aktarımı |
+| `account.js` | Giriş, kayıt, tanışma, Profil ve gizlilik |
+| `lists.js`, `feedback.js` | Liste ve paylaşım arayüzleri, değerlendirme, geçmiş ve içgörüler |
+| `server.py`, `data/demo.json` | Yerel HTTP sunucusu, statik dosyalar ve örnek işletme verileri |
+| `account_api.py`, `auth.py` | API yönlendirmesi, hesap, oturum ve hız sınırı |
+| `lists_api.py`, `feedback_api.py`, `privacy_api.py` | Listeler, değerlendirme ve kişisel veri işlemleri |
+| `storage.py` | SQLite bağlantıları ve şema migrasyonları |
+
+```text
+Tarayıcı modülleri
+  ├─ Hesapsız veriler → localStorage
+  └─ HTTP → server.py
+       ├─ Keşif → data/demo.json
+       └─ account_api → lists_api / feedback_api / privacy_api
+                         └─ storage.py → SQLite
+```
+
+## API
+
+Durum değiştiren yeni uç noktalar `X-Onersene-Request: 1` başlığını ve gövde varsa `application/json` içerik türünü bekler. Örnek filtre: `/api/businesses?categoryId=2&q=kafe`. Arama yanıtı `items` ve `total` içerir.
+
+| Yöntem | Yol | Oturum | Açıklama |
+|---|---|---|---|
+| GET | `/api/categories`, `/api/businesses`, `/api/businesses/{id}`, `/api/businesses/search` | Hayır | Örnek kategoriler, keşif, detay ve arama |
+| GET | `/api/locations/…`, `/api/campaigns`, `/api/visits/frequent`, `/api/yeri/status` | Hayır | Mevcut demo yanıtları |
+| POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` | Hayır | Hesap oluştur, oturum aç veya çerezi temizle |
+| GET | `/api/auth/me` | Evet | Kendi hesabını oku |
+| GET, PUT | `/api/me/preferences` | Evet | Tercihleri oku veya kaydet |
+| GET | `/api/me/saved` | Evet | Kayıtlı mekânları oku |
+| PUT, DELETE | `/api/me/saved/{businessId}` | Evet | Kayıt ekle, güncelle veya kaldır |
+| POST | `/api/me/import` | Evet | Tarayıcı verilerini hesaba aktar |
+| GET, POST | `/api/lists` | Evet | Listeleri getir veya liste oluştur |
+| GET, PUT, DELETE | `/api/lists/{id}` | Evet | Liste ayrıntısı ve sahip işlemleri |
+| POST | `/api/lists/{id}/items`, `/api/lists/{id}/share/rotate` | Evet | Öğe ekle veya paylaşım bağlantılarını yenile |
+| PUT, DELETE | `/api/lists/{id}/items/{businessId}` | Evet | Yetkiye göre not, sıra veya kaldırma |
+| GET | `/api/lists/{id}/suggest` | Evet | Liste içinden öneri |
+| GET | `/api/shared/{token}` | Hayır | Salt okunur paylaşım veya davet önizlemesi |
+| POST | `/api/shared/{editToken}/join` | Evet | Ortak listeye katıl |
+| DELETE | `/api/lists/{id}/members/me`, `/api/lists/{id}/members/{userId}` | Evet | Ayrıl veya üye çıkar |
+| POST, DELETE | `/api/lists/{id}/items/{businessId}/vote` | Evet | Oy ver veya oyunu geri al |
+| POST | `/api/visits`, `/api/feedback` | Evet | Ziyaret veya değerlendirme kaydet |
+| GET | `/api/me/visits`, `/api/me/feedback`, `/api/me/feedback-prompts` | Evet | Geçmişi veya uygun kartı getir |
+| POST | `/api/me/feedback-prompts/{visitId}/dismiss` | Evet | Kartı kapat |
+| DELETE | `/api/me/feedback/{id}`, `/api/me/feedback` | Evet | Tek değerlendirmeyi sil veya onayla geçmişi sıfırla |
+| GET | `/api/me/hidden` | Evet | Gizlenen mekânları getir |
+| PUT, DELETE | `/api/me/hidden/{businessId}` | Evet | Mekânı gizle veya yeniden göster |
+| GET | `/api/me/insights` | Evet | İçgörüleri getir |
+| DELETE | `/api/me/insights/reasons/{code}` | Evet | Sebebi unut |
+| GET | `/api/me/export` | Evet | Kişisel verileri JSON olarak indir |
+| DELETE | `/api/me` | Evet | Şifre doğrulamasıyla hesabı sil |
+
+## Veritabanı
+
+SQLite dosyası ihtiyaç duyulduğunda `var/onersene.db` konumunda oluşturulur. `ONERSENE_DB` farklı bir dosya seçer. Örneğin `ONERSENE_DB=/tmp/onersene-deneme.db PORT=5099 python3 server.py` ayrı bir demo veritabanı kullanır.
+
+Migrasyon 1 hesap, oturum, kayıt ve tercih tablolarını kurar. Migrasyon 2 listeleri, 3 üyelikleri ve oyları, 4 ziyaretleri, değerlendirmeleri ve gizlemeyi ekler. Hesap verilerini sıfırlamak için sunucuyu durdur, gerekiyorsa veritabanını yedekle, ardından seçilen veritabanı dosyasını ve varsa yanındaki `-wal` ile `-shm` dosyalarını sil. İlk hesap isteğinde şema yeniden oluşturulur. Tarayıcı verileri Profil’den ayrıca temizlenir.
+
+## Güvenlik ve gizlilik
+
+Şifreler rastgele salt ile scrypt, bu işlev yoksa 600.000 yinelemeli PBKDF2-SHA256 kullanılarak özetlenir. Scrypt ile oluşturulan hesaplar için scrypt destekli bir Python gerekir. Oturum çerezi `HttpOnly` ve `SameSite=Lax` kullanır. Veritabanında token’ın SHA-256 özeti saklanır. HTTPS için `ONERSENE_SECURE_COOKIE=1` ayarlanabilir. Kayıt, hatalı giriş ve hesap silme doğrulaması hız sınırına tabidir. Kullanıcıya özel veriye yetkisiz erişim `404` döndürür.
+
+Konum sunucuda saklanmaz veya erişim günlüğüne yazılmaz. Dışa aktarılan JSON; şifre özeti, oturum, paylaşım ve davet token’ları ile başka kişilerin kimliğini içermez. Hesap silindiğinde tüm oturumlar ve hesaba bağlı kayıtlar silinir. Başkalarının ortak listelerine eklenen mekânlar **Silinmiş kullanıcı** etiketiyle kalır. Yerel veri temizliği tema tercihini korur. [Gizlilik bilgilendirmesini aç](/privacy).
 
 ## Test
 
-```powershell
-py -m unittest discover -s tests -v
+```text
+py -B -m unittest discover -s tests -v
+python3 -B -m unittest discover -s tests -v
 ```
 
-Testler geçici bir veritabanıyla gerçek sunucuyu başlatır. Kapsadıkları: arama ve filtreler; kayıt, giriş, çıkış ve Google girişi; işletme oluşturma → kampanya ve menü ekleme → ziyaretçi listesinde, detayda ve kampanyalarda görünme; başka işletmenin kaydına erişememe; yetkisiz erişim; hatalı veri; öneri kuralları ve Claude yanıtının doğrulanması. Testler ağa çıkmaz; Google ve Claude yerine sahte nesneler kullanılır.
-
-## Yayına alırken
-
-- Sunucuyu bir HTTPS ters vekil sunucusunun (Caddy, nginx) arkasında çalıştırın, `COOKIE_SECURE=1` ayarlayın ve Google kaynaklarına alan adınızı ekleyin. Vekil sunucu `Host` başlığını olduğu gibi iletmelidir.
-- `data/onersene.db` dosyasını düzenli yedekleyin (ör. `sqlite3 data/onersene.db ".backup yedek.db"`).
-- Harita için MapLibre ve OpenFreeMap, yazı tipi için Google Fonts, giriş için Google Identity Services kullanılır; bunlara erişim gerekir.
+| Test dosyası | Kapsam |
+|---|---|
+| `test_demo_api.py`, `test_demo_data.py` | Keşif, arama ve örnek veri tutarlılığı |
+| `test_existing_contract.py` | Mevcut HTTP yanıtları, statik dosyalar ve SPA rotaları |
+| `test_auth_api.py`, `test_saved_api.py` | Kimlik doğrulama, uyumluluk, kayıt, tercihler ve aktarım |
+| `test_lists_api.py`, `test_collaborative_lists_api.py` | Listeler, paylaşım, öneri, üyelik ve oylar |
+| `test_feedback_api.py`, `test_insights_api.py` | Ziyaret, değerlendirme, gizleme ve içgörüler |
+| `test_privacy_api.py` | Dışa aktarma, hesap silme ve süresi dolmuş oturumlar |
 
 ## Sınırlar
 
-- İşletme görseli yükleme ve yorum/puan verme henüz yok; örnek işletmelerin puanları sabittir.
-- Konum araması (adresten koordinat bulma) yok; işletme konumu haritadan seçilir.
-- [app.js](app.js) ve [i18n.js](i18n.js) eski prototipten kalmıştır. Uygulama bunları yüklemez ve sunucu bu dosyaları sunmaz.
+Demo işletme verileri `data/demo.json` dosyasında kurgusaldır. MapLibre, OpenFreeMap ve Google Fonts için internet bağlantısı gerekir. Harita yüklenemediğinde liste, arama ve detay kullanılabilir.
+
+E-posta doğrulama ve şifre sıfırlama yok. Kampanya, menü, işletme paneli ve AI sohbeti “Yakında” görünümünü gösterir. Arayüz Türkçedir. Gizlilik metni demo amaçlıdır ve hukuki inceleme gerektirir. Eski `app.js`, `i18n.js` ve SQL Server taslakları korunuyor. ASP.NET Core, SQL Server, Dapper, JWT ve Gemini bu demonun kurulumunda kullanılmıyor.
+
+## Yol haritası
+
+Gerçek işletme verileri, doğrulanmış hesaplar, işletme yönetimi, menü ve kampanyalar sonraki çalışmalar için değerlendirilebilir.

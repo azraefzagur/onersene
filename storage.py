@@ -1,0 +1,184 @@
+"""Lazy SQLite connections and transactional schema migrations."""
+
+import os
+import sqlite3
+import time
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+
+DEFAULT_PATH = Path(__file__).resolve().parent / "var" / "onersene.db"
+MIGRATIONS = (
+    (1, (
+        """CREATE TABLE users (
+            id INTEGER PRIMARY KEY,
+            email TEXT NOT NULL UNIQUE CHECK (email = lower(email)),
+            password_hash TEXT NOT NULL,
+            display_name TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )""",
+        """CREATE TABLE sessions (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            token_hash TEXT NOT NULL UNIQUE,
+            created_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL
+        )""",
+        """CREATE TABLE saved_places (
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            business_id INTEGER NOT NULL,
+            status TEXT NOT NULL CHECK (status IN ('want', 'visited', 'favorite')),
+            note TEXT NOT NULL CHECK (length(note) <= 500),
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, business_id)
+        )""",
+        """CREATE TABLE user_preferences (
+            user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            budget TEXT CHECK (budget IN ('low', 'mid', 'high')),
+            ambience TEXT CHECK (ambience IN ('quiet', 'lively', 'any')),
+            diet TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )""",
+    )),
+    (2, (
+        """CREATE TABLE lists (
+            id INTEGER PRIMARY KEY,
+            owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 60),
+            visibility TEXT NOT NULL CHECK (visibility IN ('private', 'link')),
+            is_collaborative INTEGER NOT NULL DEFAULT 0 CHECK (is_collaborative IN (0, 1)),
+            view_token TEXT NOT NULL UNIQUE,
+            edit_token TEXT NOT NULL UNIQUE,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX lists_by_owner ON lists (owner_id, updated_at)",
+        """CREATE TABLE list_items (
+            list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+            business_id INTEGER NOT NULL,
+            added_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            position INTEGER NOT NULL CHECK (position >= 0),
+            note TEXT NOT NULL CHECK (length(note) <= 500),
+            added_at TEXT NOT NULL,
+            PRIMARY KEY (list_id, business_id)
+        )""",
+    )),
+    (3, (
+        """CREATE TABLE list_members (
+            list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            role TEXT NOT NULL CHECK (role = 'editor'),
+            joined_at TEXT NOT NULL,
+            PRIMARY KEY (list_id, user_id)
+        )""",
+        "CREATE INDEX list_members_by_user ON list_members (user_id, list_id)",
+        """CREATE TABLE list_votes (
+            list_id INTEGER NOT NULL,
+            business_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (list_id, business_id, user_id),
+            FOREIGN KEY (list_id, business_id) REFERENCES list_items (list_id, business_id) ON DELETE CASCADE
+        )""",
+    )),
+    (4, (
+        """CREATE TABLE visits (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            business_id INTEGER NOT NULL,
+            source TEXT NOT NULL CHECK (source IN ('directions', 'manual')),
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX visits_by_user ON visits (user_id, created_at)",
+        """CREATE TABLE place_feedback (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            business_id INTEGER NOT NULL,
+            visit_id INTEGER UNIQUE REFERENCES visits(id) ON DELETE SET NULL,
+            value INTEGER NOT NULL CHECK (value IN (1, -1)),
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX feedback_by_user ON place_feedback (user_id, created_at)",
+        """CREATE TABLE feedback_reasons (
+            feedback_id INTEGER NOT NULL REFERENCES place_feedback(id) ON DELETE CASCADE,
+            reason_code TEXT NOT NULL,
+            PRIMARY KEY (feedback_id, reason_code)
+        )""",
+        """CREATE TABLE hidden_businesses (
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            business_id INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, business_id)
+        )""",
+        """CREATE TABLE dismissed_prompts (
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            visit_id INTEGER NOT NULL REFERENCES visits(id) ON DELETE CASCADE,
+            PRIMARY KEY (user_id, visit_id)
+        )""",
+    )),
+)
+
+
+def utc_now():
+    return datetime.now(timezone.utc)
+
+
+def timestamp(value):
+    return value.astimezone(timezone.utc).isoformat(timespec="microseconds")
+
+
+def schema_version(db):
+    if not db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_version'"
+    ).fetchone():
+        return 0
+    return db.execute("SELECT COALESCE(MAX(version), 0) FROM schema_version").fetchone()[0]
+
+
+def migrate(db):
+    if schema_version(db) >= MIGRATIONS[-1][0]:
+        return
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY)")
+        version = schema_version(db)
+        for number, statements in MIGRATIONS:
+            if number > version:
+                for statement in statements:
+                    db.execute(statement)
+                db.execute("INSERT INTO schema_version (version) VALUES (?)", (number,))
+
+
+def enable_wal(db):
+    # SQLite can return BUSY immediately during a concurrent journal-mode change.
+    deadline = time.monotonic() + 5
+    while True:
+        try:
+            mode, = db.execute("PRAGMA journal_mode = WAL").fetchone()
+            if mode != "wal":
+                raise RuntimeError("SQLite could not enable WAL")
+            return
+        except sqlite3.OperationalError as error:
+            message = str(error).lower()
+            if "locked" not in message and "busy" not in message:
+                raise
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.02)
+
+
+@contextmanager
+def connect():
+    path = Path(os.environ.get("ONERSENE_DB") or DEFAULT_PATH)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(path, timeout=5)
+    try:
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA busy_timeout = 5000")
+        db.execute("PRAGMA foreign_keys = ON")
+        enable_wal(db)
+        migrate(db)
+        with db:
+            yield db
+    finally:
+        db.close()

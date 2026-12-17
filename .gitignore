@@ -2,7 +2,4 @@ __pycache__/
 *.pyc
 .edge-*-check/
 *-check.png
-data/*.db
-data/*.db-wal
-data/*.db-shm
-.env
+var/
