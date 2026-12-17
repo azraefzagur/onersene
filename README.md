@@ -111,4 +111,3 @@ Testler geçici bir veritabanıyla gerçek sunucuyu başlatır. Kapsadıkları: 
 
 - İşletme görseli yükleme ve yorum/puan verme henüz yok; örnek işletmelerin puanları sabittir.
 - Konum araması (adresten koordinat bulma) yok; işletme konumu haritadan seçilir.
-- [app.js](app.js) ve [i18n.js](i18n.js) eski prototipten kalmıştır. Uygulama bunları yüklemez ve sunucu bu dosyaları sunmaz.
