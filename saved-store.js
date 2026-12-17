@@ -670,6 +670,7 @@
         listFeedback: () => listHistory("feedback", "/api/me/feedback"),
         login: credentials => authenticate("/api/auth/login", credentials),
         register: credentials => authenticate("/api/auth/register", credentials),
+        googleLogin: (credential, role) => authenticate("/api/auth/google", { credential, role }),
         logout,
         getPreferences: () => preferences("GET"),
         async setPreferences(value) {

@@ -145,6 +145,45 @@
         </div>`;
     }
 
+    let googleScript = null;
+    let configRequest = null;
+
+    function loadGoogle(clientId, onCredential) {
+        googleScript ||= new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src = "https://accounts.google.com/gsi/client";
+            script.async = true;
+            script.onload = resolve;
+            script.onerror = () => {
+                googleScript = null;
+                reject(new Error("Google yüklenemedi"));
+            };
+            document.head.appendChild(script);
+        });
+        return googleScript.then(() => {
+            window.google.accounts.id.initialize({ client_id: clientId, callback: onCredential, ux_mode: "popup" });
+        });
+    }
+
+    /* Shows "Continue with Google" when the server has a Google client id. */
+    async function mountGoogle(container, signIn, showError) {
+        configRequest ||= fetch("/api/config", { cache: "no-store" }).then(response => response.json()).catch(() => ({}));
+        const clientId = (await configRequest).googleClientId;
+        if (!clientId || !container.isConnected) return;
+        try {
+            await loadGoogle(clientId, response => signIn(response.credential).catch(error => showError(error.message)));
+            if (!container.isConnected) return;
+            const dark = document.documentElement.getAttribute("data-theme") === "dark";
+            window.google.accounts.id.renderButton(container, {
+                theme: dark ? "filled_black" : "outline", size: "large", shape: "pill",
+                text: "continue_with", locale: "tr", width: Math.min(container.clientWidth || 320, 400)
+            });
+            container.insertAdjacentHTML("afterend", '<p class="os-divider"><span>veya e-posta ile</span></p>');
+        } catch {
+            container.innerHTML = '<p class="account-info">Google ile giriş şu an yüklenemedi. E-posta ile devam edebilirsin.</p>';
+        }
+    }
+
     function renderAuth() {
         shell(`<main class="content-page account-page"><div class="account-wrap account-auth" data-account-auth>
             <p class="discovery-status">Oturum kontrol ediliyor…</p>
@@ -153,6 +192,14 @@
         const panel = document.querySelector("[data-account-auth]");
         const destination = safeReturnTo();
         let mode = new URLSearchParams(location.search).get("mode") === "register" ? "register" : "login";
+        let role = new URLSearchParams(location.search).get("role") === "business" ? "business" : "user";
+
+        // Business accounts land on their panel; regular users never do.
+        function destinationFor(user) {
+            const panel = destination.startsWith("/panel");
+            if (user?.role === "business") return panel ? destination : "/panel";
+            return panel ? "/profile" : destination;
+        }
 
         function showOnboarding() {
             panel.innerHTML = `<h1>Tercihlerini seç</h1>
@@ -164,8 +211,16 @@
 
         function showForm(focusTab = false) {
             const registering = mode === "register";
+            const business = role === "business";
             const title = registering ? "Hesap oluştur" : "Giriş yap";
-            panel.innerHTML = `<h1>${title}</h1>
+            const heading = business ? (registering ? "İşletme hesabı oluştur" : "İşletme girişi") : title;
+            panel.innerHTML = `<h1>${heading}</h1>
+                <div class="os-segmented" role="group" aria-label="Hesap türü">
+                    <button type="button" data-auth-role="user" aria-pressed="${!business}">Kullanıcı</button>
+                    <button type="button" data-auth-role="business" aria-pressed="${business}">İşletme</button>
+                </div>
+                <p class="account-info">${business ? "İşletmeni haritaya ekle; kampanya ve menünü yönet." : "Mekânları kaydet, kampanyaları takip et, sana uygun öneriler al."}</p>
+                <div class="os-google" data-google-button></div>
                 <div class="saved-actions" role="group" aria-label="Hesap işlemi">
                     <button class="saved-control" type="button" data-auth-mode="login" aria-label="Giriş yap" aria-pressed="${!registering}">Giriş yap</button>
                     <button class="saved-control" type="button" data-auth-mode="register" aria-label="Hesap oluştur" aria-pressed="${registering}">Hesap oluştur</button>
@@ -188,6 +243,20 @@
                     showForm(true);
                 });
             }
+            for (const tab of panel.querySelectorAll("[data-auth-role]")) {
+                tab.addEventListener("click", () => {
+                    if (role === tab.dataset.authRole) return;
+                    role = tab.dataset.authRole;
+                    showForm();
+                    panel.querySelector(`[data-auth-role="${role}"]`).focus({ preventScroll: true });
+                });
+            }
+            mountGoogle(panel.querySelector("[data-google-button]"), async credential => {
+                await store.googleLogin(credential, role);
+                if (panel.isConnected) replaceRoute(destinationFor(store.currentUser()));
+            }, message => {
+                panel.querySelector("[data-auth-error]").textContent = message;
+            });
             if (focusTab) panel.querySelector(`[data-auth-mode="${mode}"]`).focus({ preventScroll: true });
             const form = panel.querySelector("form");
             const password = form.elements.password;
@@ -219,11 +288,11 @@
                 form.querySelectorAll('[role="alert"]').forEach(alert => { alert.textContent = ""; });
                 form.querySelectorAll("[aria-invalid]").forEach(field => field.removeAttribute("aria-invalid"));
                 try {
-                    if (registering) await store.register(data);
+                    if (registering) await store.register({ ...data, role });
                     else await store.login(data);
                     if (!panel.isConnected) return;
-                    if (registering) showOnboarding();
-                    else replaceRoute(destination);
+                    if (registering && store.currentUser()?.role !== "business") showOnboarding();
+                    else replaceRoute(destinationFor(store.currentUser()));
                 } catch (error) {
                     const field = typeof error.field === "string" && form.elements.namedItem(error.field);
                     if (field) {
@@ -242,7 +311,7 @@
 
         store.ready().then(() => {
             if (!panel.isConnected) return;
-            if (store.currentUser()) replaceRoute("/profile");
+            if (store.currentUser()) replaceRoute(destinationFor(store.currentUser()));
             else showForm();
         });
     }
