@@ -1,0 +1,718 @@
+/* Campaigns page, AI recommendation chat, business detail extras and the business owner panel. */
+(() => {
+    const store = window.OnerseneStore;
+    const { shell, escapeHtml, navigate } = window.OnerseneDiscovery;
+    const ISTANBUL = [29.001, 41.045];
+    const MAP_STYLE = "https://tiles.openfreemap.org/styles/positron";
+    const state = { request: 0, chat: [], location: readLocation(), categories: null, amenities: null, map: null, panelCampaigns: [] };
+
+    // ---------- helpers ----------
+    function api(path, method = "GET", body) {
+        return store.api(method, path, body);
+    }
+
+    function readLocation() {
+        try {
+            const saved = JSON.parse(sessionStorage.getItem("onersene_location") || "null");
+            return saved && Number.isFinite(saved.latitude) && Number.isFinite(saved.longitude) ? saved : null;
+        } catch {
+            return null;
+        }
+    }
+
+    function requestLocation() {
+        return new Promise((resolve, reject) => {
+            if (!navigator.geolocation) return reject(new Error("Tarayıcın konum paylaşımını desteklemiyor."));
+            navigator.geolocation.getCurrentPosition(position => {
+                state.location = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+                try {
+                    sessionStorage.setItem("onersene_location", JSON.stringify(state.location));
+                } catch {
+                    // Private mode: keep the location for this page only.
+                }
+                resolve(state.location);
+            }, () => reject(new Error("Konum izni verilmedi.")), { timeout: 8000, maximumAge: 300000 });
+        });
+    }
+
+    function formatDistance(km) {
+        if (km == null) return "";
+        return km < 1 ? `${Math.round(km * 100) * 10} m` : `${km.toFixed(1).replace(".", ",")} km`;
+    }
+
+    function formatDate(iso) {
+        if (!iso) return "";
+        const [year, month, day] = iso.split("-");
+        return `${day}.${month}.${year}`;
+    }
+
+    function formatPrice(value) {
+        return Number(value).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " ₺";
+    }
+
+    function today() {
+        const now = new Date();
+        return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    }
+
+    function toast(message, kind = "info") {
+        document.querySelector(".os-toast")?.remove();
+        const element = document.createElement("div");
+        element.className = `os-toast os-toast-${kind}`;
+        element.setAttribute("role", kind === "error" ? "alert" : "status");
+        element.textContent = message;
+        document.body.appendChild(element);
+        setTimeout(() => element.remove(), 3500);
+    }
+
+    function chips(labels, extra = "") {
+        return labels?.length ? `<ul class="os-chips ${extra}">${labels.map(label => `<li>${escapeHtml(label)}</li>`).join("")}</ul>` : "";
+    }
+
+    function page(content, active, extraClass = "") {
+        shell(`<main class="content-page os-page ${extraClass}"><div class="os-wrap">${content}</div></main>`, active);
+    }
+
+    function loading(active, text = "Yükleniyor…") {
+        page(`<p class="discovery-status">${escapeHtml(text)}</p>`, active);
+    }
+
+    function errorPage(active, message) {
+        page(`<div class="panel discovery-status" role="alert"><h1>${escapeHtml(message)}</h1>
+            <button type="button" class="primary-button" data-retry>Tekrar dene</button></div>`, active);
+    }
+
+    function showFormError(form, error) {
+        const box = form.querySelector(".os-form-error");
+        form.querySelectorAll("[aria-invalid]").forEach(input => input.removeAttribute("aria-invalid"));
+        if (error?.field) form.querySelector(`[name="${error.field}"]`)?.setAttribute("aria-invalid", "true");
+        if (box) {
+            box.textContent = error ? error.message : "";
+            box.hidden = !error;
+        }
+    }
+
+    function formData(form) {
+        const data = {};
+        for (const element of form.elements) {
+            if (!element.name || element.disabled) continue;
+            if (element.type === "checkbox" && "list" in element.dataset) {
+                data[element.name] ||= [];
+                if (element.checked) data[element.name].push(element.value);
+            } else if (element.type === "checkbox") {
+                data[element.name] = element.checked;
+            } else {
+                data[element.name] = element.value;
+            }
+        }
+        return data;
+    }
+
+    async function referenceData() {
+        if (!state.categories || !state.amenities) {
+            [state.categories, state.amenities] = await Promise.all([api("/api/categories"), api("/api/amenities")]);
+        }
+    }
+
+    function leave() {
+        state.request++;
+        state.map?.remove();
+        state.map = null;
+    }
+
+    function begin() {
+        leave();
+        return state.request;
+    }
+
+    // ---------- campaigns shown to visitors ----------
+    function campaignCard(campaign, business) {
+        return `<article class="os-campaign-card">
+            ${campaign.discountText ? `<span class="os-discount">${escapeHtml(campaign.discountText)}</span>` : ""}
+            <div>
+                <h3>${escapeHtml(campaign.title)}</h3>
+                ${business ? `<a href="/business-detail?id=${business.id}" data-nav class="os-campaign-business">${escapeHtml(business.name)} · ${escapeHtml(business.categoryName)}</a>` : ""}
+                ${campaign.description ? `<p>${escapeHtml(campaign.description)}</p>` : ""}
+                <small>${campaign.endsOn ? `${formatDate(campaign.endsOn)} tarihine kadar` : "Süresiz"}</small>
+            </div>
+        </article>`;
+    }
+
+    function renderCampaigns() {
+        const request = begin();
+        loading("campaigns", "Kampanyalar yükleniyor…");
+        api("/api/campaigns").then(campaigns => {
+            if (request !== state.request) return;
+            page(`<header class="os-page-head"><span class="discovery-eyebrow">Şu an geçerli</span><h1>Kampanyalar</h1>
+                <p>İşletmelerin yayındaki kampanyaları. Haritada <span class="os-legend-dot os-inline-dot"></span> turuncu işaretle görünürler.</p>
+                <a class="outline-button" href="/?campaign=1" data-nav>Kampanyalı işletmeleri haritada gör</a></header>
+                ${campaigns.length ? `<div class="os-campaign-grid">${campaigns.map(c => campaignCard(c, c.business)).join("")}</div>`
+                    : `<p class="discovery-status">Şu anda aktif kampanya yok.</p>`}`, "campaigns");
+        }).catch(() => {
+            if (request === state.request) errorPage("campaigns", "Kampanyalar yüklenemedi.");
+        });
+        return leave;
+    }
+
+    function menuHtml(menu) {
+        if (!menu.length) return "";
+        const sections = {};
+        for (const item of menu) (sections[item.section] ||= []).push(item);
+        return `<section class="os-detail-block"><h2>Menü</h2>${Object.entries(sections).map(([section, items]) => `
+            <h3 class="os-menu-section">${escapeHtml(section)}</h3>
+            <ul class="os-menu-list">${items.map(item => `<li><span><strong>${escapeHtml(item.name)}</strong>${item.description ? `<small>${escapeHtml(item.description)}</small>` : ""}</span><span class="os-price">${formatPrice(item.price)}</span></li>`).join("")}</ul>`).join("")}
+        </section>`;
+    }
+
+    /* Detail page: physical conditions, opening hours, campaigns and menu. */
+    function mountExtras(container, businessId) {
+        let active = true;
+        api(`/api/businesses/${businessId}/extras`).then(extras => {
+            if (!active || !container.isConnected) return;
+            container.innerHTML = `
+                ${extras.openingHours ? `<p><strong>Çalışma saatleri:</strong> ${escapeHtml(extras.openingHours)}</p>` : ""}
+                ${extras.phone ? `<p><strong>Telefon:</strong> <a href="tel:${escapeHtml(extras.phone.replace(/\s/g, ""))}">${escapeHtml(extras.phone)}</a></p>` : ""}
+                ${chips(extras.amenityLabels)}
+                ${extras.campaigns.length ? `<section class="os-detail-block"><h2>Kampanyalar</h2><div class="os-campaign-grid">${extras.campaigns.map(c => campaignCard(c)).join("")}</div></section>` : ""}
+                ${menuHtml(extras.menu)}`;
+        }).catch(() => {
+            if (active && container.isConnected) container.innerHTML = "";
+        });
+        return () => { active = false; };
+    }
+
+    // ---------- AI chat ----------
+    const SUGGESTIONS = [
+        "Yakınımda kampanyalı bir market",
+        "Laptopla çalışabileceğim sessiz bir kafe",
+        "Deniz manzaralı, açık alanı olan restoran",
+        "Gece açık eczane"
+    ];
+
+    function recommendationCard(item, index) {
+        const business = item.business;
+        return `<article class="os-rec-card">
+            <span class="os-rec-rank" aria-hidden="true">${index + 1}</span>
+            <div>
+                <h3>${escapeHtml(business.name)}</h3>
+                <p class="os-rec-meta">${escapeHtml(business.categoryName)} · ${formatDistance(item.distanceKm)}${business.rating ? ` · ★ ${escapeHtml(business.rating)}` : ""}</p>
+                ${item.campaigns.map(c => `<span class="os-campaign-chip">% ${escapeHtml(c.title)}</span>`).join("")}
+                <p>${escapeHtml(item.reason)}</p>
+                ${chips(item.matchedAmenities, "os-chips-small")}
+                <div class="os-rec-actions">
+                    <a href="/business-detail?id=${business.id}" data-nav class="outline-button">Detay</a>
+                    <a href="/?focus=${business.id}" data-nav class="outline-button">Haritada gör</a>
+                </div>
+            </div>
+        </article>`;
+    }
+
+    function chatEntry(entry) {
+        if (entry.role === "user") return `<div class="os-msg os-msg-user"><p>${escapeHtml(entry.text)}</p></div>`;
+        if (entry.role === "pending") return `<div class="os-msg os-msg-bot"><p class="os-typing">Yakındaki işletmelere bakıyorum…</p></div>`;
+        if (entry.role === "error") return `<div class="os-msg os-msg-bot os-msg-error" role="alert"><p>${escapeHtml(entry.text)}</p></div>`;
+        const result = entry.result;
+        return `<div class="os-msg os-msg-bot">
+            <p>${escapeHtml(result.intro)}</p>
+            ${result.recommendations.length ? `<div class="os-rec-list">${result.recommendations.map(recommendationCard).join("")}</div>` : ""}
+            <small class="os-source">${result.source === "ai" ? "Claude ile seçildi" : "Yakınlık, kampanya ve fiziki şartlara göre sıralandı"}${result.locationUsed ? "" : " · Konum paylaşılmadı, İstanbul merkezi kullanıldı"}</small>
+        </div>`;
+    }
+
+    function renderChatLog() {
+        const log = document.getElementById("os-chat-log");
+        if (!log) return;
+        log.innerHTML = state.chat.length ? state.chat.map(chatEntry).join("") : `<div class="os-chat-empty">
+            <p>Ne arıyorsun? Kategori ve ihtiyacını yaz; yakınlığa, kampanyalara ve fiziki şartlara bakıp 3 öneri vereyim.</p>
+            <div class="os-suggestions">${SUGGESTIONS.map(text => `<button type="button" class="outline-button" data-suggest="${escapeHtml(text)}">${escapeHtml(text)}</button>`).join("")}</div>
+        </div>`;
+        log.scrollTop = log.scrollHeight;
+    }
+
+    function locationStatus() {
+        return state.location
+            ? "<span>⌖ Konumun kullanılıyor</span>"
+            : `<span>Konum paylaşılmadı; İstanbul merkezi kullanılır.</span> <button type="button" class="outline-button os-small" data-share-location>Konumumu paylaş</button>`;
+    }
+
+    function renderChat() {
+        begin();
+        page(`<section class="panel os-chat">
+                <header class="os-chat-head">
+                    <div><span class="discovery-eyebrow">Öneri asistanı</span><h1>Sana ne önereyim?</h1></div>
+                    <p class="os-location-status" id="os-location-status">${locationStatus()}</p>
+                </header>
+                <div class="os-chat-log" id="os-chat-log" aria-live="polite"></div>
+                <form class="os-chat-form" data-business-form="chat">
+                    <label class="os-visually-hidden" for="os-chat-input">Mesajın</label>
+                    <input id="os-chat-input" name="message" maxlength="500" autocomplete="off" placeholder="Örn. Yakında kampanyalı bir kafe" required>
+                    <button class="primary-button" type="submit">Gönder</button>
+                </form>
+            </section>`, "ai", "os-chat-page");
+        renderChatLog();
+        return leave;
+    }
+
+    async function sendChat(message) {
+        message = message.trim();
+        if (!message || state.chat.some(entry => entry.role === "pending")) return;
+        state.chat.push({ role: "user", text: message }, { role: "pending" });
+        renderChatLog();
+        let entry;
+        try {
+            entry = { role: "bot", result: await api("/api/ai/recommend", "POST", { message, ...(state.location || {}) }) };
+        } catch (error) {
+            entry = { role: "error", text: error.message };
+        }
+        state.chat = state.chat.filter(item => item.role !== "pending");
+        state.chat.push(entry);
+        renderChatLog();
+    }
+
+    // ---------- business panel ----------
+    function requireOwner(active) {
+        const user = store.currentUser();
+        if (!user) {
+            navigate("/auth?" + new URLSearchParams({ returnTo: location.pathname, role: "business" }));
+            return false;
+        }
+        if (user.role !== "business") {
+            page(`<div class="panel discovery-status"><h1>Bu sayfa işletme hesapları içindir</h1>
+                <p>İşletmeni eklemek için çıkış yapıp bir işletme hesabıyla giriş yapabilir ya da yeni bir işletme hesabı açabilirsin.</p>
+                <a class="primary-button" href="/" data-nav>Keşfe dön</a></div>`, active);
+            return false;
+        }
+        return true;
+    }
+
+    function businessForm(business) {
+        const b = business || { name: "", categoryId: "", description: "", address: "", phone: "", openingHours: "", amenities: [], latitude: "", longitude: "" };
+        return `<form data-business-form="business" class="os-form os-business-form" data-mode="${business ? "update" : "create"}">
+            <div class="os-grid-2">
+                <label>İşletme adı<input name="name" value="${escapeHtml(b.name)}" required maxlength="80"></label>
+                <label>Kategori<select name="categoryId" required>
+                    <option value="">Seç</option>
+                    ${state.categories.map(c => `<option value="${c.id}" ${c.id === b.categoryId ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}
+                </select></label>
+            </div>
+            <label>Açıklama<textarea name="description" maxlength="500" rows="3">${escapeHtml(b.description)}</textarea></label>
+            <label>Adres<input name="address" value="${escapeHtml(b.address)}" required maxlength="200" placeholder="Mahalle, ilçe, İstanbul"></label>
+            <div class="os-grid-2">
+                <label>Telefon<input name="phone" value="${escapeHtml(b.phone)}" maxlength="30" inputmode="tel"></label>
+                <label>Çalışma saatleri<input name="openingHours" value="${escapeHtml(b.openingHours)}" maxlength="100" placeholder="Örn. 08.00–22.00"></label>
+            </div>
+            <fieldset class="os-fieldset">
+                <legend>Fiziki şartlar</legend>
+                <p class="os-muted">Öneri asistanı kullanıcı isteklerini bu özelliklerle eşleştirir.</p>
+                <div class="os-checks">${state.amenities.map(a => `<label class="os-check"><input type="checkbox" name="amenities" data-list value="${a.key}" ${b.amenities.includes(a.key) ? "checked" : ""}> ${escapeHtml(a.label)}</label>`).join("")}</div>
+            </fieldset>
+            <fieldset class="os-fieldset">
+                <legend>Haritadaki konum</legend>
+                <p class="os-muted">Haritaya tıklayarak işaretçiyi işletmenin yerine koy.</p>
+                <div class="os-picker-map" id="os-picker-map"></div>
+                <div class="os-grid-2 os-coords">
+                    <label>Enlem<input name="latitude" value="${escapeHtml(b.latitude)}" inputmode="decimal" required></label>
+                    <label>Boylam<input name="longitude" value="${escapeHtml(b.longitude)}" inputmode="decimal" required></label>
+                </div>
+                <button type="button" class="outline-button os-small" data-picker-locate>Konumumu kullan</button>
+            </fieldset>
+            <p class="os-form-error" role="alert" hidden></p>
+            <button class="primary-button" type="submit">${business ? "Değişiklikleri kaydet" : "İşletmeyi oluştur"}</button>
+        </form>`;
+    }
+
+    function initPicker(form) {
+        state.map?.remove();
+        state.map = null;
+        if (!window.maplibregl) return;
+        const lat = form.elements.latitude;
+        const lng = form.elements.longitude;
+        const known = Number(lat.value) && Number(lng.value);
+        const start = known ? [Number(lng.value), Number(lat.value)] : ISTANBUL;
+        try {
+            state.map = new maplibregl.Map({ container: "os-picker-map", style: MAP_STYLE, center: start, zoom: known ? 15 : 11.5 });
+            state.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+        } catch {
+            state.map = null;
+            return;
+        }
+        const map = state.map;
+        let marker = null;
+        const place = (lngLat, fly) => {
+            lat.value = lngLat[1].toFixed(6);
+            lng.value = lngLat[0].toFixed(6);
+            if (!marker) {
+                const pin = document.createElement("div");
+                pin.className = "discovery-pin selected";
+                marker = new maplibregl.Marker({ element: pin, anchor: "bottom", offset: [0, -7], draggable: true }).setLngLat(lngLat).addTo(map);
+                marker.on("dragend", () => {
+                    const point = marker.getLngLat();
+                    place([point.lng, point.lat]);
+                });
+            } else {
+                marker.setLngLat(lngLat);
+            }
+            if (fly) map.flyTo({ center: lngLat, zoom: 15 });
+        };
+        if (known) place(start);
+        map.on("click", event => place([event.lngLat.lng, event.lngLat.lat]));
+        form.addEventListener("change", event => {
+            if ((event.target === lat || event.target === lng) && Number(lat.value) && Number(lng.value)) {
+                place([Number(lng.value), Number(lat.value)], true);
+            }
+        });
+        form.querySelector("[data-picker-locate]").addEventListener("click", async () => {
+            try {
+                const here = await requestLocation();
+                place([here.longitude, here.latitude], true);
+            } catch (error) {
+                toast(error.message, "error");
+            }
+        });
+    }
+
+    function deltaText(stat) {
+        const diff = stat.last7 - stat.previous7;
+        if (!stat.last7 && !stat.previous7) return "Henüz veri yok";
+        if (diff === 0) return "Önceki 7 günle aynı";
+        return `${diff > 0 ? "↑" : "↓"} ${Math.abs(diff)} · önceki 7 güne göre`;
+    }
+
+    function statTile(label, value, note, help = "") {
+        return `<div class="os-stat" title="${escapeHtml(help)}">
+            <span class="os-stat-label">${escapeHtml(label)}</span>
+            <strong class="os-stat-value">${escapeHtml(value)}</strong>
+            <span class="os-stat-note">${escapeHtml(note)}</span>
+        </div>`;
+    }
+
+    function liveCampaignRow(c) {
+        const soon = c.daysLeft !== null && c.daysLeft <= 7;
+        const left = c.daysLeft === null ? "Süresiz" : c.daysLeft === 0 ? "Bugün bitiyor" : `${c.daysLeft} gün kaldı`;
+        return `<li>
+            <div><strong>${escapeHtml(c.title)}</strong> ${c.discountText ? `<span class="os-discount os-small">${escapeHtml(c.discountText)}</span>` : ""}
+                <small>${c.endsOn ? formatDate(c.endsOn) + " tarihine kadar" : "Bitiş tarihi yok"}</small></div>
+            <span class="os-status ${soon ? "os-status-planned" : "os-status-live"}">${soon ? "⏳ " : ""}${left}</span>
+        </li>`;
+    }
+
+    function dashboardHtml(d) {
+        const b = d.business;
+        const done = d.checklist.filter(item => item.done).length;
+        const percent = Math.round(done / d.checklist.length * 100);
+        const missing = d.checklist.filter(item => !item.done);
+        return `<header class="os-page-head os-dash-head">
+                <div><span class="discovery-eyebrow">${escapeHtml(b.categoryName)} · İşletme paneli</span>
+                    <h1>${escapeHtml(b.name)}</h1>
+                    <p class="os-muted">${escapeHtml(b.address)}</p></div>
+                <div class="os-row">
+                    <a class="outline-button" href="/business-detail?id=${b.id}" data-nav>Ziyaretçi görünümü</a>
+                    <a class="outline-button" href="/panel/edit" data-nav>Bilgileri düzenle</a>
+                </div>
+            </header>
+            <section class="os-stats" aria-label="Son 7 gün">
+                ${statTile("Profil görüntülenme", d.views.last7, deltaText(d.views), "Son 7 günde işletme detay sayfanı açan ziyaretçi sayısı (kendi görüntülemelerin sayılmaz)")}
+                ${statTile("Öneri asistanında", d.recommended.last7, deltaText(d.recommended), "Son 7 günde öneri asistanının seni kaç kez önerdiği")}
+                ${statTile("Yayındaki kampanya", d.liveCampaigns.length, d.plannedCampaigns.length ? `${d.plannedCampaigns.length} planlı` : `${d.campaignCount} toplam`)}
+                ${statTile("Menüdeki ürün", d.menuCount, d.menuCount ? "Detay sayfanda görünüyor" : "Menü boş")}
+            </section>
+            <p class="os-muted os-stats-caption">Görüntülenme ve öneri sayıları son 7 günü kapsar.</p>
+            <div class="os-dash-grid">
+                <section class="panel os-section">
+                    <div class="os-section-head"><h2>Yayındaki kampanyalar</h2><a href="/panel/campaigns" data-nav class="os-link">Tümü</a></div>
+                    ${d.liveCampaigns.length ? `<ul class="os-manage-list os-compact-list">${d.liveCampaigns.map(liveCampaignRow).join("")}</ul>`
+                        : `<p class="os-muted">Yayında kampanyan yok. Kampanyalı işletmeler kullanıcıların haritasında turuncu görünür ve öneri asistanında öne çıkar.</p>
+                           <a class="primary-button os-cta" href="/panel/campaigns" data-nav>Kampanya oluştur</a>`}
+                </section>
+                <section class="panel os-section">
+                    <div class="os-section-head"><h2>Profil doluluğu</h2><span class="os-meter-figure">%${percent}</span></div>
+                    <div class="os-meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-label="Profil doluluğu"><span style="width:${percent}%"></span></div>
+                    ${missing.length ? `<p class="os-muted">Eksiksiz profiller öneri asistanında daha iyi eşleşir.</p>
+                        <ul class="os-todo">${missing.map(item => `<li><a href="${item.href}" data-nav>${escapeHtml(item.label)} →</a></li>`).join("")}</ul>`
+                        : `<p class="os-muted">Profilin eksiksiz. ✓</p>`}
+                </section>
+            </div>
+            <section class="panel os-section">
+                <h2>Hızlı işlemler</h2>
+                <div class="os-quick">
+                    <a href="/panel/campaigns" data-nav><span aria-hidden="true">%</span>Yeni kampanya</a>
+                    <a href="/panel/menu" data-nav><span aria-hidden="true">☰</span>Menüye ürün ekle</a>
+                    <a href="/panel/edit" data-nav><span aria-hidden="true">✎</span>Bilgileri düzenle</a>
+                </div>
+            </section>`;
+    }
+
+    function renderPanel() {
+        const request = begin();
+        if (!requireOwner("summary")) return leave;
+        loading("summary");
+        Promise.all([referenceData(), api("/api/my/dashboard")]).then(([, data]) => {
+            if (request !== state.request) return;
+            if (!data.business) {
+                page(`<header class="os-page-head"><span class="discovery-eyebrow">İşletme paneli</span><h1>İşletmeni ekle</h1>
+                        <p class="os-muted">Bilgilerini kaydettiğinde işletmen kullanıcıların haritasında görünür; ardından kampanya ve menü ekleyebilirsin.</p></header>
+                    <section class="panel os-section">${businessForm(null)}</section>`, "summary");
+                initPicker(document.querySelector("[data-business-form=business]"));
+                return;
+            }
+            page(dashboardHtml(data), "summary", "os-dashboard");
+        }).catch(error => {
+            if (request === state.request) errorPage("summary", error.message);
+        });
+        return leave;
+    }
+
+    function renderPanelEdit() {
+        const request = begin();
+        if (!requireOwner("summary")) return leave;
+        loading("summary");
+        Promise.all([referenceData(), api("/api/my/business")]).then(([, data]) => {
+            if (request !== state.request) return;
+            if (!data.business) return navigate("/panel");
+            page(`<a href="/panel" data-nav class="outline-button">← Özete dön</a>
+                <header class="os-page-head"><span class="discovery-eyebrow">İşletme paneli</span><h1>Bilgileri düzenle</h1></header>
+                <section class="panel os-section">${businessForm(data.business)}</section>`, "summary");
+            initPicker(document.querySelector("[data-business-form=business]"));
+        }).catch(error => {
+            if (request === state.request) errorPage("summary", error.message);
+        });
+        return leave;
+    }
+
+    function noBusinessYet(active) {
+        page(`<div class="panel discovery-status"><h1>Önce işletme bilgilerini kaydet</h1><p>Kampanya ve menü eklemek için işletmenin oluşturulmuş olması gerekiyor.</p>
+            <a class="primary-button" href="/panel" data-nav>İşletme bilgilerine git</a></div>`, active);
+    }
+
+    function campaignForm(campaign) {
+        const c = campaign || { title: "", discountText: "", description: "", startsOn: today(), endsOn: "", isActive: true };
+        return `<form data-business-form="campaign" class="os-form" ${campaign ? `data-id="${campaign.id}"` : ""}>
+            <h2>${campaign ? "Kampanyayı düzenle" : "Yeni kampanya"}</h2>
+            <div class="os-grid-2">
+                <label>Başlık<input name="title" value="${escapeHtml(c.title)}" required maxlength="80" placeholder="Örn. Filtre kahvede %20 indirim"></label>
+                <label>İndirim etiketi<input name="discountText" value="${escapeHtml(c.discountText)}" maxlength="30" placeholder="%20, 1+1, 250 TL"></label>
+            </div>
+            <label>Açıklama<textarea name="description" maxlength="500" rows="2" placeholder="Koşullar, saatler…">${escapeHtml(c.description)}</textarea></label>
+            <div class="os-grid-2">
+                <label>Başlangıç<input type="date" name="startsOn" value="${escapeHtml(c.startsOn)}" required></label>
+                <label>Bitiş (isteğe bağlı)<input type="date" name="endsOn" value="${escapeHtml(c.endsOn || "")}"></label>
+            </div>
+            <label class="os-check"><input type="checkbox" name="isActive" ${c.isActive ? "checked" : ""}> Yayında</label>
+            <p class="os-form-error" role="alert" hidden></p>
+            <div class="os-row">
+                <button class="primary-button" type="submit">${campaign ? "Kaydet" : "Kampanyayı yayınla"}</button>
+                ${campaign ? `<button type="button" class="outline-button" data-cancel-edit>Vazgeç</button>` : ""}
+            </div>
+        </form>`;
+    }
+
+    function campaignStatus(c) {
+        if (!c.isActive) return ["Durduruldu", "off"];
+        if (c.startsOn > today()) return ["Planlandı", "planned"];
+        if (c.endsOn && c.endsOn < today()) return ["Süresi doldu", "off"];
+        return ["Yayında", "live"];
+    }
+
+    async function ownerData(resource) {
+        const [business, items] = await Promise.all([
+            api("/api/my/business").then(data => data.business),
+            api(resource).catch(error => {
+                if (error.status === 404) return null;
+                throw error;
+            })
+        ]);
+        return business && items ? { business, items } : null;
+    }
+
+    function renderPanelCampaigns(editId = null) {
+        const request = begin();
+        if (!requireOwner("pcampaigns")) return leave;
+        if (editId === null) loading("pcampaigns");
+        ownerData("/api/my/campaigns").then(data => {
+            if (request !== state.request) return;
+            if (!data) return noBusinessYet("pcampaigns");
+            const campaigns = data.items;
+            state.panelCampaigns = campaigns;
+            page(`<header class="os-page-head"><span class="discovery-eyebrow">İşletme paneli</span><h1>${escapeHtml(data.business.name)}</h1></header>
+                <section class="panel os-section">${campaignForm(campaigns.find(c => c.id === editId))}</section>
+                <section class="panel os-section"><h2>Kampanyaların</h2>
+                    ${campaigns.length ? `<ul class="os-manage-list">${campaigns.map(c => {
+                        const [label, kind] = campaignStatus(c);
+                        return `<li>
+                            <div><strong>${escapeHtml(c.title)}</strong> ${c.discountText ? `<span class="os-discount os-small">${escapeHtml(c.discountText)}</span>` : ""}
+                                <small>${formatDate(c.startsOn)} – ${c.endsOn ? formatDate(c.endsOn) : "süresiz"}</small></div>
+                            <span class="os-status os-status-${kind}">${label}</span>
+                            <div class="os-row">
+                                <button type="button" class="outline-button os-small" data-edit-campaign="${c.id}">Düzenle</button>
+                                <button type="button" class="outline-button os-small" data-toggle-campaign="${c.id}">${c.isActive ? "Durdur" : "Yayına al"}</button>
+                                <button type="button" class="outline-button os-small os-danger" data-delete-campaign="${c.id}">Sil</button>
+                            </div></li>`;
+                    }).join("")}</ul>` : `<p class="os-muted">Henüz kampanya yok. Yayındaki kampanyalar kullanıcıların haritasında turuncu işaretle görünür ve öneri asistanında öne çıkar.</p>`}
+                </section>`, "pcampaigns");
+        }).catch(error => {
+            if (request === state.request) errorPage("pcampaigns", error.message);
+        });
+        return leave;
+    }
+
+    function menuForm(item, sections) {
+        const m = item || { section: "", name: "", description: "", price: "" };
+        return `<form data-business-form="menu" class="os-form" ${item ? `data-id="${item.id}"` : ""}>
+            <h2>${item ? "Ürünü düzenle" : "Menüye ürün ekle"}</h2>
+            <div class="os-grid-2">
+                <label>Bölüm<input name="section" value="${escapeHtml(m.section)}" list="os-sections" required maxlength="50" placeholder="Örn. Kahveler"></label>
+                <label>Ürün adı<input name="name" value="${escapeHtml(m.name)}" required maxlength="80"></label>
+            </div>
+            <datalist id="os-sections">${sections.map(s => `<option value="${escapeHtml(s)}">`).join("")}</datalist>
+            <div class="os-grid-2">
+                <label>Açıklama<input name="description" value="${escapeHtml(m.description)}" maxlength="200"></label>
+                <label>Fiyat (₺)<input name="price" type="number" min="0" step="0.01" value="${escapeHtml(m.price)}" required></label>
+            </div>
+            <p class="os-form-error" role="alert" hidden></p>
+            <div class="os-row">
+                <button class="primary-button" type="submit">${item ? "Kaydet" : "Ekle"}</button>
+                ${item ? `<button type="button" class="outline-button" data-cancel-edit>Vazgeç</button>` : ""}
+            </div>
+        </form>`;
+    }
+
+    function renderPanelMenu(editId = null) {
+        const request = begin();
+        if (!requireOwner("pmenu")) return leave;
+        if (editId === null) loading("pmenu");
+        ownerData("/api/my/menu").then(data => {
+            if (request !== state.request) return;
+            if (!data) return noBusinessYet("pmenu");
+            const menu = data.items;
+            const sections = [...new Set(menu.map(item => item.section))];
+            page(`<header class="os-page-head"><span class="discovery-eyebrow">İşletme paneli</span><h1>${escapeHtml(data.business.name)}</h1></header>
+                <section class="panel os-section">${menuForm(menu.find(item => item.id === editId), sections)}</section>
+                <section class="panel os-section"><h2>Menü</h2>
+                    ${sections.length ? sections.map(section => `<h3 class="os-menu-section">${escapeHtml(section)}</h3>
+                        <ul class="os-manage-list">${menu.filter(item => item.section === section).map(item => `<li>
+                            <div><strong>${escapeHtml(item.name)}</strong>${item.description ? `<small>${escapeHtml(item.description)}</small>` : ""}</div>
+                            <span class="os-price">${formatPrice(item.price)}</span>
+                            <div class="os-row">
+                                <button type="button" class="outline-button os-small" data-edit-menu="${item.id}">Düzenle</button>
+                                <button type="button" class="outline-button os-small os-danger" data-delete-menu="${item.id}">Sil</button>
+                            </div></li>`).join("")}</ul>`).join("")
+                    : `<p class="os-muted">Menün boş. Eklediğin ürünler işletme detay sayfasında görünür.</p>`}
+                </section>`, "pmenu");
+        }).catch(error => {
+            if (request === state.request) errorPage("pmenu", error.message);
+        });
+        return leave;
+    }
+
+    // ---------- events ----------
+    const formHandlers = {
+        async business(form) {
+            const create = form.dataset.mode === "create";
+            await api("/api/my/business", create ? "POST" : "PUT", formData(form));
+            toast(create ? "İşletmen oluşturuldu ve haritada görünüyor." : "Bilgiler kaydedildi.", "success");
+            if (location.pathname === "/panel") renderPanel();
+            else navigate("/panel");
+        },
+        async campaign(form) {
+            const id = form.dataset.id;
+            await api("/api/my/campaigns" + (id ? "/" + id : ""), id ? "PUT" : "POST", formData(form));
+            toast(id ? "Kampanya güncellendi." : "Kampanya yayınlandı.", "success");
+            renderPanelCampaigns();
+        },
+        async menu(form) {
+            const id = form.dataset.id;
+            await api("/api/my/menu" + (id ? "/" + id : ""), id ? "PUT" : "POST", formData(form));
+            toast(id ? "Ürün güncellendi." : "Ürün eklendi.", "success");
+            renderPanelMenu();
+        },
+        async chat(form) {
+            const input = form.elements.message;
+            const text = input.value;
+            input.value = "";
+            await sendChat(text);
+            input.focus();
+        }
+    };
+
+    async function confirmAndRun(message, task) {
+        if (!confirm(message)) return;
+        try {
+            await task();
+        } catch (error) {
+            toast(error.message, "error");
+        }
+    }
+
+    document.addEventListener("submit", async event => {
+        const form = event.target;
+        const handler = formHandlers[form.dataset.businessForm];
+        if (!handler) return;
+        event.preventDefault();
+        const button = form.querySelector("[type=submit]");
+        if (button) button.disabled = true;
+        showFormError(form, null);
+        try {
+            await handler(form);
+        } catch (error) {
+            showFormError(form, error);
+        } finally {
+            if (button) button.disabled = false;
+        }
+    });
+
+    document.addEventListener("click", event => {
+        const target = event.target.closest("button");
+        if (!target) return;
+        const data = target.dataset;
+        if ("suggest" in data) return sendChat(data.suggest);
+        if ("shareLocation" in data) {
+            requestLocation().then(() => {
+                document.getElementById("os-location-status").innerHTML = locationStatus();
+            }).catch(error => toast(error.message, "error"));
+            return;
+        }
+        if ("cancelEdit" in data) return location.pathname === "/panel/menu" ? renderPanelMenu() : renderPanelCampaigns();
+        if ("editCampaign" in data) {
+            renderPanelCampaigns(Number(data.editCampaign));
+            return window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        if ("editMenu" in data) {
+            renderPanelMenu(Number(data.editMenu));
+            return window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        if ("toggleCampaign" in data) {
+            const campaign = state.panelCampaigns.find(c => c.id === Number(data.toggleCampaign));
+            if (!campaign) return;
+            api(`/api/my/campaigns/${campaign.id}`, "PUT", { ...campaign, isActive: !campaign.isActive })
+                .then(() => {
+                    toast(campaign.isActive ? "Kampanya durduruldu." : "Kampanya yayında.", "success");
+                    renderPanelCampaigns();
+                })
+                .catch(error => toast(error.message, "error"));
+            return;
+        }
+        if ("deleteCampaign" in data) {
+            return confirmAndRun("Bu kampanya silinsin mi?", async () => {
+                await api(`/api/my/campaigns/${data.deleteCampaign}`, "DELETE");
+                toast("Kampanya silindi.");
+                renderPanelCampaigns();
+            });
+        }
+        if ("deleteMenu" in data) {
+            return confirmAndRun("Bu ürün menüden silinsin mi?", async () => {
+                await api(`/api/my/menu/${data.deleteMenu}`, "DELETE");
+                toast("Ürün silindi.");
+                renderPanelMenu();
+            });
+        }
+    });
+
+    window.OnerseneBusiness = {
+        renderCampaigns, renderChat, mountExtras,
+        renderPanel, renderPanelEdit, renderPanelCampaigns, renderPanelMenu,
+        routes: {
+            "/campaigns": renderCampaigns, "/ai-chat": renderChat, "/panel": renderPanel,
+            "/panel/edit": renderPanelEdit, "/panel/campaigns": renderPanelCampaigns, "/panel/menu": renderPanelMenu
+        }
+    };
+})();

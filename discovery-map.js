@@ -52,7 +52,7 @@
             }
         }
 
-        function setBusinesses(items, { getIcon, onSelect } = {}) {
+        function setBusinesses(items, { getIcon, getIconHtml, getClass, onSelect } = {}) {
             clearMarkers();
             popup?.remove();
             popup = null;
@@ -65,11 +65,15 @@
                 pin.className = "discovery-pin";
                 pin.title = business.name;
                 pin.setAttribute("aria-label", business.name + " işletmesini seç");
-                pin.textContent = typeof getIcon === "function" ? getIcon(business) : "⌖";
+                if (typeof getIconHtml === "function") pin.innerHTML = getIconHtml(business);
+                else pin.textContent = typeof getIcon === "function" ? getIcon(business) : "⌖";
+                const extraClass = typeof getClass === "function" ? getClass(business) : "";
+                if (extraClass) pin.classList.add(extraClass);
                 if (typeof onSelect === "function") {
                     pin.addEventListener("click", () => onSelect(business.id));
                 }
-                const marker = new window.maplibregl.Marker({ element: pin, anchor: "bottom" })
+                // The pin's pointer sits 7px below the button, so lift it to touch the location.
+                const marker = new window.maplibregl.Marker({ element: pin, anchor: "bottom", offset: [0, -7] })
                     .setLngLat([business.longitude, business.latitude])
                     .addTo(map);
                 markers.set(business.id, { marker, pin, business });

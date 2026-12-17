@@ -116,6 +116,61 @@ MIGRATIONS = (
             PRIMARY KEY (user_id, visit_id)
         )""",
     )),
+    (5, (
+        # Account type and Google link. A user without a row is a regular user.
+        # Google-only accounts store a password_hash without "$", which
+        # verify_password treats as "no password".
+        """CREATE TABLE user_accounts (
+            user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            role TEXT NOT NULL CHECK (role IN ('user', 'business')),
+            google_sub TEXT UNIQUE
+        )""",
+        # Owner-created businesses. Their ids start at 1000 so they never collide
+        # with the demo catalog in data/demo.json.
+        """CREATE TABLE businesses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            owner_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+            name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+            category_id INTEGER NOT NULL,
+            description TEXT NOT NULL,
+            address TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            opening_hours TEXT NOT NULL,
+            latitude REAL NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+            longitude REAL NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+            amenities TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )""",
+        "INSERT INTO sqlite_sequence (name, seq) VALUES ('businesses', 999)",
+        """CREATE TABLE campaigns (
+            id INTEGER PRIMARY KEY,
+            business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+            title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 80),
+            description TEXT NOT NULL,
+            discount_text TEXT NOT NULL,
+            starts_on TEXT NOT NULL,
+            ends_on TEXT,
+            is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX campaigns_by_business ON campaigns (business_id)",
+        """CREATE TABLE menu_items (
+            id INTEGER PRIMARY KEY,
+            business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+            section TEXT NOT NULL CHECK (length(section) BETWEEN 1 AND 50),
+            name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+            description TEXT NOT NULL,
+            price REAL NOT NULL CHECK (price >= 0)
+        )""",
+        "CREATE INDEX menu_items_by_business ON menu_items (business_id)",
+        """CREATE TABLE business_stats (
+            business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+            day TEXT NOT NULL,
+            kind TEXT NOT NULL CHECK (kind IN ('view', 'recommended')),
+            count INTEGER NOT NULL CHECK (count > 0),
+            PRIMARY KEY (business_id, day, kind)
+        )""",
+    )),
 )
 
 
@@ -167,9 +222,18 @@ def enable_wal(db):
             time.sleep(0.02)
 
 
+def database_path():
+    return Path(os.environ.get("ONERSENE_DB") or DEFAULT_PATH)
+
+
+def database_exists():
+    """Reads that only need owner data can skip a database that was never created."""
+    return database_path().is_file()
+
+
 @contextmanager
 def connect():
-    path = Path(os.environ.get("ONERSENE_DB") or DEFAULT_PATH)
+    path = database_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path, timeout=5)
     try:
