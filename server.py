@@ -15,7 +15,6 @@ import account_api
 import business_api
 import catalog
 import feedback_api
-import lists_api
 import privacy_api
 import storage
 from account_api import ApiError, json_response
@@ -131,7 +130,6 @@ def create_app():
 
     flask_app.register_blueprint(business_api.bp)
     flask_app.register_blueprint(account_api.bp)
-    flask_app.register_blueprint(lists_api.bp)
     flask_app.register_blueprint(feedback_api.bp)
     flask_app.register_blueprint(privacy_api.bp)
 
