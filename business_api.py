@@ -14,11 +14,13 @@ from recommend import ClaudeRecommender, recommend
 from storage import connect, timestamp, utc_now
 
 EXTRAS = re.compile(r"/api/businesses/([1-9][0-9]{0,18})/extras")
+SAVED_CAMPAIGN = re.compile(r"/api/me/saved-campaigns/(-?[1-9][0-9]{0,17})")
 MY_ITEM = re.compile(r"/api/my/(campaigns|menu)/([1-9][0-9]{0,18})")
 claude = ClaudeRecommender()
 ai_requests = auth.RateLimit(int(os.environ.get("AI_REQUESTS_PER_HOUR", "30")), 3600)
 
 ROUTES = {
+    ("GET", "/api/me/saved-campaigns"),
     ("GET", "/api/config"), ("GET", "/api/amenities"), ("GET", "/api/campaigns"),
     ("GET", "/api/my/dashboard"), ("GET", "/api/my/business"), ("POST", "/api/my/business"),
     ("PUT", "/api/my/business"), ("GET", "/api/my/campaigns"), ("POST", "/api/my/campaigns"),
@@ -223,6 +225,8 @@ def dashboard(db, row):
     ]
     return {
         "business": business,
+        "savedCount": db.execute("SELECT COUNT(*) FROM saved_places WHERE business_id = ?",
+                                 (row["id"],)).fetchone()[0],
         "views": catalog.weekly_stats(db, row["id"], "view"),
         "recommended": catalog.weekly_stats(db, row["id"], "recommended"),
         "liveCampaigns": live,
@@ -303,7 +307,37 @@ def my_dashboard(handler):
 
 # ---------- dispatch ----------
 
+def saved_campaigns(handler, method, campaign_id=None):
+    if method != "GET" and read_body(handler, required=False):
+        raise ApiError(400, "Bu işlem istek gövdesi kabul etmiyor")
+    user_id = current_user(handler)["id"]
+    with connect() as db:
+        if method == "GET":
+            active = {item["id"]: item for item in public_campaigns()}
+            rows = db.execute(
+                "SELECT campaign_id FROM saved_campaigns WHERE user_id = ? "
+                "ORDER BY saved_at DESC, campaign_id", (user_id,))
+            return 200, [active[cid] for cid, in rows if cid in active]
+        if method == "DELETE":
+            db.execute("DELETE FROM saved_campaigns WHERE user_id = ? AND campaign_id = ?",
+                       (user_id, campaign_id))
+            return 204, None
+
+        db.execute("BEGIN IMMEDIATE")
+        if not any(c["id"] == campaign_id for c in catalog.active_campaigns()):
+            raise ApiError(404, "Kampanya bulunamadı veya artık geçerli değil.")
+        db.execute("INSERT INTO saved_campaigns(user_id, campaign_id, saved_at) VALUES (?, ?, ?) "
+                   "ON CONFLICT(user_id, campaign_id) DO NOTHING",
+                   (user_id, campaign_id, timestamp(utc_now())))
+        return 204, None
+
+
 def respond(handler, method, path, query):
+    if path == "/api/me/saved-campaigns":
+        return saved_campaigns(handler, method)
+    saved = SAVED_CAMPAIGN.fullmatch(path)
+    if saved:
+        return saved_campaigns(handler, method, int(saved[1]))
     if method == "GET" and path == "/api/config":
         return 200, {"googleClientId": google_auth.client_id() or None, "aiEnabled": claude.enabled}
     if method == "GET" and path == "/api/amenities":
@@ -327,7 +361,7 @@ def respond(handler, method, path, query):
 
 def dispatch(handler, path, query):
     method = handler.command
-    item = MY_ITEM.fullmatch(path) if method in ("PUT", "DELETE") else None
+    item = (MY_ITEM.fullmatch(path) or SAVED_CAMPAIGN.fullmatch(path)) if method in ("PUT", "DELETE") else None
     extras_route = method == "GET" and EXTRAS.fullmatch(path)
     if (method, path) not in ROUTES and not item and not extras_route:
         return False

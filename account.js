@@ -3,6 +3,7 @@
     const store = window.OnerseneStore;
     const { shell, escapeHtml, replaceRoute } = window.OnerseneDiscovery;
     const profileTabs = {
+        all: "Tümü",
         want: "Gitmek istediklerim",
         visited: "Gittiklerim",
         favorite: "Favorilerim"
@@ -363,7 +364,7 @@
 
     function mountDetail(panel, id) {
         panel.innerHTML = `
-            <h2>Kaydet</h2>
+            <h2>Mekân kaydı</h2>
             <div class="saved-actions" role="group" aria-label="Kayıt durumu">
                 ${Object.entries(store.statuses).map(([status, { label, icon }]) => `
                     <button type="button" class="saved-control" data-saved-status="${status}" aria-label="${label}" aria-pressed="false">
@@ -402,6 +403,11 @@
             const available = store.isAvailable();
             for (const button of statusButtons) {
                 button.disabled = !available;
+                if (button.dataset.savedStatus === "want") {
+                    const label = entry ? "Gitmek istiyorum" : "Kaydet";
+                    button.lastChild.textContent = " " + label;
+                    button.setAttribute("aria-label", label);
+                }
                 button.setAttribute("aria-pressed", String(button.dataset.savedStatus === entry?.status));
             }
             remove.disabled = !entry || !available;
@@ -423,6 +429,10 @@
         panel.addEventListener("click", async event => {
             const button = event.target.closest("[data-saved-status], [data-saved-remove]");
             if (!button || button.disabled) return;
+            if (!store.currentUser() && button.hasAttribute("data-saved-status")) {
+                window.OnerseneDiscovery.navigate(authLink());
+                return;
+            }
             confirmation.textContent = "";
             try {
                 const status = button.dataset.savedStatus ?? null;
@@ -466,6 +476,7 @@
             <strong>${escapeHtml(business.name)}</strong>
             <span>${escapeHtml(business.categoryName)}</span>
             ${entry.note ? `<p class="account-note">${escapeHtml(entry.note)}</p>` : ""}
+            <button type="button" class="saved-control" data-account-remove="${entry.businessId}">Kaydı kaldır</button>
             <a class="saved-control" href="/business-detail?id=${entry.businessId}" data-nav>İşletme detayını gör</a>
         </li>`;
     }
@@ -605,7 +616,12 @@
             <div class="account-wrap">
                 <div data-profile-account></div>
                 <section class="list-profile" data-profile-lists aria-label="Listelerim"></section>
-                <h1>Kaydettiklerim</h1>
+                <h1>Kaydedilenler</h1>
+                <section data-campaign-section hidden>
+                    <h2>Geçerli kampanyalar</h2>
+                    <div class="os-campaign-grid" data-profile-campaigns aria-live="polite"></div>
+                </section>
+                <h2>Mekânlar</h2>
                 <p class="account-info" data-profile-storage>Kayıtların yalnızca bu tarayıcıda saklanıyor.</p>
                 <div class="saved-actions" role="group" aria-label="Kayıt sekmeleri">
                     ${Object.entries(profileTabs).map(([status, label]) => `
@@ -630,13 +646,17 @@
         const controller = new AbortController();
         const account = page.querySelector("[data-profile-account]");
         const storageInfo = page.querySelector("[data-profile-storage]");
-        let selected = "want";
+        let selected = "all";
         let businesses;
         let displayedUser;
 
         function syncAccount(user) {
             if (displayedUser === user) return;
             displayedUser = user;
+            const campaigns = page.querySelector("[data-profile-campaigns]");
+            page.querySelector("[data-campaign-section]").hidden = !user;
+            campaigns.textContent = user ? "Kampanyalar yükleniyor…" : "";
+            if (user) window.OnerseneBusiness.loadSavedCampaigns(campaigns, true);
             storageInfo.textContent = user ? "Kayıtların hesabında saklanıyor" : "Kayıtların yalnızca bu tarayıcıda saklanıyor.";
             if (!user) {
                 account.innerHTML = `<p class="account-info">Kaydettiklerini kaybetme, telefonunda da gör.
@@ -690,7 +710,7 @@
             syncAccount(store.currentUser());
             for (const tab of tabs) {
                 const status = tab.dataset.accountTab;
-                const count = store.listSaved(status).length;
+                const count = store.listSaved(status === "all" ? undefined : status).length;
                 tab.setAttribute("aria-pressed", String(selected === status));
                 tab.setAttribute("aria-label", `${profileTabs[status]}, ${count} kayıt`);
                 tab.querySelector("[data-account-count]").textContent = `(${count})`;
@@ -698,7 +718,7 @@
             errorMessage.textContent = store.isAvailable() ? "" : store.unavailableMessage;
             if (!businesses) return;
 
-            const entries = store.listSaved(selected);
+            const entries = store.listSaved(selected === "all" ? undefined : selected);
             results.innerHTML = entries.length
                 ? `<ul class="account-items">${entries.map(entry => profileItem(entry, businesses.get(entry.businessId))).join("")}</ul>`
                 : `<div class="discovery-status"><p>Henüz bu sekmede bir yer yok. Keşfet sayfasında 🔖 düğmesiyle kaydetmeye başla.</p><a class="saved-control" href="/" data-nav>Keşfet</a></div>`;
@@ -759,5 +779,5 @@
         };
     }
 
-    window.OnerseneAccount = { mountDetail, renderProfile, renderAuth, renderPrivacy, topControl, topNotices, preferenceChoices };
+    window.OnerseneAccount = { authLink, mountDetail, renderProfile, renderAuth, renderPrivacy, topControl, topNotices, preferenceChoices };
 })();
