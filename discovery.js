@@ -174,14 +174,14 @@
         const hidden = store.isHidden(business.id);
         return `<article class="discovery-card${hidden ? " feedback-hidden-card" : ""}" data-business-id="${business.id}">
             <div class="saved-card-row">
-                <button type="button" class="discovery-card-select" data-select-id="${business.id}" aria-label="${escapeHtml(business.name)} işletmesini haritada göster">
+                <a class="discovery-card-select" href="/business-detail?id=${business.id}" data-nav aria-label="${escapeHtml(business.name)} işletme detayı">
                     <span class="discovery-card-icon">${categoryIcon(category)}</span>
                     <span class="discovery-card-main">
                         <strong>${escapeHtml(business.name)}</strong>
-                        <span>${escapeHtml(business.categoryName)} · ${escapeHtml(business.address)}</span>
+                        <span class="discovery-card-meta">${business.rating == null ? `<span class="discovery-rating">Yeni</span>` : `<span class="discovery-rating" aria-label="Puan ${escapeHtml(business.rating)}">${icon("star", { size: 14 })} ${escapeHtml(business.rating)}</span>`}
+                            <span>${escapeHtml(business.categoryName)} · ${escapeHtml(business.address)}</span></span>
                     </span>
-                    ${business.rating == null ? `<span class="discovery-rating">Yeni</span>` : `<span class="discovery-rating" aria-label="Puan ${escapeHtml(business.rating)}">${icon("star", { size: 14 })} ${escapeHtml(business.rating)}</span>`}
-                </button>
+                </a>
                 ${renderSaveButton(business)}
             </div>
             <p>${escapeHtml(business.description)}</p>
@@ -214,7 +214,8 @@
 
     function moreFilters(filters) {
         const count = filters.amenities.length + (filters.minRating ? 1 : 0) + (filters.sort ? 1 : 0);
-        return `<details class="discovery-more-filters" ${count ? "open" : ""}>
+        const wide = window.matchMedia("(min-width: 901px)").matches;
+        return `<details class="discovery-more-filters" ${count || wide ? "open" : ""}>
             <summary>${icon("plus", { size: 16 })}Daha fazla filtre${count ? ` <span class="discovery-filter-count">${count}</span>` : ""}</summary>
             <div class="discovery-more-body">
                 <fieldset class="discovery-fieldset">
@@ -252,38 +253,52 @@
             </section>`;
     }
 
+    // Kategoriler: haritasız katalog. Solda filtreler, sağda işletme kartları; kart detay sayfasını açar.
     function discoveryLayout(isCategoryPage, filters) {
-        return `<main class="home-layout discovery-layout">
-            <section class="left-panel discovery-panel" aria-label="Mekân listesi">
-                <div class="discovery-panel-head">
-                    <span class="discovery-eyebrow">İstanbul · Örnek veriler</span>
-                    <h1>Mekânları keşfet</h1>
-                    <p>Kategori seç, ara ve filtrele; işletmeleri haritada gör.</p>
-                    <form id="discovery-search" role="search">
-                        <label for="discovery-query">Mekân ara</label>
+        return `<main class="content-page catalog-page">
+            <div class="catalog-wrap">
+                <header class="catalog-head">
+                    <div>
+                        <span class="discovery-eyebrow">İstanbul · Örnek veriler</span>
+                        <h1>Mekânları keşfet</h1>
+                        <p>Kategori seç, ara ve filtrele. Bir karta tıklayınca işletmenin detayı açılır.</p>
+                    </div>
+                    <form id="discovery-search" class="catalog-search" role="search">
+                        <label class="os-visually-hidden" for="discovery-query">Mekân ara</label>
                         <div class="discovery-search-row">
-                            <input id="discovery-query" name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="İsim, kategori veya semt" autocomplete="off">
+                            <input id="discovery-query" name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="İsim, kategori veya semt ara" autocomplete="off">
                             <button class="primary-button" type="submit" aria-label="Ara">${icon("search")}</button>
                         </div>
                     </form>
-                    ${categoryControls(filters.categoryId, isCategoryPage)}
-                    <div class="discovery-toggles">
-                        <button type="button" class="saved-control saved-filter" data-saved-filter
-                            aria-label="Sadece kaydettiklerim" aria-pressed="${filters.savedOnly}">${icon("bookmark", { size: 16 })}Kaydettiklerim</button>
-                        <button type="button" class="saved-control saved-filter" data-campaign-filter
-                            aria-pressed="${filters.campaignOnly}">${icon("percent", { size: 16 })}Kampanyası olanlar</button>
-                    </div>
-                    ${moreFilters(filters)}
-                    <p class="saved-message" data-save-alert role="alert">${store.isAvailable() ? "" : store.unavailableMessage}</p>
-                    <p class="feedback-message" data-hide-error role="alert"></p>
-                    <button type="button" class="discovery-clear" data-clear-filters ${hasActiveFilters(filters) ? "" : "hidden"}>Filtreleri temizle</button>
+                </header>
+                <div class="catalog-body">
+                    <aside class="catalog-filters" aria-label="Filtreler">
+                        <section class="catalog-filter-group">
+                            <h2>Kategori</h2>
+                            ${categoryControls(filters.categoryId, isCategoryPage)}
+                        </section>
+                        <section class="catalog-filter-group">
+                            <h2>Göster</h2>
+                            <div class="discovery-toggles">
+                                <button type="button" class="saved-control saved-filter" data-saved-filter
+                                    aria-label="Sadece kaydettiklerim" aria-pressed="${filters.savedOnly}">${icon("bookmark", { size: 16 })}Kaydettiklerim</button>
+                                <button type="button" class="saved-control saved-filter" data-campaign-filter
+                                    aria-pressed="${filters.campaignOnly}">${icon("percent", { size: 16 })}Kampanyası olanlar</button>
+                            </div>
+                        </section>
+                        ${moreFilters(filters)}
+                        <button type="button" class="discovery-clear" data-clear-filters ${hasActiveFilters(filters) ? "" : "hidden"}>Filtreleri temizle</button>
+                        <p class="saved-message" data-save-alert role="alert">${store.isAvailable() ? "" : store.unavailableMessage}</p>
+                        <p class="feedback-message" data-hide-error role="alert"></p>
+                    </aside>
+                    <section class="catalog-results" aria-label="İşletmeler">
+                        <section class="feedback-card" data-feedback-prompt role="region" aria-label="Gittin mi?" hidden></section>
+                        <div class="discovery-results catalog-grid" id="discovery-results" aria-live="polite">
+                            <p class="discovery-status">İşletmeler yükleniyor…</p>
+                        </div>
+                    </section>
                 </div>
-                <section class="feedback-card" data-feedback-prompt role="region" aria-label="Gittin mi?" hidden></section>
-                <div class="discovery-results" id="discovery-results" aria-live="polite">
-                    <p class="discovery-status">İşletmeler yükleniyor…</p>
-                </div>
-            </section>
-            ${mapSection()}
+            </div>
         </main>`;
     }
 
@@ -492,6 +507,8 @@
             state.businesses = visibleBusinesses(data.businesses);
             discoveryMap.render(state.businesses, mapHandlers);
             fitRecommended();
+            const focus = queryState().focus;
+            if (focus && state.businesses.some(item => item.id === focus)) selectBusiness(focus);
         } catch (error) {
             if (request !== state.request) return;
             discoveryMap.setMessage("İşletmeler yüklenemedi. Sayfayı yenileyip tekrar deneyin.");
@@ -523,15 +540,10 @@
             const amenityBox = document.querySelector("[data-amenity-controls]");
             if (amenityBox) amenityBox.innerHTML = amenityControls(filters.amenities);
             setResults(state.businesses);
-            discoveryMap.render(state.businesses, mapHandlers);
-            if (filters.focus && state.businesses.some(item => item.id === filters.focus)) {
-                selectBusiness(filters.focus);
-            }
         } catch (error) {
             if (request !== state.request) return;
             state.businesses = [];
             setResults([], error);
-            discoveryMap.setMessage("İşletmeler yüklenemedi. Listeyi tekrar deneyin.");
         }
     }
 
@@ -549,7 +561,7 @@
                         <p>${escapeHtml(business.description)}</p>
                         <p><strong>Adres:</strong> ${escapeHtml(business.address)}</p>
                         <div class="os-detail-extras" data-business-extras></div>
-                        <a class="primary-button" href="/categories?categoryId=${business.categoryId}&amp;focus=${business.id}" data-nav>Haritada gör</a>
+                        <a class="primary-button" href="/?focus=${business.id}" data-nav>Haritada gör</a>
                         <a class="saved-control saved-directions" data-visit-directions="${business.id}" href="https://www.google.com/maps/dir/?api=1&amp;destination=${escapeHtml(business.latitude)},${escapeHtml(business.longitude)}" target="_blank" rel="noopener noreferrer">Yol tarifi al</a>
                         <section class="saved-detail" data-saved-detail aria-label="Mekân kaydı"></section>
                         <section class="feedback-detail" data-feedback-detail aria-label="Mekânı değerlendir"></section>
@@ -750,11 +762,6 @@
         const saveButton = event.target.closest("[data-save-id]");
         if (saveButton) {
             toggleSavedCard(saveButton);
-            return;
-        }
-        const selectButton = event.target.closest("[data-select-id]");
-        if (selectButton) {
-            selectBusiness(Number(selectButton.dataset.selectId));
             return;
         }
         if (event.target.closest("[data-retry]")) {

@@ -39,7 +39,7 @@ Test için `python3 -B -m unittest discover -s tests -p test_saved_campaigns.py 
 
 ## Kullanım
 
-1. **Kategoriler** sayfasında işletme adı, kategori ya da semt ara; kaydettiklerin, kampanyası olanlar, olanaklar (Wi-Fi, otopark vb.) ve en düşük puana göre süz, puana veya ada göre sırala. Filtreler adres çubuğunda saklanır, bağlantıyla paylaşılabilir. Bir kartı seçerek haritada bul. Konum izni verilmezse İstanbul örnek görünümü kullanılır.
+1. **Kategoriler** sayfasında işletme adı, kategori ya da semt ara; kaydettiklerin, kampanyası olanlar, olanaklar (Wi-Fi, otopark vb.) ve en düşük puana göre süz, puana veya ada göre sırala. Filtreler adres çubuğunda saklanır, bağlantıyla paylaşılabilir. Bu sayfada harita yoktur; bir karta tıklayınca işletme detayı açılır, detaydaki **Haritada gör** işletmeyi ana sayfadaki haritada seçer.
 2. Mekânı kaydet, detaydan durumunu seç ve kişisel not ekle. **Kaydettiklerim** anahtarından kayıtlarını süz.
 3. Hesap oluştur veya giriş yap. Tarayıcıdaki veriler aktarılır. Aynı kaydın yeni tarihli sürümü korunur. Başarısız aktarım sonraki açılışta yeniden denenir. Profil’de bütçe, ortam ve beslenme tercihlerini düzenle.
 4. Profil’den liste oluştur ve mekân detayından listeye öğe ekle. Bir hesap en fazla 50 liste, bir liste en fazla 200 öğe içerebilir. **Listemden öner** konum izni varsa en yakın uygun mekânı, aksi durumda en yüksek puanlı uygun mekânı önerir.
