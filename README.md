@@ -16,6 +16,7 @@ Bir semtte ne yapacağına karar veremediğinde Önersene, mekânları keşfetme
 | 6 | Ortak listeler, davetle üyelik ve oylama |
 | 7 | Verileri indirme, yerel verileri temizleme ve hesabı silme |
 | 8 | İşletme hesapları, işletme paneli, kampanyalar, menüler, Google ile giriş ve AI öneri asistanı |
+| 9 | Profilde kayıtlı mekânlar, geçerli kampanyalar ve işletme panelinde kaydeden kişi sayısı |
 
 ## Kurulum ve çalıştırma
 
@@ -25,6 +26,16 @@ Python 3.9 veya üzeri gerekir. Python paketi ve ayrı bir veritabanı kurulumu 
 - macOS veya Linux: `python3 server.py`
 
 Tarayıcıda [http://127.0.0.1:5050](http://127.0.0.1:5050) adresini aç. Başka bir port için Windows PowerShell’de başlatmadan önce `$env:PORT = 5051` ayarla. macOS veya Linux’ta `PORT=5051 python3 server.py` kullan.
+
+## Kaydedilenler (#18)
+
+Keşif listesindeki yer imi, işletme detayındaki veya öneri kartındaki **Kaydet** düğmesi mekânı **Gitmek istediklerim** listesine ekler. Oturum açmadıysan girişten sonra aynı sayfaya dönüp tekrar Kaydet’e bas. Kampanyalar sayfasında veya işletme detayında kampanyayı ayrıca kaydedebilirsin.
+
+Profil → Kaydedilenler bölümünde tüm mekânlarını ve geçerli kampanyalarını görebilir, kayıtları kaldırabilirsin. Süresi geçen veya yayından kaldırılan kampanyalar listede gizlenir. İşletme panelindeki sayı mekânı kaydeden tekil hesapları kapsar.
+
+SQLite geçişi 6 ilk bağlantıda otomatik uygulanır. Örnek kampanyaların negatif kimlikleri demo dizisindeki sıraya bağlıdır. Bu sırayı koruyup yeni örnekleri sona ekle. İşletmenin sildiği kampanyanın kayıtları temizlenir. Hesap dışa aktarımına kayıtlı kampanya kimlikleri ve tarihleri dahildir.
+
+Test için `python3 -B -m unittest discover -s tests -p test_saved_campaigns.py -v` çalıştır. Tarayıcıda iki farklı hesapla aynı kampanyayı açıp kayıtların bağımsız olduğunu, kaldırma ve sayfa yenileme sonrasındaki durumu kontrol et.
 
 ## Kullanım
 
@@ -78,6 +89,8 @@ Durum değiştiren yeni uç noktalar `X-Onersene-Request: 1` başlığını ve g
 | POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` | Hayır | Hesap oluştur, oturum aç veya çerezi temizle |
 | GET | `/api/auth/me` | Evet | Kendi hesabını oku |
 | GET, PUT | `/api/me/preferences` | Evet | Tercihleri oku veya kaydet |
+| GET | `/api/me/saved-campaigns` | Evet | Oturum sahibinin geçerli kampanyaları |
+| PUT, DELETE | `/api/me/saved-campaigns/{id}` | Evet | Kampanya kaydet veya kaldır (gövdesiz) |
 | GET | `/api/me/saved` | Evet | Kayıtlı mekânları oku |
 | PUT, DELETE | `/api/me/saved/{businessId}` | Evet | Kayıt ekle, güncelle veya kaldır |
 | POST | `/api/me/import` | Evet | Tarayıcı verilerini hesaba aktar |
