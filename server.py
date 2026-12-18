@@ -103,11 +103,11 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/locations/cities":
                 return self.send_json(200, CITIES)
             if path == "/api/locations/cities/1/districts":
-                return self.send_json(200, [{"id": 1, "name": "Beşiktaş"}, {"id": 2, "name": "Beyoğlu"}, {"id": 3, "name": "Üsküdar"}])
+                return self.send_json(200, [{"id": 1, "name": "Çankaya"}, {"id": 2, "name": "Yenimahalle"}, {"id": 3, "name": "Keçiören"}])
             if path == "/api/locations/districts/1/neighborhoods":
                 return self.send_json(200, [{"id": 1, "name": "Çarşı"}])
             if path == "/api/locations/cities/1/tax-offices":
-                return self.send_json(200, [{"id": 1, "name": "Beşiktaş Vergi Dairesi"}])
+                return self.send_json(200, [{"id": 1, "name": "Maltepe Vergi Dairesi"}])
             if path == "/api/visits/frequent":
                 return self.send_json(200, [])
             if path == "/api/yeri/status":

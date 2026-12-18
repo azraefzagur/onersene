@@ -35,13 +35,13 @@ class DemoApiTests(unittest.TestCase):
                 f"{category['name']} kategorisi boş olmamalı",
             )
         self.assertEqual(
-            [item["id"] for item in self.get_json("/api/businesses?categoryId=2&q=sahil")],
+            [item["id"] for item in self.get_json("/api/businesses?categoryId=2&q=teras")],
             [5],
         )
         self.assertEqual(self.get_json("/api/businesses?categoryId=1&q=kafe"), [])
         self.assertEqual(
-            [item["id"] for item in self.get_json("/api/businesses?q=besiktas")],
-            [1, 6, 11],
+            [item["id"] for item in self.get_json("/api/businesses?q=maltepe")],
+            [5, 6, 10, 11],
         )
         self.assertEqual(
             [item["id"] for item in self.get_json("/api/businesses")],

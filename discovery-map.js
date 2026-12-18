@@ -1,6 +1,7 @@
 /* Discovery map module: encapsulates MapLibre lifecycle, markers, popup, and geolocation. */
 (() => {
-    const ISTANBUL = [29.001, 41.045];
+    // Örnek işletmeler Ankara Bilim Üniversitesi (Maltepe) çevresinde.
+    const ANKARA = [32.8458, 39.924];
     const DEFAULT_ZOOM = 12.5;
     const SELECT_ZOOM = 14;
     const USER_ZOOM = 13;
@@ -9,7 +10,7 @@
     function create(options = {}) {
         const containerId = options.containerId || "discovery-map";
         const messageId = options.messageId || "discovery-map-message";
-        const defaultCenter = options.defaultCenter || ISTANBUL;
+        const defaultCenter = options.defaultCenter || ANKARA;
         const defaultZoom = options.defaultZoom ?? DEFAULT_ZOOM;
         const selectZoom = options.selectZoom ?? SELECT_ZOOM;
         const styleUrl = options.styleUrl || DEFAULT_STYLE;
@@ -198,7 +199,7 @@
     }
 
     window.DiscoveryMap = {
-        ISTANBUL,
+        ANKARA,
         create
     };
 })();

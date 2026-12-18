@@ -16,7 +16,8 @@ import catalog
 
 log = logging.getLogger("onersene.ai")
 
-ISTANBUL_CENTER = (41.045, 29.001)
+# Konum yoksa Ankara Bilim Üniversitesi (Maltepe) esas alınır.
+ANKARA_CENTER = (39.924, 32.8458)
 MAX_CANDIDATES = 8
 RECOMMENDATION_COUNT = 3
 MODEL = "claude-opus-5-5"
@@ -34,7 +35,7 @@ AMENITY_WORDS = {
     "outlets": ["priz", "sarj", "laptop", "bilgisayar"],
     "quiet": ["sessiz", "sakin", "huzurlu", "ders calis", "calisacak", "kitap okuy"],
     "outdoor": ["bahce", "acik hava", "acik alan", "teras", "disarida", "disari"],
-    "sea_view": ["deniz", "manzara", "bogaz", "sahil"],
+    "sea_view": ["manzara", "teras", "seyir", "deniz", "bogaz", "sahil"],
     "parking": ["otopark", "arabayla", "araba", "park yeri"],
     "accessible": ["engelli", "tekerlekli", "rampa", "asansor"],
     "pets": ["kopek", "kedi", "evcil"],
@@ -235,7 +236,7 @@ def recommend(message, latitude=None, longitude=None, claude=None):
     amenities = detect_amenities(message)
     campaign_bias = wants_campaign(message)
     location_known = latitude is not None and longitude is not None
-    origin = (latitude, longitude) if location_known else ISTANBUL_CENTER
+    origin = (latitude, longitude) if location_known else ANKARA_CENTER
 
     businesses = catalog.all_businesses()
     if category:
@@ -272,7 +273,7 @@ def recommend(message, latitude=None, longitude=None, claude=None):
         intro = "Bu isteğe uygun işletme bulamadım. Başka bir kategori veya ifade deneyebilirsin."
     elif not intro:
         what = category["name"].lower() if category else "mekân"
-        where = "konumuna" if location_known else "İstanbul merkezine (konum paylaşılmadı)"
+        where = "konumuna" if location_known else "Ankara Bilim Üniversitesi çevresine (konum paylaşılmadı)"
         intro = f"{where.capitalize()} göre yakınlık, kampanya ve fiziki şartlara bakarak seçtiğim {what} önerileri:"
 
     return {
