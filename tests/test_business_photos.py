@@ -4,6 +4,7 @@ import json
 import os
 import re
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, build_opener
 
@@ -105,7 +106,8 @@ class BusinessPhotoTests(BusinessApiCase):
         self.upload(owner, b"not-an-image", "image/jpeg", expect=400)
         self.upload(owner, MIN_PNG, "image/jpeg", expect=400)
         self.upload(owner, b"", "image/jpeg", expect=400)
-        self.upload(owner, MIN_JPEG + b"x" * (business_api.MAX_PHOTO_BYTES + 1), "image/jpeg", expect=413)
+        with patch.object(business_api, "MAX_PHOTO_BYTES", 64):
+            self.upload(owner, MIN_JPEG + b"x" * 64, "image/jpeg", expect=413)
 
         for _ in range(business_api.MAX_PHOTOS_PER_BUSINESS):
             self.upload(owner, MIN_JPEG, "image/jpeg", expect=201)
