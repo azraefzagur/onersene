@@ -143,6 +143,9 @@ Durum değiştiren yeni uç noktalar `X-Onersene-Request: 1` başlığını ve g
 | GET, POST, PUT | `/api/my/business` | İşletme | İşletme bilgilerini oku, oluştur veya güncelle |
 | GET, POST | `/api/my/campaigns`, `/api/my/menu` | İşletme | Kampanyaları veya menüyü listele, ekle |
 | PUT, DELETE | `/api/my/campaigns/{id}`, `/api/my/menu/{id}` | İşletme | Kaydı güncelle veya sil |
+| GET, POST | `/api/my/photos` | İşletme | İşletme fotoğraflarını listele veya JPEG/PNG/WebP (en fazla 2 MB, en fazla 5 adet) yükle |
+| PUT, DELETE | `/api/my/photos/{id}` | İşletme | Fotoğrafı kapak yap veya sil |
+| GET | `/uploads/{filename}` | Hayır | Yüklenmiş işletme fotoğrafını getir |
 
 `/api/auth/register` isteğe bağlı `role` alanı alır. Hesap yanıtlarında `role` alanı bulunur.
 
@@ -150,7 +153,7 @@ Durum değiştiren yeni uç noktalar `X-Onersene-Request: 1` başlığını ve g
 
 SQLite dosyası ihtiyaç duyulduğunda `var/onersene.db` konumunda oluşturulur. `ONERSENE_DB` farklı bir dosya seçer. Örneğin `ONERSENE_DB=/tmp/onersene-deneme.db PORT=5099 python3 server.py` ayrı bir demo veritabanı kullanır.
 
-Migrasyon 1 hesap, oturum, kayıt ve tercih tablolarını kurar. Migrasyon 2 listeleri, 3 üyelikleri ve oyları, 4 ziyaretleri, değerlendirmeleri ve gizlemeyi ekler. Migrasyon 5 hesap türünü ve Google bağlantısını (`user_accounts`), işletme sahiplerinin işletmelerini, kampanyalarını, menülerini ve günlük sayaçlarını ekler. Sahiplerin işletmeleri 1000’den başlayan kimlikler alır; örnek işletmeler, kampanyaları ve menüleri `data/demo.json` dosyasından gelir. Hesap verilerini sıfırlamak için sunucuyu durdur, gerekiyorsa veritabanını yedekle, ardından seçilen veritabanı dosyasını ve varsa yanındaki `-wal` ile `-shm` dosyalarını sil. İlk hesap isteğinde şema yeniden oluşturulur. Tarayıcı verileri Profil’den ayrıca temizlenir.
+Migrasyon 1 hesap, oturum, kayıt ve tercih tablolarını kurar. Migrasyon 2 listeleri, 3 üyelikleri ve oyları, 4 ziyaretleri, değerlendirmeleri ve gizlemeyi ekler. Migrasyon 5 hesap türünü ve Google bağlantısını (`user_accounts`), işletme sahiplerinin işletmelerini, kampanyalarını, menülerini ve günlük sayaçlarını ekler. Migrasyon 6 kayıtlı kampanyaları, Migrasyon 7 ise işletme fotoğraflarını (`business_photos`) ekler. İşletme fotoğrafları tahmin edilemez dosya adlarıyla yerel `var/uploads` klasöründe (`ONERSENE_UPLOAD_DIR` ile değiştirilebilir) saklanır; ek paket gerektirmemek için sunucu tarafında yeniden boyutlandırma yerine katı tür (JPEG/PNG/WebP sihirli bayt kontrolü) ve 2 MB boyut sınırı uygulanır. Sahiplerin işletmeleri 1000’den başlayan kimlikler alır; örnek işletmeler, kampanyaları ve menüleri `data/demo.json` dosyasından gelir. Hesap verilerini sıfırlamak için sunucuyu durdur, gerekiyorsa veritabanını yedekle, ardından seçilen veritabanı dosyasını ve varsa yanındaki `-wal` ile `-shm` dosyalarını sil. İlk hesap isteğinde şema yeniden oluşturulur. Tarayıcı verileri Profil’den ayrıca temizlenir.
 
 ## Güvenlik ve gizlilik
 
