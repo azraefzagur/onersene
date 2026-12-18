@@ -1,45 +1,22 @@
-"""List operations and public sharing for the discovery demo."""
+"""Flask Blueprint for list operations, collaborative lists and public sharing."""
 
 import math
 import re
 import secrets
 from datetime import timedelta
-from urllib.parse import parse_qs, urlparse
+
+from flask import Blueprint, request
 
 import auth
-from account_api import ApiError, NO_SESSION, read_body, send, text_field
+import catalog
+from account_api import ApiError, NO_SESSION, empty_response, json_response, read_body, text_field
 from storage import connect, timestamp, utc_now
+
+bp = Blueprint("lists", __name__, url_prefix="/api")
 
 ID = r"([1-9][0-9]{0,17})"
 TOKEN = re.compile(r"[A-Za-z0-9_-]{22}")
 PUBLIC_ERROR = "Bu liste bulunamadı veya paylaşımı kapatıldı."
-ROUTES = (
-    (r"/api/lists", {"GET": "list_all", "POST": "create"}),
-    (rf"/api/lists/{ID}", {"GET": "detail", "PUT": "update", "DELETE": "delete"}),
-    (rf"/api/lists/{ID}/items", {"POST": "add_item"}),
-    (rf"/api/lists/{ID}/items/{ID}", {"PUT": "update_item", "DELETE": "delete_item"}),
-    (rf"/api/lists/{ID}/share/rotate", {"POST": "rotate"}),
-    (rf"/api/lists/{ID}/suggest", {"GET": "suggest"}),
-    (rf"/api/lists/{ID}/members/me", {"DELETE": "leave"}),
-    (rf"/api/lists/{ID}/members/{ID}", {"DELETE": "remove_member"}),
-    (rf"/api/lists/{ID}/items/{ID}/vote", {"POST": "vote", "DELETE": "unvote"}),
-)
-ROUTES = tuple((re.compile(pattern), methods) for pattern, methods in ROUTES)
-
-
-def match_route(method, path):
-    if path.startswith("/api/shared/"):
-        parts = path[len("/api/shared/"):].split("/")
-        if method == "GET" and len(parts) == 1:
-            return "shared", (parts[0],)
-        if method == "POST" and len(parts) == 2 and parts[1] == "join":
-            return "join", (parts[0],)
-    for pattern, methods in ROUTES:
-        operation = methods.get(method)
-        match = pattern.fullmatch(path) if operation else None
-        if match:
-            return operation, tuple(map(int, match.groups()))
-    return None
 
 
 def not_found():
@@ -303,10 +280,10 @@ def rotate(db, list_id):
     return {"viewToken": view, "editToken": edit}
 
 
-def coordinates(query):
+def coordinates(args):
     try:
-        lat = float(query.get("lat", [""])[0])
-        lng = float(query.get("lng", [""])[0])
+        lat = float(args.get("lat", ""))
+        lng = float(args.get("lng", ""))
     except ValueError:
         return None
     return (lat, lng) if -90 <= lat <= 90 and -180 <= lng <= 180 else None
@@ -320,8 +297,8 @@ def distance_to(origin, business):
     return 6371000 * 2 * math.asin(math.sqrt(min(1, a)))
 
 
-def suggest(db, list_id, user_id, query, businesses):
-    excluded = query.get("exclude", [""])[0].split(",")
+def suggest(db, list_id, user_id, args, businesses):
+    excluded = args.get("exclude", "").split(",")
     if len(excluded) > 50:
         raise ApiError(400, "En fazla 50 işletme hariç tutulabilir", "exclude")
     blocked = {int(value) for value in excluded if re.fullmatch(ID, value)}
@@ -331,8 +308,10 @@ def suggest(db, list_id, user_id, query, businesses):
         (user_id, timestamp(utc_now() - timedelta(days=7))),
     )
     blocked.update(item["business_id"] for item in recent)
-    visits = db.execute("SELECT business_id FROM visits WHERE user_id = ? AND created_at >= ?",
-                        (user_id, timestamp(utc_now() - timedelta(days=7))))
+    visits = db.execute(
+        "SELECT business_id FROM visits WHERE user_id = ? AND created_at >= ?",
+        (user_id, timestamp(utc_now() - timedelta(days=7))),
+    )
     blocked.update(row["business_id"] for row in visits)
     candidates = [
         businesses[item["business_id"]] for item in items_for(db, list_id)
@@ -340,7 +319,7 @@ def suggest(db, list_id, user_id, query, businesses):
     ]
     if not candidates:
         return {"business": None, "reason": "Bu listede şu an önerebileceğimiz bir yer yok."}
-    origin = coordinates(query)
+    origin = coordinates(args)
     if origin is None:
         business = max(candidates, key=lambda item: item["rating"])
         return {"business": business, "reason": "Listendeki en yüksek puanlı yer"}
@@ -379,77 +358,169 @@ def remove_membership(db, list_id, user_id):
         touch(db, list_id)
 
 
-def list_response(db, operation, args, user_id, body, businesses, query):
-    if operation == "list_all":
-        return 200, list_all(db, user_id)
-    if operation == "create":
-        return 201, create(db, user_id, body)
-    if operation == "join":
-        return 200, join(db, args[0], user_id)
-    list_id = args[0]
-    row, role = accessible_list(db, list_id, user_id)
-    if role != "owner" and operation in ("update", "delete", "rotate", "remove_member"):
-        raise not_found()
-    if operation == "leave":
-        if role == "owner":
-            raise ApiError(409, "Liste sahibi listeden ayrılamaz")
-        remove_membership(db, list_id, user_id)
-        return 204, None
-    if operation == "remove_member":
-        remove_membership(db, list_id, args[1])
-        return 204, None
-    if operation == "suggest":
-        return 200, suggest(db, list_id, user_id, query, businesses)
-    if operation == "detail":
-        return 200, detail(db, row, role, user_id, businesses)
-    if operation == "update":
-        return 200, update_list(db, row, body)
-    if operation == "delete":
-        db.execute("DELETE FROM lists WHERE id = ?", (list_id,))
-        return 204, None
-    if operation == "rotate":
-        return 200, rotate(db, list_id)
-    if operation == "add_item":
-        return 201, add_item(db, list_id, user_id, body, businesses)
-    business_id = args[1]
-    item = find_item(db, list_id, business_id)
-    if operation in ("vote", "unvote"):
-        return update_vote(db, list_id, business_id, user_id, operation == "vote")
-    if role != "owner" and (item["added_by"] != user_id or "position" in body):
-        raise not_found()
-    if operation == "update_item":
-        return 200, update_item(db, item, body, businesses)
-    delete_item(db, list_id, business_id)
-    return 204, None
-
-
-def handle(handler, route, demo_businesses):
-    operation, args = route
-    query = {}
-    if operation == "suggest":
-        request = urlparse(handler.path)
-        handler.requestline = f"{handler.command} {request.path} {handler.request_version}"
-        query = parse_qs(request.query)
-    businesses = {business["id"]: business for business in demo_businesses}
-    if operation == "shared":
-        token = args[0]
-        if not TOKEN.fullmatch(token):
-            raise ApiError(404, PUBLIC_ERROR)
-        with connect() as db:
-            result = shared(db, token, businesses)
-        return send(handler, 200, result)
-    token = auth.read_token(handler.headers)
+def _authenticated(action, *, body_required=False, write=False):
+    token = auth.read_token(request.headers)
     if not token:
         raise ApiError(401, NO_SESSION)
-    if operation == "join" and not TOKEN.fullmatch(args[0]):
-        raise ApiError(404, PUBLIC_ERROR)
+    businesses = {b["id"]: b for b in catalog.all_businesses()}
     with connect() as db:
         user = auth.session_user(db, token)
         if not user:
             raise ApiError(401, NO_SESSION)
         body = {}
-        if handler.command != "GET":
-            body = read_body(handler, required=operation in ("create", "update", "add_item", "update_item"))
+        if write:
+            body = read_body(required=body_required)
             db.execute("BEGIN IMMEDIATE")
-        status, result = list_response(db, operation, args, user["id"], body, businesses, query)
-    send(handler, status, result)
+        status, result = action(db, user["id"], body, businesses)
+    return empty_response(status) if result is None else json_response(result, status)
+
+
+# ---------- public & collaborative sharing routes ----------
+
+@bp.get("/shared/<token>")
+def get_shared_list(token):
+    if not TOKEN.fullmatch(token):
+        raise ApiError(404, PUBLIC_ERROR)
+    businesses = {b["id"]: b for b in catalog.all_businesses()}
+    with connect() as db:
+        result = shared(db, token, businesses)
+    return json_response(result)
+
+
+@bp.post("/shared/<token>/join")
+def join_shared_list(token):
+    if not auth.read_token(request.headers):
+        raise ApiError(401, NO_SESSION)
+    if not TOKEN.fullmatch(token):
+        raise ApiError(404, PUBLIC_ERROR)
+    return _authenticated(lambda db, uid, _body, _biz: (200, join(db, token, uid)), write=True)
+
+
+# ---------- authenticated list routes ----------
+
+@bp.get("/lists")
+def get_lists():
+    return _authenticated(lambda db, uid, _body, _biz: (200, list_all(db, uid)))
+
+
+@bp.post("/lists")
+def create_list():
+    return _authenticated(lambda db, uid, body, _biz: (201, create(db, uid, body)), body_required=True, write=True)
+
+
+@bp.get("/lists/<pos_int:list_id>")
+def get_list_detail(list_id):
+    def action(db, uid, _body, businesses):
+        row, role = accessible_list(db, list_id, uid)
+        return 200, detail(db, row, role, uid, businesses)
+    return _authenticated(action)
+
+
+@bp.put("/lists/<pos_int:list_id>")
+def put_list(list_id):
+    def action(db, uid, body, _biz):
+        row, role = accessible_list(db, list_id, uid)
+        if role != "owner":
+            raise not_found()
+        return 200, update_list(db, row, body)
+    return _authenticated(action, body_required=True, write=True)
+
+
+@bp.delete("/lists/<pos_int:list_id>")
+def delete_list(list_id):
+    def action(db, uid, _body, _biz):
+        _, role = accessible_list(db, list_id, uid)
+        if role != "owner":
+            raise not_found()
+        db.execute("DELETE FROM lists WHERE id = ?", (list_id,))
+        return 204, None
+    return _authenticated(action, write=True)
+
+
+@bp.post("/lists/<pos_int:list_id>/items")
+def post_list_item(list_id):
+    def action(db, uid, body, businesses):
+        accessible_list(db, list_id, uid)
+        return 201, add_item(db, list_id, uid, body, businesses)
+    return _authenticated(action, body_required=True, write=True)
+
+
+@bp.put("/lists/<pos_int:list_id>/items/<pos_int:business_id>")
+def put_list_item(list_id, business_id):
+    def action(db, uid, body, businesses):
+        _, role = accessible_list(db, list_id, uid)
+        item = find_item(db, list_id, business_id)
+        if role != "owner" and (item["added_by"] != uid or "position" in body):
+            raise not_found()
+        return 200, update_item(db, item, body, businesses)
+    return _authenticated(action, body_required=True, write=True)
+
+
+@bp.delete("/lists/<pos_int:list_id>/items/<pos_int:business_id>")
+def remove_list_item(list_id, business_id):
+    def action(db, uid, body, _biz):
+        _, role = accessible_list(db, list_id, uid)
+        item = find_item(db, list_id, business_id)
+        if role != "owner" and (item["added_by"] != uid or "position" in body):
+            raise not_found()
+        delete_item(db, list_id, business_id)
+        return 204, None
+    return _authenticated(action, write=True)
+
+
+@bp.post("/lists/<pos_int:list_id>/share/rotate")
+def rotate_list_tokens(list_id):
+    def action(db, uid, _body, _biz):
+        _, role = accessible_list(db, list_id, uid)
+        if role != "owner":
+            raise not_found()
+        return 200, rotate(db, list_id)
+    return _authenticated(action, write=True)
+
+
+@bp.get("/lists/<pos_int:list_id>/suggest")
+def suggest_from_list(list_id):
+    def action(db, uid, _body, businesses):
+        accessible_list(db, list_id, uid)
+        return 200, suggest(db, list_id, uid, request.args, businesses)
+    return _authenticated(action)
+
+
+@bp.delete("/lists/<pos_int:list_id>/members/me")
+def leave_list(list_id):
+    def action(db, uid, _body, _biz):
+        _, role = accessible_list(db, list_id, uid)
+        if role == "owner":
+            raise ApiError(409, "Liste sahibi listeden ayrılamaz")
+        remove_membership(db, list_id, uid)
+        return 204, None
+    return _authenticated(action, write=True)
+
+
+@bp.delete("/lists/<pos_int:list_id>/members/<pos_int:member_id>")
+def kick_list_member(list_id, member_id):
+    def action(db, uid, _body, _biz):
+        _, role = accessible_list(db, list_id, uid)
+        if role != "owner":
+            raise not_found()
+        remove_membership(db, list_id, member_id)
+        return 204, None
+    return _authenticated(action, write=True)
+
+
+@bp.post("/lists/<pos_int:list_id>/items/<pos_int:business_id>/vote")
+def vote_list_item(list_id, business_id):
+    def action(db, uid, _body, _biz):
+        accessible_list(db, list_id, uid)
+        find_item(db, list_id, business_id)
+        return update_vote(db, list_id, business_id, uid, True)
+    return _authenticated(action, write=True)
+
+
+@bp.delete("/lists/<pos_int:list_id>/items/<pos_int:business_id>/vote")
+def unvote_list_item(list_id, business_id):
+    def action(db, uid, _body, _biz):
+        accessible_list(db, list_id, uid)
+        find_item(db, list_id, business_id)
+        return update_vote(db, list_id, business_id, uid, False)
+    return _authenticated(action, write=True)

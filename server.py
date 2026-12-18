@@ -1,25 +1,88 @@
-"""Local discovery demo for the HTML/JavaScript frontend."""
+"""Flask application for the Önersene local discovery demo."""
 
-import json
 import os
 import re
+import traceback
 import unicodedata
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+
+from flask import Flask, Response, request
+from werkzeug.exceptions import HTTPException
+from werkzeug.routing import BaseConverter
+from werkzeug.serving import WSGIRequestHandler, make_server as _make_wsgi_server
 
 import account_api
 import business_api
 import catalog
+import feedback_api
+import lists_api
+import privacy_api
 import storage
+from account_api import ApiError, json_response
 
 ROOT = Path(__file__).resolve().parent
 PORT = int(os.environ.get("PORT", "5050"))
-UPLOAD_PATH = re.compile(r"/uploads/([A-Za-z0-9_-]{16,64}\.(?:jpg|png|webp))")
+UPLOAD_PATH = re.compile(r"([A-Za-z0-9_-]{16,64}\.(?:jpg|png|webp))")
 UPLOAD_TYPES = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
+PUBLIC_FILES = {
+    "/discovery.js": "application/javascript; charset=utf-8",
+    "/discovery-map.js": "application/javascript; charset=utf-8",
+    "/style.css": "text/css; charset=utf-8",
+    "/index.html": "text/html; charset=utf-8",
+    "/brand-logo-light.png": "image/png",
+    "/brand-logo-dark.png": "image/png",
+    "/saved-store.js": "application/javascript; charset=utf-8",
+    "/account.js": "application/javascript; charset=utf-8",
+    "/feedback.js": "application/javascript; charset=utf-8",
+    "/business.js": "application/javascript; charset=utf-8",
+    "/app.css": "text/css; charset=utf-8",
+    "/icons.js": "application/javascript; charset=utf-8",
+    "/ui.css": "text/css; charset=utf-8",
+}
+SPA_ROUTES = {
+    "/", "/auth", "/categories", "/campaigns", "/business-detail", "/profile",
+    "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns",
+    "/menu", "/privacy", "/panel", "/panel/edit", "/panel/campaigns", "/panel/menu",
+}
 
 CATEGORIES = catalog.CATEGORIES
 CITIES = catalog.CITIES
+
+
+class PositiveIntConverter(BaseConverter):
+    """Matches positive decimal identifiers up to 19 digits (no leading zero)."""
+
+    regex = r"[1-9][0-9]{0,18}"
+
+    def to_python(self, value):
+        return int(value)
+
+    def to_url(self, value):
+        return str(value)
+
+
+class SignedIntConverter(BaseConverter):
+    """Matches non-zero signed decimal identifiers (supports negative demo campaign IDs)."""
+
+    regex = r"-?[1-9][0-9]{0,17}"
+
+    def to_python(self, value):
+        return int(value)
+
+    def to_url(self, value):
+        return str(value)
+
+
+class PrivacyRequestHandler(WSGIRequestHandler):
+    """WSGI handler that strips query parameters on /suggest so coordinates are never logged."""
+
+    def log_request(self, code="-", size="-"):
+        if hasattr(self, "requestline") and "/suggest?" in self.requestline:
+            parts = self.requestline.split(" ")
+            if len(parts) >= 3:
+                parts[1] = parts[1].split("?", 1)[0]
+                self.requestline = " ".join(parts)
+        super().log_request(code, size)
 
 
 def search_text(value):
@@ -45,6 +108,7 @@ def positive_integer(values, name, default=None):
         raise ValueError(name)
     return value
 
+
 def matches_business(business, category_id, term):
     if category_id is not None and str(business["categoryId"]) != category_id:
         return False
@@ -59,128 +123,185 @@ def matches_business(business, category_id, term):
     return True
 
 
-class Handler(BaseHTTPRequestHandler):
-    def send_json(self, status, value):
-        body = json.dumps(value, ensure_ascii=False).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.end_headers()
-        self.wfile.write(body)
+def create_app():
+    flask_app = Flask(__name__, static_folder=None)
+    flask_app.json.ensure_ascii = False
+    flask_app.url_map.converters["pos_int"] = PositiveIntConverter
+    flask_app.url_map.converters["signed_int"] = SignedIntConverter
 
-    def do_GET(self):
-        parsed = urlparse(self.path)
-        path = parsed.path
-        query = parse_qs(parsed.query, keep_blank_values=True)
-        if path.startswith("/api/") and self.dispatch_api(path, query):
-            return
+    flask_app.register_blueprint(business_api.bp)
+    flask_app.register_blueprint(account_api.bp)
+    flask_app.register_blueprint(lists_api.bp)
+    flask_app.register_blueprint(feedback_api.bp)
+    flask_app.register_blueprint(privacy_api.bp)
+
+    @flask_app.before_request
+    def check_csrf_header():
+        if (
+            request.endpoint is not None
+            and request.path.startswith("/api/")
+            and request.method not in ("GET", "HEAD", "OPTIONS")
+            and request.headers.get("X-Onersene-Request") != "1"
+        ):
+            raise ApiError(403, "İstek doğrulanamadı")
+
+    @flask_app.errorhandler(ApiError)
+    def handle_api_error(error):
+        return json_response(error.body, error.status)
+
+    @flask_app.errorhandler(404)
+    def handle_not_found(_error):
+        if request.method in ("POST", "PUT", "DELETE"):
+            return json_response(
+                {"message": "Bu özellik için gerçek backend gerekli"},
+                405,
+                headers={"Allow": "GET"},
+            )
+        if request.path.startswith("/api/"):
+            return json_response({"message": "Bu API demo sunucusunda bulunmuyor"}, 404)
+        return json_response({"message": "Dosya bulunamadı"}, 404)
+
+    @flask_app.errorhandler(405)
+    def handle_method_not_allowed(_error):
+        return json_response(
+            {"message": "Bu özellik için gerçek backend gerekli"},
+            405,
+            headers={"Allow": "GET"},
+        )
+
+    @flask_app.errorhandler(Exception)
+    def handle_unexpected_error(error):
+        if isinstance(error, HTTPException):
+            return json_response({"message": error.description}, error.code)
+        traceback.print_exc()
+        return json_response({"message": "Beklenmeyen bir sunucu hatası oluştu"}, 500)
+
+    # ---------- public discovery & demo API ----------
+
+    @flask_app.get("/api/categories")
+    def list_categories():
+        return json_response(CATEGORIES)
+
+    @flask_app.get("/api/businesses")
+    @flask_app.get("/api/businesses/search")
+    def list_or_search_businesses():
+        businesses = catalog.all_businesses()
+        try:
+            category_id = positive_integer(request.args.getlist("categoryId"), "categoryId")
+            page = positive_integer(request.args.getlist("page"), "page", 1)
+            size = positive_integer(request.args.getlist("pageSize"), "pageSize", 12)
+        except ValueError as error:
+            field = str(error)
+            return json_response(
+                {"message": f"{field} parametresi pozitif bir tam sayı olmalıdır.", "field": field},
+                400,
+            )
+        if category_id is not None:
+            category_id = str(category_id)
+            if category_id not in {str(category["id"]) for category in CATEGORIES}:
+                return json_response({"message": "Kategori bulunamadı"}, 404)
+        term = search_text((request.args.get("q") or request.args.get("search") or "").strip())
+        size = min(100, size)
+        items = [b for b in businesses if matches_business(b, category_id, term)]
+        if request.path.endswith("/search"):
+            total = len(items)
+            start = (page - 1) * size
+            return json_response({"items": items[start:start + size], "total": total})
+        return json_response(items)
+
+    @flask_app.get("/api/businesses/<int:business_id>")
+    def get_business_detail(business_id):
+        businesses = catalog.all_businesses()
+        business = next((b for b in businesses if b["id"] == business_id), None)
+        if not business:
+            return json_response({"message": "İşletme bulunamadı"}, 404)
+        return json_response(business)
+
+    @flask_app.get("/api/locations/cities")
+    def list_cities():
+        return json_response(CITIES)
+
+    @flask_app.get("/api/locations/cities/1/districts")
+    def list_districts():
+        return json_response([
+            {"id": 1, "name": "Çankaya"},
+            {"id": 2, "name": "Yenimahalle"},
+            {"id": 3, "name": "Keçiören"},
+        ])
+
+    @flask_app.get("/api/locations/districts/1/neighborhoods")
+    def list_neighborhoods():
+        return json_response([{"id": 1, "name": "Çarşı"}])
+
+    @flask_app.get("/api/locations/cities/1/tax-offices")
+    def list_tax_offices():
+        return json_response([{"id": 1, "name": "Maltepe Vergi Dairesi"}])
+
+    @flask_app.get("/api/visits/frequent")
+    def frequent_visits():
+        return json_response([])
+
+    @flask_app.get("/api/yeri/status")
+    def yeri_status():
+        return json_response({"status": "unavailable", "errorCode": "DEMO_ONLY"})
+
+    # ---------- uploaded business photos ----------
+
+    @flask_app.get("/uploads/<path:filename>")
+    def serve_upload(filename):
+        match = UPLOAD_PATH.fullmatch(filename)
+        if not match:
+            return json_response({"message": "Dosya bulunamadı"}, 404)
+        file_path = storage.uploads_dir() / match[1]
+        if not file_path.is_file():
+            return json_response({"message": "Dosya bulunamadı"}, 404)
+        response = Response(file_path.read_bytes(), status=200, mimetype=UPLOAD_TYPES[file_path.suffix])
+        response.headers["Cache-Control"] = "public, max-age=86400"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    # ---------- static public files & SPA fallback ----------
+
+    @flask_app.get("/")
+    @flask_app.get("/<path:subpath>")
+    def serve_frontend(subpath=""):
+        path = "/" + subpath if subpath else "/"
         if path.startswith("/api/"):
-            businesses = catalog.all_businesses()
-            if path == "/api/categories":
-                return self.send_json(200, CATEGORIES)
-            if path in ("/api/businesses", "/api/businesses/search"):
-                try:
-                    category_id = positive_integer(query.get("categoryId"), "categoryId")
-                    page = positive_integer(query.get("page"), "page", 1)
-                    size = positive_integer(query.get("pageSize"), "pageSize", 12)
-                except ValueError as error:
-                    field = str(error)
-                    return self.send_json(400, {"message": f"{field} parametresi pozitif bir tam sayı olmalıdır.", "field": field})
-                if category_id is not None:
-                    category_id = str(category_id)
-                    if category_id not in {str(category["id"]) for category in CATEGORIES}:
-                        return self.send_json(404, {"message": "Kategori bulunamadı"})
-                term = search_text((query.get("q") or query.get("search") or [""])[0].strip())
-                size = min(100, size)
-                items = [b for b in businesses if matches_business(b, category_id, term)]
-                if path.endswith("/search"):
-                    total = len(items)
-                    start = (page - 1) * size
-                    return self.send_json(200, {"items": items[start:start + size], "total": total})
-                return self.send_json(200, items)
-            if path.startswith("/api/businesses/") and path.rsplit("/", 1)[-1].isdigit():
-                business_id = int(path.rsplit("/", 1)[-1])
-                business = next((b for b in businesses if b["id"] == business_id), None)
-                return self.send_json(200, business) if business else self.send_json(404, {"message": "İşletme bulunamadı"})
-            if path == "/api/locations/cities":
-                return self.send_json(200, CITIES)
-            if path == "/api/locations/cities/1/districts":
-                return self.send_json(200, [{"id": 1, "name": "Çankaya"}, {"id": 2, "name": "Yenimahalle"}, {"id": 3, "name": "Keçiören"}])
-            if path == "/api/locations/districts/1/neighborhoods":
-                return self.send_json(200, [{"id": 1, "name": "Çarşı"}])
-            if path == "/api/locations/cities/1/tax-offices":
-                return self.send_json(200, [{"id": 1, "name": "Maltepe Vergi Dairesi"}])
-            if path == "/api/visits/frequent":
-                return self.send_json(200, [])
-            if path == "/api/yeri/status":
-                return self.send_json(200, {"status": "unavailable", "errorCode": "DEMO_ONLY"})
-            if path.startswith("/api/auth/me"):
-                return self.send_json(401, {"message": "Oturum açılmadı"})
-            return self.send_json(404, {"message": "Bu API demo sunucusunda bulunmuyor"})
-
-        upload_match = UPLOAD_PATH.fullmatch(path)
-        if upload_match:
-            file_path = storage.uploads_dir() / upload_match[1]
-            if not file_path.is_file():
-                return self.send_json(404, {"message": "Dosya bulunamadı"})
-            body = file_path.read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", UPLOAD_TYPES[file_path.suffix])
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "public, max-age=86400")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.end_headers()
-            self.wfile.write(body)
-            return
-
-        public_files = {"/discovery.js", "/discovery-map.js", "/style.css", "/index.html", "/brand-logo-light.png", "/brand-logo-dark.png", "/saved-store.js", "/account.js", "/feedback.js", "/business.js", "/app.css", "/icons.js", "/ui.css"}
-        spa_routes = {"/", "/auth", "/categories", "/campaigns", "/business-detail", "/profile", "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns", "/menu", "/privacy", "/panel", "/panel/edit", "/panel/campaigns", "/panel/menu"}
-        if path in public_files:
+            return json_response({"message": "Bu API demo sunucusunda bulunmuyor"}, 404)
+        if path in PUBLIC_FILES:
             file_path = ROOT / path.lstrip("/")
-        elif path in spa_routes:
+            content_type = PUBLIC_FILES[path]
+        elif path in SPA_ROUTES:
             file_path = ROOT / "index.html"
+            content_type = "text/html; charset=utf-8"
         else:
-            return self.send_json(404, {"message": "Dosya bulunamadı"})
+            return json_response({"message": "Dosya bulunamadı"}, 404)
         try:
             body = file_path.read_bytes()
         except FileNotFoundError:
-            return self.send_json(404, {"message": "Dosya bulunamadı"})
-        content_type = {".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".png": "image/png"}[file_path.suffix]
-        self.send_response(200)
-        self.send_header("Content-Type", content_type if file_path.suffix == ".png" else content_type + "; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+            return json_response({"message": "Dosya bulunamadı"}, 404)
+        response = Response(body, status=200)
+        response.headers["Content-Type"] = content_type
+        return response
 
-    def dispatch_api(self, path, query):
-        if business_api.dispatch(self, path, query):
-            return True
-        return account_api.dispatch(self, path, catalog.all_businesses())
+    return flask_app
 
-    def do_POST(self):
-        parsed = urlparse(self.path)
-        if self.dispatch_api(parsed.path, parse_qs(parsed.query, keep_blank_values=True)):
-            return
-        body = json.dumps(
-            {"message": "Bu özellik için gerçek backend gerekli"},
-            ensure_ascii=False,
-        ).encode("utf-8")
-        self.send_response(405)
-        self.send_header("Allow", "GET")
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.end_headers()
-        self.wfile.write(body)
 
-    do_PUT = do_POST
-    do_DELETE = do_POST
+app = create_app()
+
+
+def make_server(host="127.0.0.1", port=PORT, application=None):
+    """Create a threaded WSGI server for local runs and HTTP integration tests."""
+    return _make_wsgi_server(
+        host,
+        port,
+        application or app,
+        threaded=True,
+        request_handler=PrivacyRequestHandler,
+    )
 
 
 if __name__ == "__main__":
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    server = make_server("127.0.0.1", PORT, app)
     print(f"Önersene yerel demo: http://127.0.0.1:{PORT}", flush=True)
     server.serve_forever()
