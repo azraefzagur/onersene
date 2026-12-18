@@ -702,7 +702,8 @@
                 <div><span class="discovery-eyebrow">${escapeHtml(b.categoryName)} · İşletme paneli</span>
                     <h1>${escapeHtml(b.name)}</h1>
                     <p class="os-muted">${escapeHtml(b.address)}</p>
-                    <p class="os-muted">${d.savedCount} kişi işletmeni kaydetti</p></div>
+                    <p class="os-muted">${d.savedCount} kişi işletmeni kaydetti</p>
+                    ${b.rating == null ? `<p class="os-muted">Henüz puanın yok; kullanıcılar ziyaret edip değerlendirdikçe oluşacak.</p>` : ""}</div>
                 <div class="os-row">
                     <a class="outline-button" href="/business-detail?id=${b.id}" data-nav>Ziyaretçi görünümü</a>
                     <a class="outline-button" href="/panel/edit" data-nav>Bilgileri düzenle</a>

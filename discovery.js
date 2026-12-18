@@ -104,6 +104,7 @@
             campaignOnly: params.get("campaign") === "1",
             amenities: (params.get("amenity") || "").split(",").filter(Boolean),
             minRating: RATING_OPTIONS.some(([value]) => value && value === rating) ? rating : "",
+            includeNew: params.get("includeNew") !== "0",
             sort: SORT_OPTIONS.some(([value]) => value && value === sort) ? sort : "",
             focus: Number(params.get("focus")) || null
         };
@@ -111,7 +112,7 @@
 
     function hasActiveFilters(filters) {
         return Boolean(filters.categoryId || filters.q || filters.savedOnly || filters.campaignOnly ||
-            filters.amenities.length || filters.minRating || filters.sort);
+            filters.amenities.length || filters.minRating || !filters.includeNew || filters.sort);
     }
 
     // Kategoriler sayfasının adresi: geçerli filtreler + verilen değişiklikler. Arama kutusundaki yazı da korunur.
@@ -125,7 +126,10 @@
         if (filters.savedOnly) params.set("saved", "1");
         if (filters.campaignOnly) params.set("campaign", "1");
         if (filters.amenities.length) params.set("amenity", filters.amenities.join(","));
-        if (filters.minRating) params.set("rating", filters.minRating);
+        if (filters.minRating) {
+            params.set("rating", filters.minRating);
+            if (!filters.includeNew) params.set("includeNew", "0");
+        }
         if (filters.sort) params.set("sort", filters.sort);
         return "/categories" + (params.size ? "?" + params : "");
     }
@@ -229,6 +233,10 @@
                     ${selectControl("rating", "En düşük puan", RATING_OPTIONS, filters.minRating)}
                     ${selectControl("sort", "Sırala", SORT_OPTIONS, filters.sort)}
                 </div>
+                ${filters.minRating ? `<label class="os-check discovery-include-new">
+                    <input type="checkbox" data-include-new ${filters.includeNew ? "checked" : ""}>
+                    Yeni işletmeleri de göster (henüz puanlanmamış)
+                </label>` : ""}
             </div>
         </details>`;
     }
@@ -314,7 +322,18 @@
         } else if (!items.length) {
             container.innerHTML = `<div class="discovery-status"><strong>Sonuç bulunamadı.</strong><p>Başka bir kelime veya kategori deneyin.</p><button type="button" class="outline-button" data-clear-filters>Filtreleri temizle</button></div>`;
         } else {
-            container.innerHTML = `<p class="discovery-result-count">${items.length} işletme · Örnek veriler</p>${items.map(businessCard).join("")}`;
+            const filters = queryState();
+            let cardsHtml;
+            if (filters.sort === "rating") {
+                const rated = items.filter(item => item.rating != null);
+                const unrated = items.filter(item => item.rating == null);
+                cardsHtml = rated.map(businessCard).join("") + (unrated.length
+                    ? `<h2 class="discovery-group-heading">Yeni işletmeler (henüz puanlanmamış)</h2>${unrated.map(businessCard).join("")}`
+                    : "");
+            } else {
+                cardsHtml = items.map(businessCard).join("");
+            }
+            container.innerHTML = `<p class="discovery-result-count">${items.length} işletme · Örnek veriler</p>${cardsHtml}`;
         }
         if (!error && hiddenKey) {
             container.insertAdjacentHTML("beforeend", `<button type="button" class="saved-control feedback-hidden-toggle" data-toggle-hidden
@@ -342,16 +361,32 @@
         onSelect: selectBusiness
     };
 
-    function filteredBusinesses() {
-        const filters = queryState();
+    // Puanı olmayan yeni işletmeler için tek kural: puan filtresinde varsayılan olarak
+    // gösterilirler ("Yeni işletmeleri de göster" kapatılmadıkça); puana göre sıralamada
+    // puanlı işletmelerden sonra ayrı "Yeni" grubunda yer alırlar.
+    function filterAndSortBusinesses(source, filters, options = {}) {
+        const isSaved = options.isSaved || (id => Boolean(store.getSaved(id)));
+        const hasCampaign = options.hasCampaign || (id => state.campaigns.has(id));
         const minRating = Number(filters.minRating) || 0;
-        const items = discoveryItems.filter(item =>
-            (!filters.savedOnly || store.getSaved(item.id)) && (!filters.campaignOnly || state.campaigns.has(item.id)) &&
-            filters.amenities.every(key => (item.amenities || []).includes(key)) &&
-            (!minRating || (item.rating ?? 0) >= minRating));
-        if (filters.sort === "rating") items.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
+        const includeNew = filters.includeNew !== false;
+        const items = source.filter(item =>
+            (!filters.savedOnly || isSaved(item.id)) && (!filters.campaignOnly || hasCampaign(item.id)) &&
+            (filters.amenities || []).every(key => (item.amenities || []).includes(key)) &&
+            (!minRating || (item.rating == null ? includeNew : item.rating >= minRating)));
+        if (filters.sort === "rating") {
+            items.sort((a, b) => {
+                if (a.rating == null && b.rating == null) return a.name.localeCompare(b.name, "tr");
+                if (a.rating == null) return 1;
+                if (b.rating == null) return -1;
+                return b.rating - a.rating || a.name.localeCompare(b.name, "tr");
+            });
+        }
         if (filters.sort === "name") items.sort((a, b) => a.name.localeCompare(b.name, "tr"));
         return items;
+    }
+
+    function filteredBusinesses() {
+        return filterAndSortBusinesses(discoveryItems, queryState());
     }
 
     function visibleBusinesses(items) {
@@ -722,7 +757,7 @@
         route();
     }
 
-    window.OnerseneDiscovery = { shell, escapeHtml, navigate, categoryIcon, replaceRoute };
+    window.OnerseneDiscovery = { shell, escapeHtml, navigate, categoryIcon, replaceRoute, filterAndSortBusinesses };
 
     document.addEventListener("keydown", event => {
         if (event.key === "Escape" && document.querySelector('[data-place-menu][aria-expanded="true"]')) {
@@ -824,6 +859,11 @@
         navigate(discoveryUrl({ q: document.getElementById("discovery-query").value }));
     });
     document.addEventListener("change", event => {
+        if (event.target.matches("[data-include-new]")) {
+            navigate(discoveryUrl({ includeNew: event.target.checked }));
+            document.querySelector("[data-include-new]")?.focus({ preventScroll: true });
+            return;
+        }
         const select = event.target.closest("[data-filter-rating], [data-filter-sort]");
         if (!select) return;
         navigate(discoveryUrl(select.hasAttribute("data-filter-rating") ? { minRating: select.value } : { sort: select.value }));
