@@ -837,6 +837,30 @@ textarea:focus-visible,
     padding: 12px;
 }
 
+.os-rec-card {
+    grid-template-columns: 30px minmax(0, 1fr);
+}
+
+.os-rec-body {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.os-rec-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+    line-height: 1.35;
+}
+
+.os-rec-rating {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+}
+
 .os-chat-home .os-rec-actions {
     flex-wrap: wrap;
 }
