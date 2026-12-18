@@ -251,8 +251,7 @@ textarea:focus-visible,
 /* Alt çubuk içeriği kapatmasın: sayfaların altında çubuk kadar boşluk kalır. */
 @media (max-width: 1099px) {
     .content-page,
-    .os-page,
-    .list-wrap {
+    .os-page {
         padding-bottom: var(--ui-bottom-space);
     }
 
@@ -558,8 +557,7 @@ textarea:focus-visible,
     color: var(--success-text);
 }
 
-.feedback-button,
-.list-button {
+.feedback-button {
     gap: 6px;
 }
 
@@ -1355,8 +1353,7 @@ a.discovery-category {
     font-size: 18px;
 }
 
-/* Bölüm başlığıyla aynı olan ilk alt başlıkları gizle (Listelerim, Geçmiş). */
-.profile-pane[data-profile-pane="lists"] .list-profile > h2:first-child,
+/* Bölüm başlığıyla aynı olan ilk alt başlıkları gizle (Geçmiş). */
 .profile-pane[data-profile-pane="history"] .feedback-profile:first-child > h2:first-child {
     display: none;
 }

@@ -2,7 +2,7 @@
 
 ## Önersene nedir
 
-Bir semtte ne yapacağına karar veremediğinde Önersene, mekânları keşfetmene, aklındakileri kaydetmene ve arkadaşlarınla bir liste üzerinden karar vermene yardımcı olur. Bu yerel demo, İstanbul’da dört kategoriden 13 kurgusal işletmeyle çalışır.
+Bir semtte ne yapacağına karar veremediğinde Önersene, mekânları keşfetmene, aklındakileri kaydetmene ve sana uygun öneriler almana yardımcı olur. Bu yerel demo, İstanbul’da dört kategoriden 13 kurgusal işletmeyle çalışır.
 
 ## Özellikler
 
@@ -10,10 +10,10 @@ Bir semtte ne yapacağına karar veremediğinde Önersene, mekânları keşfetme
 |---|---|
 | 1 | Keşif, kategori ve metin filtreleri, harita, hesap açmadan kaydetme, favoriler ve kişisel notlar |
 | 2 | Hesap, oturum, tarayıcı verilerini hesaba aktarma ve tercih düzenleme |
-| 3 | Özel listeler, salt okunur paylaşım, notlar ve **Listemden öner** |
+| 3 | Özel listeler, paylaşım ve **Listemden öner** (arayüzden kaldırıldı; API duruyor) |
 | 4 | Ziyaret kaydı, **Gittin mi?** kartı, değerlendirme ve mekân gizleme |
 | 5 | Profil’de içgörüler, sebep unutma ve geçmişi sıfırlama |
-| 6 | Ortak listeler, davetle üyelik ve oylama |
+| 6 | Ortak listeler, davetle üyelik ve oylama (arayüzden kaldırıldı; API duruyor) |
 | 7 | Verileri indirme, yerel verileri temizleme ve hesabı silme |
 | 8 | İşletme hesapları, işletme paneli, kampanyalar, menüler, Google ile giriş ve AI öneri asistanı |
 | 9 | Profilde kayıtlı mekânlar, geçerli kampanyalar ve işletme panelinde kaydeden kişi sayısı |
@@ -42,13 +42,11 @@ Test için `python3 -B -m unittest discover -s tests -p test_saved_campaigns.py 
 1. **Kategoriler** sayfasında işletme adı, kategori ya da semt ara; kaydettiklerin, kampanyası olanlar, olanaklar (Wi-Fi, otopark vb.) ve en düşük puana göre süz, puana veya ada göre sırala. Filtreler adres çubuğunda saklanır, bağlantıyla paylaşılabilir. Bu sayfada harita yoktur; bir karta tıklayınca işletme detayı açılır, detaydaki **Haritada gör** işletmeyi ana sayfadaki haritada seçer.
 2. Mekânı kaydet, detaydan durumunu seç ve kişisel not ekle. **Kaydettiklerim** anahtarından kayıtlarını süz.
 3. Hesap oluştur veya giriş yap. Tarayıcıdaki veriler aktarılır. Aynı kaydın yeni tarihli sürümü korunur. Başarısız aktarım sonraki açılışta yeniden denenir. Profil’de bütçe, ortam ve beslenme tercihlerini düzenle.
-4. Profil’den liste oluştur ve mekân detayından listeye öğe ekle. Bir hesap en fazla 50 liste, bir liste en fazla 200 öğe içerebilir. **Listemden öner** konum izni varsa en yakın uygun mekânı, aksi durumda en yüksek puanlı uygun mekânı önerir.
-5. Listeyi **Bağlantıya sahip olanlar** seçeneğiyle salt okunur paylaş. Düzenleme ve oylama için ortaklığı açıp ayrı davet bağlantısını gönder. Bağlantıları yenilemek eskilerini geçersiz kılar. Ortaklık kapatılıp açıldığında üyelik geri gelir. Ayrılan veya çıkarılan üyenin o listedeki oyları silinir.
-6. Bir mekâna yol tarifi aç veya detaydan değerlendir. Yol tarifinden sonra keşifte **Gittin mi?** kartı çıkabilir. Varsayılan gecikme 60 dakikadır. Geçici deneme sunucusunda `ONERSENE_FEEDBACK_DELAY_MINUTES=0` ile kartı hemen deneyebilirsin. Gizlenen mekânları Profil’den yeniden görünür yapabilirsin.
-7. Profil’deki içgörüleri incele. **Bunu unut** bir sebebi değerlendirmelerden kaldırır. **Tüm geçmişi sıfırla** ziyaretleri, değerlendirmeleri ve kapatılan kartları siler. Bu özet keşif sıralamasını değiştirmez.
-8. Profil’de **Gizlilik ve veriler** bölümünden JSON indir, yalnızca bu tarayıcıdaki verileri temizle veya şifrenle hesabını sil.
-9. Giriş ekranında **İşletme** seçeneğiyle işletme hesabı aç. İşletme hesapları haritayı görmez, **Özet** paneline gider. İşletme bilgilerini, fiziki şartları ve haritadaki konumu kaydet. Ardından kampanya ve menü ekle. Özet sayfası son 7 günün görüntülenme ve öneri sayılarını, yayındaki kampanyaları ve profil doluluğunu gösterir.
-10. Kullanıcılar kampanyalı işletmeleri haritada turuncu işaretle görür, **Kampanyası olanlar** ile süzer ve **Kampanyalar** sayfasında listeler. Ana sayfadaki öneri asistanına ihtiyacını yaz. Asistan istenen kategoride, yakınlığa, aktif kampanyalara ve fiziki şartlara bakarak 3 işletme önerir; öneriler yandaki haritada numaralı işaretlerle öne çıkar. Eski `/ai-chat` adresi ana sayfaya yönlenir.
+4. Bir mekâna yol tarifi aç veya detaydan değerlendir. Yol tarifinden sonra keşifte **Gittin mi?** kartı çıkabilir. Varsayılan gecikme 60 dakikadır. Geçici deneme sunucusunda `ONERSENE_FEEDBACK_DELAY_MINUTES=0` ile kartı hemen deneyebilirsin. Gizlenen mekânları Profil’den yeniden görünür yapabilirsin.
+5. Profil’deki içgörüleri incele. **Bunu unut** bir sebebi değerlendirmelerden kaldırır. **Tüm geçmişi sıfırla** ziyaretleri, değerlendirmeleri ve kapatılan kartları siler. Bu özet keşif sıralamasını değiştirmez.
+6. Profil’de **Gizlilik ve veriler** bölümünden JSON indir, yalnızca bu tarayıcıdaki verileri temizle veya şifrenle hesabını sil.
+7. Giriş ekranında **İşletme** seçeneğiyle işletme hesabı aç. İşletme hesapları haritayı görmez, **Özet** paneline gider. İşletme bilgilerini, fiziki şartları ve haritadaki konumu kaydet. Ardından kampanya ve menü ekle. Özet sayfası son 7 günün görüntülenme ve öneri sayılarını, yayındaki kampanyaları ve profil doluluğunu gösterir.
+8. Kullanıcılar kampanyalı işletmeleri haritada turuncu işaretle görür, **Kampanyası olanlar** ile süzer ve **Kampanyalar** sayfasında listeler. Ana sayfadaki öneri asistanına ihtiyacını yaz. Asistan istenen kategoride, yakınlığa, aktif kampanyalara ve fiziki şartlara bakarak 3 işletme önerir; öneriler yandaki haritada numaralı işaretlerle öne çıkar. Eski `/ai-chat` adresi ana sayfaya yönlenir.
 
 ### Google ile giriş ve Claude
 
@@ -87,10 +85,10 @@ python3 server.py
 | `discovery.js`, `discovery-map.js` | Rotalar, filtreler, keşif listesi ve MapLibre haritası |
 | `saved-store.js` | Tarayıcı depolaması, oturum önbelleği, veri aktarımı |
 | `account.js` | Giriş, kayıt, tanışma, Profil ve gizlilik |
-| `lists.js`, `feedback.js` | Liste ve paylaşım arayüzleri, değerlendirme, geçmiş ve içgörüler |
+| `feedback.js` | Değerlendirme, geçmiş ve içgörüler |
 | `server.py`, `data/demo.json` | Yerel HTTP sunucusu, statik dosyalar ve örnek işletme verileri |
 | `account_api.py`, `auth.py` | API yönlendirmesi, hesap, oturum ve hız sınırı |
-| `lists_api.py`, `feedback_api.py`, `privacy_api.py` | Listeler, değerlendirme ve kişisel veri işlemleri |
+| `lists_api.py`, `feedback_api.py`, `privacy_api.py` | Listeler (yalnızca API; arayüzü yok), değerlendirme ve kişisel veri işlemleri |
 | `storage.py` | SQLite bağlantıları ve şema migrasyonları |
 
 ```text
