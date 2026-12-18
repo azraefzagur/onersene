@@ -432,7 +432,8 @@ def ai_recommend():
     longitude = number(body, "longitude", "Boylam", -180, 180, required=False)
     if latitude is None or longitude is None:
         latitude = longitude = None
-    result = recommend(message, latitude, longitude, claude)
+    history = body.get("history")
+    result = recommend(message, latitude, longitude, claude, history=history)
     catalog.record([item["business"]["id"] for item in result["recommendations"]], "recommended")
     return json_response(result)
 

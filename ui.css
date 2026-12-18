@@ -654,6 +654,14 @@ textarea:focus-visible,
     }
 }
 
+.os-chat-head-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
 /* ---------- Kampanya: turuncu yalnızca burada ---------- */
 .os-campaign-chip {
     display: inline-flex;
