@@ -15,6 +15,7 @@ import account_api
 import business_api
 import catalog
 import feedback_api
+import hours
 import privacy_api
 import storage
 from account_api import ApiError, json_response
@@ -199,13 +200,21 @@ def create_app():
             if category_id not in {str(category["id"]) for category in CATEGORIES}:
                 return json_response({"message": "Kategori bulunamadı"}, 404)
         term = search_text((request.args.get("q") or request.args.get("search") or "").strip())
+        open_only = request.args.get("open") == "1"
         size = min(100, size)
         items = [b for b in businesses if matches_business(b, category_id, term)]
+        if open_only:
+            items = [b for b in items if hours.open_status(b)["isOpen"] is True]
         if request.path.endswith("/search"):
             total = len(items)
             start = (page - 1) * size
             return json_response({"items": items[start:start + size], "total": total})
         return json_response(items)
+
+    @flask_app.get("/api/businesses/open-status")
+    def businesses_open_status():
+        businesses = catalog.all_businesses()
+        return json_response({str(b["id"]): hours.open_status(b) for b in businesses})
 
     @flask_app.get("/api/businesses/<int:business_id>")
     def get_business_detail(business_id):
