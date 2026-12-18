@@ -194,6 +194,19 @@ MIGRATIONS = (
         )""",
         "CREATE INDEX business_photos_by_business ON business_photos (business_id, is_cover DESC, id ASC)",
     )),
+    (8, (
+        """CREATE TABLE business_reviews (
+            id INTEGER PRIMARY KEY,
+            business_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+            comment TEXT NOT NULL CHECK (length(comment) <= 500),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE (business_id, user_id)
+        )""",
+        "CREATE INDEX business_reviews_by_business ON business_reviews (business_id, updated_at DESC, id DESC)",
+    )),
 )
 
 
