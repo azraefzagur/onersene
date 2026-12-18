@@ -1,15 +1,18 @@
-"""Visits, feedback prompts, and user-specific discovery controls."""
+"""Flask Blueprint for visits, feedback prompts, insights and hidden places."""
 
 import os
-import re
 from collections import Counter
 from datetime import datetime, timedelta
 
+from flask import Blueprint, request
+
 import auth
-from account_api import ApiError, NO_SESSION, get_preferences, read_body, send
+import catalog
+from account_api import ApiError, NO_SESSION, empty_response, get_preferences, json_response, read_body
 from storage import connect, timestamp, utc_now
 
-ID = r"([1-9][0-9]{0,17})"
+bp = Blueprint("feedback", __name__, url_prefix="/api")
+
 SOURCES = ("directions", "manual")
 REASONS = {
     1: {"quiet": "Sessizdi", "fast_service": "Hızlı servis", "good_price": "Uygun fiyat",
@@ -17,34 +20,6 @@ REASONS = {
     -1: {"crowded": "Kalabalıktı", "expensive": "Pahalı", "closed": "Kapalıydı",
          "wrong_info": "Bilgi yanlıştı", "slow_service": "Servis yavaş"},
 }
-ROUTES = {
-    ("POST", "/api/visits"): "visit",
-    ("GET", "/api/me/visits"): "visits",
-    ("GET", "/api/me/feedback-prompts"): "prompts",
-    ("POST", "/api/feedback"): "add_feedback",
-    ("GET", "/api/me/feedback"): "feedback",
-    ("GET", "/api/me/hidden"): "hidden",
-    ("GET", "/api/me/insights"): "insights",
-    ("DELETE", "/api/me/feedback"): "reset_history",
-}
-ITEM_ROUTES = (
-    ("POST", re.compile(rf"/api/me/feedback-prompts/{ID}/dismiss"), "dismiss"),
-    ("DELETE", re.compile(rf"/api/me/feedback/{ID}"), "delete_feedback"),
-    ("PUT", re.compile(rf"/api/me/hidden/{ID}"), "hide"),
-    ("DELETE", re.compile(rf"/api/me/hidden/{ID}"), "unhide"),
-    ("DELETE", re.compile(r"/api/me/insights/reasons/([^/]+)"), "forget_reason"),
-)
-
-
-def match_route(method, path):
-    operation = ROUTES.get((method, path))
-    if operation:
-        return operation, None
-    for verb, pattern, operation in ITEM_ROUTES:
-        match = pattern.fullmatch(path) if method == verb else None
-        if match:
-            return operation, match[1] if operation == "forget_reason" else int(match[1])
-    return None
 
 
 def business_id(value, businesses):
@@ -168,14 +143,15 @@ def feedback_history(db, user, businesses):
     rows = db.execute(
         """SELECT f.*, r.reason_code FROM place_feedback AS f
            LEFT JOIN feedback_reasons AS r ON r.feedback_id = f.id WHERE f.user_id = ?
-           ORDER BY f.created_at DESC, f.id DESC, r.reason_code""", (user,),
+           ORDER BY f.created_at DESC, f.id DESC, r.reason_code""",
+        (user,),
     )
     records = {}
     for row in rows:
         identifier = row["id"]
         if identifier not in records:
             records[identifier] = feedback_payload(identifier, row["business_id"], row["visit_id"],
-                                                  row["value"], [], row["created_at"], businesses)
+                                                   row["value"], [], row["created_at"], businesses)
         if row["reason_code"] is not None:
             records[identifier]["reasons"].append(row["reason_code"])
     return list(records.values())
@@ -226,7 +202,8 @@ def forget_reason(db, user, code):
         raise ApiError(400, "Geçersiz geri bildirim sebebi", "code")
     db.execute(
         """DELETE FROM feedback_reasons WHERE reason_code = ?
-           AND feedback_id IN (SELECT id FROM place_feedback WHERE user_id = ?)""", (code, user),
+           AND feedback_id IN (SELECT id FROM place_feedback WHERE user_id = ?)""",
+        (code, user),
     )
 
 
@@ -238,68 +215,128 @@ def reset_history(db, user, body):
     db.execute("DELETE FROM visits WHERE user_id = ?", (user,))
 
 
-def respond(db, operation, identifier, user, body, businesses):
-    if operation == "insights":
-        return 200, insights(db, user, businesses)
-    if operation == "forget_reason":
-        forget_reason(db, user, identifier)
-        return 204, None
-    if operation == "reset_history":
-        reset_history(db, user, body)
-        return 204, None
-    if operation == "visit":
-        return create_visit(db, user, body, businesses)
-    if operation == "visits":
-        rows = db.execute("SELECT * FROM visits WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 100", (user,))
-        return 200, [visit_payload(row, businesses) for row in rows]
-    if operation == "prompts":
-        return 200, prompts(db, user, businesses)
-    if operation == "dismiss":
-        owned_visit(db, user, identifier)
-        db.execute("INSERT OR IGNORE INTO dismissed_prompts (user_id, visit_id) VALUES (?, ?)", (user, identifier))
-        return 204, None
-    if operation == "add_feedback":
-        return 201, add_feedback(db, user, body, businesses)
-    if operation == "feedback":
-        return 200, feedback_history(db, user, businesses)
-    if operation == "delete_feedback":
-        deleted = db.execute("DELETE FROM place_feedback WHERE user_id = ? AND id = ?", (user, identifier))
-        if not deleted.rowcount:
-            raise ApiError(404, "Geri bildirim bulunamadı")
-        return 204, None
-    if operation == "hidden":
-        rows = db.execute("SELECT * FROM hidden_businesses WHERE user_id = ? ORDER BY created_at DESC, business_id", (user,))
-        return 200, [hidden_record(row["business_id"], row["created_at"], businesses) for row in rows]
-    if operation == "hide":
-        place = business_id(identifier, businesses)
-        db.execute("INSERT OR IGNORE INTO hidden_businesses (user_id, business_id, created_at) VALUES (?, ?, ?)",
-                   (user, place, timestamp(utc_now())))
-        row = db.execute("SELECT created_at FROM hidden_businesses WHERE user_id = ? AND business_id = ?", (user, place)).fetchone()
-        return 200, hidden_record(place, row["created_at"], businesses)
-    db.execute("DELETE FROM hidden_businesses WHERE user_id = ? AND business_id = ?", (user, identifier))
-    return 204, None
-
-
-def handle(handler, route, demo_businesses):
-    token = auth.read_token(handler.headers)
+def _authenticated(action, *, body_required=False, write=False, begin_read=False):
+    token = auth.read_token(request.headers)
     if not token:
         raise ApiError(401, NO_SESSION)
-    operation, identifier = route
+    businesses = {place["id"]: place for place in catalog.all_businesses()}
     with connect() as db:
         user = auth.session_user(db, token)
         if not user:
             raise ApiError(401, NO_SESSION)
         body = {}
-        if handler.command != "GET":
-            body = read_body(handler, required=operation in ("visit", "add_feedback"))
+        if write:
+            body = read_body(required=body_required)
             db.execute("BEGIN IMMEDIATE")
-        if operation == "insights":
+        elif begin_read:
             db.execute("BEGIN")
-        businesses = {place["id"]: place for place in demo_businesses}
-        status, result = respond(db, operation, identifier, user["id"], body, businesses)
-    send(handler, status, result)
+        status, result = action(db, user["id"], body, businesses)
+    return empty_response(status) if result is None else json_response(result, status)
 
 
+# ---------- routes ----------
+
+@bp.post("/visits")
+def post_visit():
+    return _authenticated(lambda db, uid, body, biz: create_visit(db, uid, body, biz), body_required=True, write=True)
+
+
+@bp.get("/me/visits")
+def get_visits():
+    def action(db, uid, _body, biz):
+        rows = db.execute("SELECT * FROM visits WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 100", (uid,))
+        return 200, [visit_payload(row, biz) for row in rows]
+    return _authenticated(action)
+
+
+@bp.get("/me/feedback-prompts")
+def get_prompts():
+    return _authenticated(lambda db, uid, _body, biz: (200, prompts(db, uid, biz)))
+
+
+@bp.post("/me/feedback-prompts/<pos_int:visit_id>/dismiss")
+def dismiss_prompt(visit_id):
+    def action(db, uid, _body, _biz):
+        owned_visit(db, uid, visit_id)
+        db.execute("INSERT OR IGNORE INTO dismissed_prompts (user_id, visit_id) VALUES (?, ?)", (uid, visit_id))
+        return 204, None
+    return _authenticated(action, write=True)
+
+
+@bp.post("/feedback")
+def post_feedback():
+    return _authenticated(lambda db, uid, body, biz: (201, add_feedback(db, uid, body, biz)), body_required=True, write=True)
+
+
+@bp.get("/me/feedback")
+def get_feedback():
+    return _authenticated(lambda db, uid, _body, biz: (200, feedback_history(db, uid, biz)))
+
+
+@bp.delete("/me/feedback")
+def delete_all_feedback():
+    def action(db, uid, body, _biz):
+        reset_history(db, uid, body)
+        return 204, None
+    return _authenticated(action, write=True)
+
+
+@bp.delete("/me/feedback/<pos_int:feedback_id>")
+def delete_single_feedback(feedback_id):
+    def action(db, uid, _body, _biz):
+        deleted = db.execute("DELETE FROM place_feedback WHERE user_id = ? AND id = ?", (uid, feedback_id))
+        if not deleted.rowcount:
+            raise ApiError(404, "Geri bildirim bulunamadı")
+        return 204, None
+    return _authenticated(action, write=True)
+
+
+@bp.get("/me/hidden")
+def get_hidden():
+    def action(db, uid, _body, biz):
+        rows = db.execute("SELECT * FROM hidden_businesses WHERE user_id = ? ORDER BY created_at DESC, business_id", (uid,))
+        return 200, [hidden_record(row["business_id"], row["created_at"], biz) for row in rows]
+    return _authenticated(action)
+
+
+@bp.put("/me/hidden/<pos_int:place_id>")
+def put_hidden(place_id):
+    def action(db, uid, _body, biz):
+        place = business_id(place_id, biz)
+        db.execute(
+            "INSERT OR IGNORE INTO hidden_businesses (user_id, business_id, created_at) VALUES (?, ?, ?)",
+            (uid, place, timestamp(utc_now())),
+        )
+        row = db.execute(
+            "SELECT created_at FROM hidden_businesses WHERE user_id = ? AND business_id = ?",
+            (uid, place),
+        ).fetchone()
+        return 200, hidden_record(place, row["created_at"], biz)
+    return _authenticated(action, write=True)
+
+
+@bp.delete("/me/hidden/<pos_int:place_id>")
+def delete_hidden(place_id):
+    def action(db, uid, _body, _biz):
+        db.execute("DELETE FROM hidden_businesses WHERE user_id = ? AND business_id = ?", (uid, place_id))
+        return 204, None
+    return _authenticated(action, write=True)
+
+
+@bp.get("/me/insights")
+def get_insights():
+    return _authenticated(lambda db, uid, _body, biz: (200, insights(db, uid, biz)), begin_read=True)
+
+
+@bp.delete("/me/insights/reasons/<code>")
+def delete_insight_reason(code):
+    def action(db, uid, _body, _biz):
+        forget_reason(db, uid, code)
+        return 204, None
+    return _authenticated(action, write=True)
+
+
+# ---------- history import (used by account_api /api/me/import) ----------
 
 def import_time(value):
     if not isinstance(value, str):
