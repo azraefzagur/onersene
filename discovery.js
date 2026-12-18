@@ -563,7 +563,7 @@
         }
     }
 
-    setInterval(refreshOpenStatuses, 60000);
+    if (typeof setInterval === "function") setInterval(refreshOpenStatuses, 60000);
     document.addEventListener("visibilitychange", () => {
         if (!document.hidden) refreshOpenStatuses();
     });
