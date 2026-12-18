@@ -26,6 +26,7 @@ PHOTO_TYPES = {
 }
 claude = ClaudeRecommender()
 ai_requests = auth.RateLimit(int(os.environ.get("AI_REQUESTS_PER_HOUR", "30")), 3600)
+review_requests = auth.RateLimit(int(os.environ.get("REVIEW_WRITES_PER_HOUR", "20")), 3600)
 
 
 # ---------- input validation ----------
@@ -183,6 +184,24 @@ def dashboard(db, row):
         ("menu", "Menüye ürün ekle", menu_count > 0, "/panel/menu"),
         ("campaign", "Bir kampanya yayınla", bool(live), "/panel/campaigns"),
     ]
+    review_summary = db.execute(
+        "SELECT ROUND(AVG(rating), 1) AS average, COUNT(*) AS count FROM business_reviews WHERE business_id = ?",
+        (row["id"],),
+    ).fetchone()
+    recent_reviews = [
+        catalog.review_from_row(item)
+        for item in db.execute(
+            """SELECT r.*, u.display_name FROM business_reviews AS r
+               JOIN users AS u ON u.id = r.user_id
+               WHERE r.business_id = ?
+               ORDER BY r.updated_at DESC, r.id DESC
+               LIMIT 5""",
+            (row["id"],),
+        )
+    ]
+    if review_summary and review_summary["count"]:
+        business["rating"] = review_summary["average"]
+        business["reviewCount"] = review_summary["count"]
     return {
         "business": business,
         "savedCount": db.execute("SELECT COUNT(*) FROM saved_places WHERE business_id = ?",
@@ -193,6 +212,11 @@ def dashboard(db, row):
         "plannedCampaigns": planned,
         "campaignCount": len(campaigns),
         "menuCount": menu_count,
+        "reviewSummary": {
+            "average": review_summary["average"] if review_summary and review_summary["count"] else None,
+            "count": review_summary["count"] if review_summary else 0,
+        },
+        "recentReviews": recent_reviews,
         "checklist": [{"key": k, "label": label, "done": done, "href": href} for k, label, done, href in checklist],
     }
 
@@ -288,6 +312,95 @@ def business_extras(business_id):
         "menu": catalog.menu_for(business_id),
         "photos": catalog.photos_for(business_id),
     })
+
+
+def review_fields(body):
+    rating = body.get("rating")
+    if isinstance(rating, bool) or not isinstance(rating, int) or not 1 <= rating <= 5:
+        raise ApiError(400, "Puan 1 ile 5 arasında tam sayı olmalı", "rating")
+    comment = text(body, "comment", "Yorum", 500, required=False)
+    return rating, comment
+
+
+def _handle_business_review(business_id):
+    method = request.method
+    body = read_body(required=True) if method in ("POST", "PUT") else (
+        read_body(required=False) if method == "DELETE" else None
+    )
+    if method == "DELETE" and body:
+        raise ApiError(400, "Bu işlem istek gövdesi kabul etmiyor")
+    business = catalog.get_business(business_id)
+    if not business:
+        raise ApiError(404, "İşletme bulunamadı")
+    if method == "GET":
+        viewer = current_user(required=False)
+        data = catalog.reviews_for(business_id, viewer["id"] if viewer else None)
+        is_owner = False
+        if viewer and catalog.is_owned(business_id) and catalog.database_exists():
+            with connect() as db:
+                row = db.execute("SELECT owner_id FROM businesses WHERE id = ?", (business_id,)).fetchone()
+                is_owner = bool(row and row["owner_id"] == viewer["id"])
+        data["canReview"] = bool(viewer) and not is_owner
+        data["isOwner"] = is_owner
+        return json_response(data)
+
+    user = current_user()
+    if method == "DELETE":
+        with connect() as db:
+            db.execute("DELETE FROM business_reviews WHERE business_id = ? AND user_id = ?", (business_id, user["id"]))
+        return empty_response(204)
+
+    if catalog.is_owned(business_id):
+        with connect() as db:
+            row = db.execute("SELECT owner_id FROM businesses WHERE id = ?", (business_id,)).fetchone()
+            if row and row["owner_id"] == user["id"]:
+                raise ApiError(403, "Kendi işletmeni puanlayamazsın")
+
+    rating, comment = review_fields(body)
+    if not review_requests.accept_request(f"user:{user['id']}"):
+        raise ApiError(429, "Çok sık değerlendirme gönderdin. Lütfen biraz sonra tekrar dene.")
+
+    now = timestamp(utc_now())
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        existed = db.execute(
+            "SELECT id FROM business_reviews WHERE business_id = ? AND user_id = ?",
+            (business_id, user["id"]),
+        ).fetchone()
+        db.execute(
+            """INSERT INTO business_reviews (business_id, user_id, rating, comment, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT (business_id, user_id) DO UPDATE SET
+                   rating = excluded.rating,
+                   comment = excluded.comment,
+                   updated_at = excluded.updated_at""",
+            (business_id, user["id"], rating, comment, now, now),
+        )
+        row = db.execute(
+            """SELECT r.*, u.display_name FROM business_reviews AS r
+               JOIN users AS u ON u.id = r.user_id
+               WHERE r.business_id = ? AND r.user_id = ?""",
+            (business_id, user["id"]),
+        ).fetchone()
+        summary = db.execute(
+            "SELECT ROUND(AVG(rating), 1) AS average, COUNT(*) AS count FROM business_reviews WHERE business_id = ?",
+            (business_id,),
+        ).fetchone()
+    return json_response({
+        "review": catalog.review_from_row(row, user["id"]),
+        "average": summary["average"],
+        "count": summary["count"],
+    }, 200 if existed else 201)
+
+
+@bp.route("/businesses/<pos_int:business_id>/reviews", methods=["GET", "POST"])
+def business_reviews(business_id):
+    return _handle_business_review(business_id)
+
+
+@bp.route("/businesses/<pos_int:business_id>/reviews/me", methods=["PUT", "DELETE"])
+def my_business_review(business_id):
+    return _handle_business_review(business_id)
 
 
 @bp.post("/ai/recommend")
