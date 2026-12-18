@@ -6,6 +6,7 @@ explains why. Without Claude the rule ranking is returned with template reasons,
 so the feature always answers and never suggests a business outside the list.
 """
 
+import importlib.util
 import json
 import logging
 import math
@@ -163,11 +164,9 @@ class ClaudeRecommender:
             return False
         if self._client is not None:
             return True
-        try:
-            import anthropic  # noqa: F401
-        except ImportError:
-            return False
-        return True
+        # Paketi import etmeden varlığını kontrol et: anthropic import'u bazı
+        # makinelerde saniyeler sürüyor ve /api/config'i bekletiyordu.
+        return importlib.util.find_spec("anthropic") is not None
 
     def _get_client(self):
         if self._client is None:
