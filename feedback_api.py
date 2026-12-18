@@ -215,6 +215,50 @@ def reset_history(db, user, body):
     db.execute("DELETE FROM visits WHERE user_id = ?", (user,))
 
 
+def recommendation_history(db, user_id):
+    """Fetch hidden places, latest feedback per business and active reasons in a single query."""
+    rows = db.execute(
+        """SELECT 'hidden' AS kind, h.business_id, 0 AS feedback_id, 0 AS value, '' AS created_at, NULL AS reason_code
+           FROM hidden_businesses AS h
+           WHERE h.user_id = ?
+           UNION ALL
+           SELECT 'feedback' AS kind, f.business_id, f.id AS feedback_id, f.value, f.created_at, r.reason_code
+           FROM place_feedback AS f
+           LEFT JOIN feedback_reasons AS r ON r.feedback_id = f.id
+           WHERE f.user_id = ?
+           ORDER BY kind, created_at DESC, feedback_id DESC""",
+        (user_id, user_id),
+    )
+    hidden = set()
+    latest_id_by_business = {}
+    feedback_by_business = {}
+    positive_reasons = set()
+    negative_reasons = set()
+
+    for row in rows:
+        if row["kind"] == "hidden":
+            hidden.add(row["business_id"])
+            continue
+        bid = row["business_id"]
+        fid = row["feedback_id"]
+        if bid not in latest_id_by_business:
+            latest_id_by_business[bid] = fid
+            feedback_by_business[bid] = {"value": row["value"], "reasons": []}
+        if latest_id_by_business[bid] == fid and row["reason_code"]:
+            feedback_by_business[bid]["reasons"].append(row["reason_code"])
+            if row["value"] == 1:
+                positive_reasons.add(row["reason_code"])
+            elif row["value"] == -1:
+                negative_reasons.add(row["reason_code"])
+
+    return {
+        "hidden": hidden,
+        "feedback": feedback_by_business,
+        "positiveReasons": positive_reasons,
+        "negativeReasons": negative_reasons,
+    }
+
+
 def _authenticated(action, *, body_required=False, write=False, begin_read=False):
     token = auth.read_token(request.headers)
     if not token:
