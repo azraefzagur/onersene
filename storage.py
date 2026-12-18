@@ -183,6 +183,17 @@ MIGRATIONS = (
         """CREATE TRIGGER clear_saved_campaigns AFTER DELETE ON campaigns
            BEGIN DELETE FROM saved_campaigns WHERE campaign_id = OLD.id; END""",
     )),
+    (7, (
+        """CREATE TABLE business_photos (
+            id INTEGER PRIMARY KEY,
+            business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+            filename TEXT NOT NULL UNIQUE,
+            mime_type TEXT NOT NULL CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp')),
+            is_cover INTEGER NOT NULL DEFAULT 0 CHECK (is_cover IN (0, 1)),
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX business_photos_by_business ON business_photos (business_id, is_cover DESC, id ASC)",
+    )),
 )
 
 
@@ -236,6 +247,11 @@ def enable_wal(db):
 
 def database_path():
     return Path(os.environ.get("ONERSENE_DB") or DEFAULT_PATH)
+
+
+def uploads_dir():
+    configured = os.environ.get("ONERSENE_UPLOAD_DIR")
+    return Path(configured) if configured else database_path().parent / "uploads"
 
 
 def database_exists():
