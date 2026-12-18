@@ -7,7 +7,8 @@ database already exists, so public GET requests never create files.
 
 import json
 import statistics
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 from storage import connect, database_exists
@@ -92,6 +93,9 @@ def campaign_from_row(row):
         "title": row["title"],
         "description": row["description"],
         "discountText": row["discount_text"],
+        "perUserLimit": row["per_user_limit"],
+        "totalLimit": row["total_limit"],
+        "soldOut": bool(row["total_limit"] and "used" in row.keys() and row["used"] >= row["total_limit"]),
         "startsOn": row["starts_on"],
         "endsOn": row["ends_on"],
         "isActive": bool(row["is_active"]),
@@ -254,15 +258,20 @@ def get_business(business_id):
     return next((item for item in all_businesses() if item["id"] == business_id), None)
 
 
+def campaign_day(now=None):
+    zone = ZoneInfo("Europe/Istanbul")
+    return (now or datetime.now(zone)).astimezone(zone).date()
+
+
 def active_campaigns(business_id=None):
-    today = date.today()
+    today = campaign_day()
     campaigns = [
         item for item in demo_campaigns(today)
         if item["startsOn"] <= today.isoformat() <= item["endsOn"]
         and (business_id is None or item["businessId"] == business_id)
     ]
     if database_exists() and (business_id is None or is_owned(business_id)):
-        sql = f"SELECT c.* FROM campaigns AS c WHERE {ACTIVE_SQL}"
+        sql = f"SELECT c.*, (SELECT count(redeemed_at) FROM campaign_redemptions WHERE campaign_id=c.id) AS used FROM campaigns AS c WHERE {ACTIVE_SQL}"
         params = [today.isoformat(), today.isoformat()]
         if business_id is not None:
             sql += " AND c.business_id = ?"

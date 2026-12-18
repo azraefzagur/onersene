@@ -207,6 +207,28 @@ MIGRATIONS = (
         )""",
         "CREATE INDEX business_reviews_by_business ON business_reviews (business_id, updated_at DESC, id DESC)",
     )),
+    (10, (
+        "ALTER TABLE campaigns ADD COLUMN per_user_limit INTEGER NOT NULL DEFAULT 1 CHECK(per_user_limit>0)",
+        "ALTER TABLE campaigns ADD COLUMN total_limit INTEGER CHECK(total_limit>0)",
+        "ALTER TABLE campaigns ADD COLUMN views INTEGER NOT NULL DEFAULT 0",
+        """CREATE TABLE campaign_redemptions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            campaign_id INTEGER REFERENCES campaigns(id) ON DELETE SET NULL,
+            user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            title TEXT NOT NULL, discount TEXT NOT NULL,
+            code TEXT UNIQUE, issued_at TEXT NOT NULL, expires_at TEXT NOT NULL,
+            redeemed_at TEXT, challenge TEXT, approved INTEGER NOT NULL DEFAULT 0
+        )""",
+        "CREATE INDEX redemption_counts ON campaign_redemptions(campaign_id,user_id,redeemed_at)",
+        "CREATE INDEX redemption_history ON campaign_redemptions(user_id,redeemed_at)",
+        """CREATE TABLE coupon_attempts (
+            owner INTEGER REFERENCES users(id) ON DELETE CASCADE, action TEXT NOT NULL, attempted TEXT NOT NULL
+        )""",
+        "CREATE INDEX coupon_time ON coupon_attempts(attempted)",
+        """CREATE TRIGGER forget_coupons BEFORE DELETE ON users BEGIN
+            UPDATE campaign_redemptions SET code=NULL, challenge=NULL, approved=0 WHERE user_id=OLD.id;
+        END""",
+    )),
 )
 
 
