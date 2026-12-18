@@ -17,8 +17,8 @@
             return false;
         },
         selectBusiness() {},
-        resetView() {},
-        locateUser() {},
+        showUser() {},
+        centerOn() {},
         setMessage(message) {
             const element = document.getElementById("discovery-map-message");
             if (!element) return;
@@ -247,8 +247,7 @@
                         <span class="os-legend-rec" data-legend-rec hidden><span class="os-legend-dot os-legend-dot-rec" aria-hidden="true"></span>Önerilen</span></p>
                 </div>
                 <div class="discovery-map-actions">
-                    <button type="button" class="outline-button" data-reset-map>İstanbul'a dön</button>
-                    <button type="button" class="outline-button" data-locate>Konumumu göster</button>
+                    <button type="button" class="outline-button" data-locate>${icon("locate", { size: 16 })} Konumuma dön</button>
                 </div>
             </section>`;
     }
@@ -490,6 +489,32 @@
         }
     }
 
+    // Konum alınınca (harita ya da sohbetteki "Konumumu paylaş") haritada mavi nokta gösterilir.
+    window.addEventListener("onersene:location", event => discoveryMap.showUser?.(event.detail));
+
+    function distanceKm(a, b) {
+        const rad = Math.PI / 180;
+        const dLat = (b.latitude - a.latitude) * rad;
+        const dLng = (b.longitude - a.longitude) * rad;
+        const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLng / 2) ** 2;
+        return 12742 * Math.asin(Math.sqrt(h));
+    }
+
+    // Tarayıcıdan konumu ister; fly ise haritayı konuma kaydırır. İzin yoksa İstanbul görünümü kalır.
+    function locateOnMap(fly) {
+        const request = state.request;
+        window.OnerseneBusiness.requestLocation().then(here => {
+            if (request !== state.request) return;
+            discoveryMap.showUser?.(here);
+            const nearest = Math.min(...state.businesses.map(item => distanceKm(here, item)));
+            discoveryMap.setMessage(nearest > 50 ? "Örnek işletmeler İstanbul'da; görmek için haritayı kaydır." : "");
+            if (fly) discoveryMap.centerOn?.(here);
+        }).catch(() => {
+            if (request !== state.request) return;
+            discoveryMap.setMessage("Konum izni verilmedi. İstanbul örnek görünümü açık.");
+        });
+    }
+
     async function renderHome() {
         const request = ++state.request;
         state.selectedId = null;
@@ -505,10 +530,16 @@
             applyCatalog(data);
             discoveryItems = data.businesses;
             state.businesses = visibleBusinesses(data.businesses);
-            discoveryMap.render(state.businesses, mapHandlers);
+            const known = window.OnerseneBusiness.currentLocation();
+            discoveryMap.render(state.businesses, mapHandlers,
+                known ? { center: [known.longitude, known.latitude], zoom: 13 } : null);
+            discoveryMap.showUser?.(known);
             fitRecommended();
             const focus = queryState().focus;
-            if (focus && state.businesses.some(item => item.id === focus)) selectBusiness(focus);
+            const focused = focus && state.businesses.some(item => item.id === focus);
+            if (focused) selectBusiness(focus);
+            // Konum her açılışta tazelenir; ?focus= ya da öneri varsa harita onlarda kalır.
+            locateOnMap(!focused && !state.recommended.size);
         } catch (error) {
             if (request !== state.request) return;
             discoveryMap.setMessage("İşletmeler yüklenemedi. Sayfayı yenileyip tekrar deneyin.");
@@ -761,12 +792,8 @@
             route();
             return;
         }
-        if (event.target.closest("[data-reset-map]")) {
-            discoveryMap.resetView();
-            return;
-        }
         if (event.target.closest("[data-locate]")) {
-            discoveryMap.locateUser();
+            locateOnMap(true);
         }
     });
 

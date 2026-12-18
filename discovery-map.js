@@ -3,6 +3,7 @@
     const ISTANBUL = [29.001, 41.045];
     const DEFAULT_ZOOM = 12.5;
     const SELECT_ZOOM = 14;
+    const USER_ZOOM = 13;
     const DEFAULT_STYLE = "https://tiles.openfreemap.org/styles/positron";
 
     function create(options = {}) {
@@ -18,6 +19,7 @@
         let markers = new Map();
         let selectedId = null;
         let generation = 0;
+        let userMarker = null;
 
         function setMessage(message) {
             const element = document.getElementById(messageId);
@@ -39,6 +41,8 @@
             popup?.remove();
             popup = null;
             clearMarkers();
+            userMarker?.remove();
+            userMarker = null;
             if (map) {
                 map.remove();
                 map = null;
@@ -81,7 +85,8 @@
             }
         }
 
-        function render(items, handlers = {}) {
+        // view: { center: [lng, lat], zoom } ile harita kullanıcının konumundan başlayabilir.
+        function render(items, handlers = {}, view = null) {
             clear();
             const currentGeneration = generation;
             if (!window.maplibregl) {
@@ -95,17 +100,20 @@
                 map = new window.maplibregl.Map({
                     container: containerId,
                     style: styleUrl,
-                    center: defaultCenter,
-                    zoom: defaultZoom
+                    center: view?.center || defaultCenter,
+                    zoom: view?.zoom ?? defaultZoom
                 });
+                // Yükleme yalnızca kendi hata mesajını temizler; konum mesajı gibi diğerleri kalır.
+                let tileError = false;
                 map.on("error", () => {
                     if (currentGeneration !== generation) return;
                     if (map && !map.isStyleLoaded()) {
+                        tileError = true;
                         setMessage("Harita döşemeleri yüklenemedi. İşletme listesi kullanılabilir.");
                     }
                 });
                 map.on("load", () => {
-                    if (currentGeneration !== generation) return;
+                    if (currentGeneration !== generation || !tileError) return;
                     setMessage("");
                 });
                 setBusinesses(items, handlers);
@@ -151,34 +159,25 @@
             map.fitBounds(bounds, { padding: 80, maxZoom: 15, duration: 800 });
         }
 
-        function resetView() {
-            map?.flyTo({ center: defaultCenter, zoom: defaultZoom, essential: true });
-            setMessage("");
-        }
-
-        function locateUser() {
-            const currentGeneration = generation;
-            if (!navigator.geolocation) {
-                setMessage("Konum kullanılamıyor. İstanbul örnek görünümü açık.");
+        // Kullanıcının konumunu mavi noktayla gösterir; işletme işaretçileri yenilense de yerinde kalır.
+        function showUser(location) {
+            if (!map || !window.maplibregl || !location) return;
+            const lngLat = [location.longitude, location.latitude];
+            if (userMarker) {
+                userMarker.setLngLat(lngLat);
                 return;
             }
-            navigator.geolocation.getCurrentPosition(
-                position => {
-                    if (currentGeneration !== generation) return;
-                    map?.flyTo({
-                        center: [position.coords.longitude, position.coords.latitude],
-                        zoom: defaultZoom,
-                        essential: true
-                    });
-                    setMessage("Örnek işletmeler İstanbul'dadır. İstanbul'a dön düğmesiyle tekrar görebilirsiniz.");
-                },
-                () => {
-                    if (currentGeneration !== generation) return;
-                    map?.flyTo({ center: defaultCenter, zoom: defaultZoom, essential: true });
-                    setMessage("Konum izni verilmedi. İstanbul örnek görünümü açık.");
-                },
-                { timeout: 8000 }
-            );
+            const dot = document.createElement("div");
+            dot.className = "os-user-dot";
+            dot.title = "Konumun";
+            dot.setAttribute("role", "img");
+            dot.setAttribute("aria-label", "Konumun");
+            userMarker = new window.maplibregl.Marker({ element: dot, anchor: "center" }).setLngLat(lngLat).addTo(map);
+        }
+
+        function centerOn(location, zoom = USER_ZOOM) {
+            if (!map || !location) return;
+            map.flyTo({ center: [location.longitude, location.latitude], zoom, essential: true });
         }
 
         function getMarkerCount() {
@@ -190,8 +189,8 @@
             setBusinesses,
             selectBusiness,
             fitTo,
-            resetView,
-            locateUser,
+            showUser,
+            centerOn,
             setMessage,
             clear,
             getMarkerCount

@@ -31,6 +31,9 @@
                 } catch {
                     // Private mode: keep the location for this page only.
                 }
+                const status = document.getElementById("os-location-status");
+                if (status) status.innerHTML = locationStatus();
+                window.dispatchEvent(new CustomEvent("onersene:location", { detail: state.location }));
                 resolve(state.location);
             }, () => reject(new Error("Konum izni verilmedi.")), { timeout: 8000, maximumAge: 300000 });
         });
@@ -810,9 +813,7 @@
         if ("suggest" in data) return sendChat(data.suggest);
         if ("recFocus" in data) return chatHooks.onFocus?.(Number(data.recFocus));
         if ("shareLocation" in data) {
-            requestLocation().then(() => {
-                document.getElementById("os-location-status").innerHTML = locationStatus();
-            }).catch(error => toast(error.message, "error"));
+            requestLocation().catch(error => toast(error.message, "error"));
             return;
         }
         if ("cancelEdit" in data) return location.pathname === "/panel/menu" ? renderPanelMenu() : renderPanelCampaigns();
@@ -852,7 +853,8 @@
     });
 
     window.OnerseneBusiness = {
-        renderCampaigns, mountChat, mountExtras, loadSavedCampaigns,
+        renderCampaigns, mountChat, mountExtras, loadSavedCampaigns, requestLocation,
+        currentLocation: () => state.location,
         renderPanel, renderPanelEdit, renderPanelCampaigns, renderPanelMenu,
         routes: {
             "/campaigns": renderCampaigns, "/panel": renderPanel,
