@@ -8,6 +8,8 @@
     const sharedUrl = token => "/shared?token=" + encodeURIComponent(token);
     const inviteUrl = token => sharedUrl(token) + "&join=1";
     const authUrl = () => "/auth?" + new URLSearchParams({ returnTo: location.pathname + location.search });
+    const icon = window.OnerseneIcons.icon;
+    const backLink = () => `<a href="/profile" data-nav>${icon("arrow-left", { size: 16 })} Listelerim</a>`;
     const errorText = "Bu liste bulunamadı veya paylaşımı kapatıldı.";
     const visibilityLabels = { private: "Gizli", link: "Bağlantıya sahip olanlar" };
 
@@ -143,7 +145,7 @@
                         const added = list.items.some(item => item.businessId === id);
                         return `<button class="saved-control list-button" type="button" data-add-to-list="${list.id}"
                             aria-label="${escapeHtml(list.name)}${added ? " · Eklendi" : " listesine ekle"}" ${added ? "disabled" : ""}>
-                            ${escapeHtml(list.name)}${added ? " ✓ Eklendi" : ""}</button>`;
+                            ${escapeHtml(list.name)}${added ? ` ${icon("check", { size: 14 })} Eklendi` : ""}</button>`;
                     }).join("") || "<p>Henüz listen yok.</p>";
                     loaded = true;
                 } catch (failure) {
@@ -247,7 +249,7 @@
             </form>` : item.note ? `<p class="list-note">${escapeHtml(item.note)}</p>` : ""}
             ${readOnly ? "" : `<div class="list-actions">
                 <button type="button" class="saved-control list-button" data-list-vote aria-label="${voteLabel}, ${item.votes} oy"
-                    aria-pressed="${item.votedByMe}"><span aria-hidden="true">👍</span> ${item.votes}</button>
+                    aria-pressed="${item.votedByMe}">${icon("thumbs-up", { size: 16 })} ${item.votes}</button>
                 ${owner ? button("Yukarı", 'data-move="-1"', item.position === 0) : ""}
                 ${owner ? button("Aşağı", 'data-move="1"', item.position >= length - 1) : ""}
                 ${canEdit ? button("Kaldır", "data-remove-item") : ""}
@@ -319,7 +321,7 @@
                 list = await api("GET", endpoint);
                 if (!active) return;
                 const owner = list.role === "owner";
-                heading.innerHTML = `<a href="/profile" data-nav>← Listelerim</a>
+                heading.innerHTML = `${backLink()}
                     <h1>${escapeHtml(list.name)}</h1>
                     <div class="list-actions" data-list-controls>
                         ${owner ? `<label>Gizlilik <select data-list-visibility>
@@ -342,7 +344,7 @@
                 renderItems();
             } catch (failure) {
                 if (active) {
-                    heading.innerHTML = '<a href="/profile" data-nav>← Listelerim</a>';
+                    heading.innerHTML = backLink();
                     error.textContent = failure.message;
                 }
             }
@@ -532,7 +534,7 @@
             if (!store.currentUser()) return requireAccount();
             unsubscribe = store.subscribe(requireAccount);
             if (/^[1-9]\d{0,17}$/.test(id || "")) load();
-            else { heading.innerHTML = '<a href="/profile" data-nav>← Listelerim</a>'; error.textContent = "Liste bulunamadı"; }
+            else { heading.innerHTML = backLink(); error.textContent = "Liste bulunamadı"; }
         });
         return () => { active = false; unsubscribe?.(); map.clear(); };
     }

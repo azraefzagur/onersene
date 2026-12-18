@@ -2,6 +2,7 @@
 (() => {
     const store = window.OnerseneStore;
     const { shell, escapeHtml, navigate } = window.OnerseneDiscovery;
+    const icon = window.OnerseneIcons.icon;
     const ISTANBUL = [29.001, 41.045];
     const MAP_STYLE = "https://tiles.openfreemap.org/styles/positron";
     const state = { request: 0, chat: [], location: readLocation(), categories: null, amenities: null, map: null, panelCampaigns: [] };
@@ -268,8 +269,8 @@
             <span class="os-rec-rank" aria-hidden="true">${index + 1}</span>
             <div>
                 <h3>${escapeHtml(business.name)}</h3>
-                <p class="os-rec-meta">${escapeHtml(business.categoryName)} · ${formatDistance(item.distanceKm)}${business.rating ? ` · ★ ${escapeHtml(business.rating)}` : ""}</p>
-                ${item.campaigns.map(c => `<span class="os-campaign-chip">% ${escapeHtml(c.title)}</span>`).join("")}
+                <p class="os-rec-meta">${escapeHtml(business.categoryName)} · ${formatDistance(item.distanceKm)}${business.rating ? ` · ${icon("star", { size: 14 })} ${escapeHtml(business.rating)}` : ""}</p>
+                ${item.campaigns.map(c => `<span class="os-campaign-chip">${icon("percent", { size: 14 })}${escapeHtml(c.title)}</span>`).join("")}
                 <p>${escapeHtml(item.reason)}</p>
                 ${chips(item.matchedAmenities, "os-chips-small")}
                 <div class="os-rec-actions">
@@ -306,7 +307,7 @@
 
     function locationStatus() {
         return state.location
-            ? "<span>⌖ Konumun kullanılıyor</span>"
+            ? `<span>${icon("locate", { size: 14 })} Konumun kullanılıyor</span>`
             : `<span>Konum paylaşılmadı; İstanbul merkezi kullanılır.</span> <button type="button" class="outline-button os-small" data-share-location>Konumumu paylaş</button>`;
     }
 
@@ -450,14 +451,15 @@
         const diff = stat.last7 - stat.previous7;
         if (!stat.last7 && !stat.previous7) return "Henüz veri yok";
         if (diff === 0) return "Önceki 7 günle aynı";
-        return `${diff > 0 ? "↑" : "↓"} ${Math.abs(diff)} · önceki 7 güne göre`;
+        return `${icon(diff > 0 ? "trend-up" : "trend-down", { size: 14 })} ${Math.abs(diff)} · önceki 7 güne göre`;
     }
 
+    // note güvenilir HTML'dir (sayılar, sabit metin ve simgeler); kullanıcı verisi buraya girmez.
     function statTile(label, value, note, help = "") {
         return `<div class="os-stat" title="${escapeHtml(help)}">
             <span class="os-stat-label">${escapeHtml(label)}</span>
             <strong class="os-stat-value">${escapeHtml(value)}</strong>
-            <span class="os-stat-note">${escapeHtml(note)}</span>
+            <span class="os-stat-note">${note}</span>
         </div>`;
     }
 
@@ -467,7 +469,7 @@
         return `<li>
             <div><strong>${escapeHtml(c.title)}</strong> ${c.discountText ? `<span class="os-discount os-small">${escapeHtml(c.discountText)}</span>` : ""}
                 <small>${c.endsOn ? formatDate(c.endsOn) + " tarihine kadar" : "Bitiş tarihi yok"}</small></div>
-            <span class="os-status ${soon ? "os-status-planned" : "os-status-live"}">${soon ? "⏳ " : ""}${left}</span>
+            <span class="os-status ${soon ? "os-status-planned" : "os-status-live"}">${soon ? icon("hourglass", { size: 14 }) : ""}${left}</span>
         </li>`;
     }
 
@@ -504,16 +506,16 @@
                     <div class="os-section-head"><h2>Profil doluluğu</h2><span class="os-meter-figure">%${percent}</span></div>
                     <div class="os-meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-label="Profil doluluğu"><span style="width:${percent}%"></span></div>
                     ${missing.length ? `<p class="os-muted">Eksiksiz profiller öneri asistanında daha iyi eşleşir.</p>
-                        <ul class="os-todo">${missing.map(item => `<li><a href="${item.href}" data-nav>${escapeHtml(item.label)} →</a></li>`).join("")}</ul>`
-                        : `<p class="os-muted">Profilin eksiksiz. ✓</p>`}
+                        <ul class="os-todo">${missing.map(item => `<li><a href="${item.href}" data-nav>${escapeHtml(item.label)} ${icon("arrow-right", { size: 14 })}</a></li>`).join("")}</ul>`
+                        : `<p class="os-muted">${icon("check", { size: 16 })} Profilin eksiksiz.</p>`}
                 </section>
             </div>
             <section class="panel os-section">
                 <h2>Hızlı işlemler</h2>
                 <div class="os-quick">
-                    <a href="/panel/campaigns" data-nav><span aria-hidden="true">%</span>Yeni kampanya</a>
-                    <a href="/panel/menu" data-nav><span aria-hidden="true">☰</span>Menüye ürün ekle</a>
-                    <a href="/panel/edit" data-nav><span aria-hidden="true">✎</span>Bilgileri düzenle</a>
+                    <a href="/panel/campaigns" data-nav><span>${icon("percent")}</span>Yeni kampanya</a>
+                    <a href="/panel/menu" data-nav><span>${icon("book")}</span>Menüye ürün ekle</a>
+                    <a href="/panel/edit" data-nav><span>${icon("pencil")}</span>Bilgileri düzenle</a>
                 </div>
             </section>`;
     }
@@ -545,7 +547,7 @@
         Promise.all([referenceData(), api("/api/my/business")]).then(([, data]) => {
             if (request !== state.request) return;
             if (!data.business) return navigate("/panel");
-            page(`<a href="/panel" data-nav class="outline-button">← Özete dön</a>
+            page(`<a href="/panel" data-nav class="outline-button">${icon("arrow-left", { size: 18 })}Özete dön</a>
                 <header class="os-page-head"><span class="discovery-eyebrow">İşletme paneli</span><h1>Bilgileri düzenle</h1></header>
                 <section class="panel os-section">${businessForm(data.business)}</section>`, "summary");
             initPicker(document.querySelector("[data-business-form=business]"));

@@ -83,6 +83,7 @@ python3 server.py
 | Dosya | Görev |
 |---|---|
 | `index.html`, `style.css` | Sayfa kabuğu, açık ve koyu tema, duyarlı düzen |
+| `ui.css`, `icons.js` | Ortak renk değişkenleri ve bileşen stilleri; tek simge ailesi (satır içi SVG). Yeni simge eklerken metin karakteri veya emoji yerine `icons.js` kullanılır |
 | `discovery.js`, `discovery-map.js` | Rotalar, filtreler, keşif listesi ve MapLibre haritası |
 | `saved-store.js` | Tarayıcı depolaması, oturum önbelleği, veri aktarımı |
 | `account.js` | Giriş, kayıt, tanışma, Profil ve gizlilik |
