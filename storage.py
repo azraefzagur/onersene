@@ -195,16 +195,29 @@ MIGRATIONS = (
         "CREATE INDEX business_photos_by_business ON business_photos (business_id, is_cover DESC, id ASC)",
     )),
     (8, (
-        """CREATE TABLE muted_campaign_reminders (
+        """CREATE TABLE business_reviews (
+            id INTEGER PRIMARY KEY,
+            business_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+            comment TEXT NOT NULL CHECK (length(comment) <= 500),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE (business_id, user_id)
+        )""",
+        "CREATE INDEX business_reviews_by_business ON business_reviews (business_id, updated_at DESC, id DESC)",
+    )),
+    (9, (
+        """CREATE TABLE IF NOT EXISTS muted_campaign_reminders (
             user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE
         )""",
-        """CREATE TABLE dismissed_campaign_reminders (
+        """CREATE TABLE IF NOT EXISTS dismissed_campaign_reminders (
             user_id INTEGER NOT NULL, campaign_id INTEGER NOT NULL, day TEXT NOT NULL,
             PRIMARY KEY(user_id, campaign_id),
             FOREIGN KEY(user_id, campaign_id) REFERENCES saved_campaigns(user_id, campaign_id)
                 ON DELETE CASCADE
         )""",
-        """CREATE TRIGGER reopen_campaign_reminder AFTER UPDATE ON campaigns
+        """CREATE TRIGGER IF NOT EXISTS reopen_campaign_reminder AFTER UPDATE ON campaigns
             WHEN NEW.is_active = 1 AND (OLD.is_active = 0 OR NEW.ends_on IS NOT OLD.ends_on)
             BEGIN DELETE FROM dismissed_campaign_reminders
                   WHERE campaign_id = NEW.id AND day = 'ended'; END""",
@@ -235,6 +248,12 @@ def migrate(db):
         db.execute("BEGIN IMMEDIATE")
         db.execute("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY)")
         version = schema_version(db)
+        # Early reminder builds used version 8 before reviews landed on main.
+        if version == 8:
+            tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if "muted_campaign_reminders" in tables and "business_reviews" not in tables:
+                for statement in dict(MIGRATIONS)[8]:
+                    db.execute(statement)
         for number, statements in MIGRATIONS:
             if number > version:
                 for statement in statements:

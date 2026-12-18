@@ -288,7 +288,71 @@
         </section>`;
     }
 
-    /* Detail page: physical conditions, opening hours, campaigns and menu. */
+    function formatReviewDate(iso) {
+        if (!iso) return "";
+        return formatDate(iso.slice(0, 10));
+    }
+
+    function reviewItemHtml(item) {
+        return `<li class="os-review-item">
+            <div class="os-review-head">
+                <strong>${escapeHtml(item.authorName)}</strong>
+                <span class="discovery-rating" aria-label="Puan ${item.rating}">${icon("star", { size: 14 })} ${item.rating}/5</span>
+                <small class="os-muted">${formatReviewDate(item.updatedAt)}</small>
+            </div>
+            ${item.comment ? `<p class="os-review-comment">${escapeHtml(item.comment)}</p>` : ""}
+        </li>`;
+    }
+
+    function renderReviewsHtml(businessId, data) {
+        const user = store.currentUser();
+        const mine = data.mine;
+        const summary = data.count
+            ? `<span class="discovery-rating">${icon("star", { size: 15 })} ${escapeHtml(data.average)}</span> <span class="os-muted">(${data.count} değerlendirme)</span>`
+            : `<span class="os-muted">Henüz değerlendirme yok</span>`;
+        let controls = "";
+        if (!user) {
+            controls = `<p class="os-muted">Puan ve yorum bırakmak için <a href="${escapeHtml(window.OnerseneAccount.authLink())}" data-nav>giriş yap</a>.</p>`;
+        } else if (data.isOwner) {
+            controls = `<p class="os-muted">Kendi işletmeni puanlayamazsın.</p>`;
+        } else {
+            const currentRating = mine ? mine.rating : 5;
+            controls = `<form class="os-form os-review-form" data-business-form="review" data-business-id="${businessId}">
+                <fieldset class="os-review-stars">
+                    <legend>${mine ? "Değerlendirmeni güncelle" : "Puan ver"}</legend>
+                    <div class="os-star-options">${[1, 2, 3, 4, 5].map(score => `
+                        <label class="os-star-choice">
+                            <input type="radio" name="rating" value="${score}" ${currentRating === score ? "checked" : ""} required>
+                            <span>${icon("star", { size: 14 })} ${score}</span>
+                        </label>`).join("")}
+                    </div>
+                </fieldset>
+                <label>Yorum (isteğe bağlı)<textarea name="comment" maxlength="500" rows="2" placeholder="Deneyimini kısaca paylaş…">${escapeHtml(mine?.comment || "")}</textarea></label>
+                <p class="os-form-error" role="alert" hidden></p>
+                <div class="os-row">
+                    <button type="submit" class="primary-button os-small">${mine ? "Güncelle" : "Gönder"}</button>
+                    ${mine ? `<button type="button" class="outline-button os-small os-danger" data-delete-review="${businessId}">Değerlendirmemi sil</button>` : ""}
+                </div>
+            </form>`;
+        }
+        return `<div class="os-section-head"><h2>Değerlendirmeler</h2><div>${summary}</div></div>
+            ${controls}
+            ${data.items.length ? `<ul class="os-review-list">${data.items.map(reviewItemHtml).join("")}</ul>`
+                : `<p class="os-muted">İlk değerlendirmeyi sen bırakabilirsin.</p>`}`;
+    }
+
+    async function loadBusinessReviews(container, businessId) {
+        if (!container || !container.isConnected) return;
+        try {
+            const data = await api(`/api/businesses/${businessId}/reviews`);
+            if (!container.isConnected) return;
+            container.innerHTML = renderReviewsHtml(businessId, data);
+        } catch {
+            if (container.isConnected) container.innerHTML = "";
+        }
+    }
+
+    /* Detail page: physical conditions, opening hours, campaigns, menu and user reviews. */
     function mountExtras(container, businessId) {
         let active = true;
         api(`/api/businesses/${businessId}/extras`).then(extras => {
@@ -299,8 +363,10 @@
                 ${chips(extras.amenityLabels)}
                 ${(extras.photos || []).length > 1 ? `<section class="os-detail-block"><h2>Fotoğraflar</h2><div class="os-photo-gallery">${extras.photos.map(photo => `<img src="${escapeHtml(photo.url)}" alt="İşletme fotoğrafı" loading="lazy">`).join("")}</div></section>` : ""}
                 ${extras.campaigns.length ? `<section class="os-detail-block"><h2>Kampanyalar</h2><div class="os-campaign-grid">${extras.campaigns.map(c => campaignCard(c)).join("")}</div></section>` : ""}
-                ${menuHtml(extras.menu)}`;
+                ${menuHtml(extras.menu)}
+                <section class="os-detail-block os-reviews" data-business-reviews="${businessId}"></section>`;
             loadSavedCampaigns(container);
+            loadBusinessReviews(container.querySelector("[data-business-reviews]"), businessId);
         }).catch(() => {
             if (active && container.isConnected) container.innerHTML = "";
         });
@@ -443,7 +509,11 @@
                 </select></label>
             </div>
             <label>Açıklama<textarea name="description" maxlength="500" rows="3">${escapeHtml(b.description)}</textarea></label>
-            <label>Adres<input name="address" value="${escapeHtml(b.address)}" required maxlength="200" placeholder="Mahalle, ilçe, Ankara"></label>
+            <div class="os-address-row">
+                <label>Adres<input name="address" value="${escapeHtml(b.address)}" required maxlength="200" placeholder="Mahalle, ilçe, şehir"></label>
+                <button type="button" class="outline-button os-geocode-btn" data-geocode-address>${icon("search", { size: 16 })}Haritada bul</button>
+            </div>
+            <p class="os-muted os-geocode-status" data-geocode-status aria-live="polite" hidden></p>
             <div class="os-grid-2">
                 <label>Telefon<input name="phone" value="${escapeHtml(b.phone)}" maxlength="30" inputmode="tel"></label>
                 <label>Çalışma saatleri<input name="openingHours" value="${escapeHtml(b.openingHours)}" maxlength="100" placeholder="Örn. 08.00–22.00"></label>
@@ -471,49 +541,84 @@
     function initPicker(form) {
         state.map?.remove();
         state.map = null;
-        if (!window.maplibregl) return;
         const lat = form.elements.latitude;
         const lng = form.elements.longitude;
-        const known = Number(lat.value) && Number(lng.value);
-        const start = known ? [Number(lng.value), Number(lat.value)] : ANKARA;
-        try {
-            state.map = new maplibregl.Map({ container: "os-picker-map", style: MAP_STYLE, center: start, zoom: known ? 15 : 11.5 });
-            state.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
-        } catch {
-            state.map = null;
-            return;
-        }
-        const map = state.map;
-        let marker = null;
-        const place = (lngLat, fly) => {
+        let place = (lngLat) => {
             lat.value = lngLat[1].toFixed(6);
             lng.value = lngLat[0].toFixed(6);
-            if (!marker) {
-                const pin = document.createElement("div");
-                pin.className = "discovery-pin selected";
-                marker = new maplibregl.Marker({ element: pin, anchor: "bottom", offset: [0, -7], draggable: true }).setLngLat(lngLat).addTo(map);
-                marker.on("dragend", () => {
-                    const point = marker.getLngLat();
-                    place([point.lng, point.lat]);
-                });
-            } else {
-                marker.setLngLat(lngLat);
-            }
-            if (fly) map.flyTo({ center: lngLat, zoom: 15 });
         };
-        if (known) place(start);
-        map.on("click", event => place([event.lngLat.lng, event.lngLat.lat]));
-        form.addEventListener("change", event => {
-            if ((event.target === lat || event.target === lng) && Number(lat.value) && Number(lng.value)) {
-                place([Number(lng.value), Number(lat.value)], true);
+        if (window.maplibregl) {
+            const known = Number(lat.value) && Number(lng.value);
+            const start = known ? [Number(lng.value), Number(lat.value)] : ANKARA;
+            try {
+                state.map = new maplibregl.Map({ container: "os-picker-map", style: MAP_STYLE, center: start, zoom: known ? 15 : 11.5 });
+                state.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+            } catch {
+                state.map = null;
             }
-        });
-        form.querySelector("[data-picker-locate]").addEventListener("click", async () => {
+            if (state.map) {
+                const map = state.map;
+                let marker = null;
+                place = (lngLat, fly) => {
+                    lat.value = lngLat[1].toFixed(6);
+                    lng.value = lngLat[0].toFixed(6);
+                    if (!marker) {
+                        const pin = document.createElement("div");
+                        pin.className = "discovery-pin selected";
+                        marker = new maplibregl.Marker({ element: pin, anchor: "bottom", offset: [0, -7], draggable: true }).setLngLat(lngLat).addTo(map);
+                        marker.on("dragend", () => {
+                            const point = marker.getLngLat();
+                            place([point.lng, point.lat]);
+                        });
+                    } else {
+                        marker.setLngLat(lngLat);
+                    }
+                    if (fly) map.flyTo({ center: lngLat, zoom: 15 });
+                };
+                if (known) place(start);
+                map.on("click", event => place([event.lngLat.lng, event.lngLat.lat]));
+                form.addEventListener("change", event => {
+                    if ((event.target === lat || event.target === lng) && Number(lat.value) && Number(lng.value)) {
+                        place([Number(lng.value), Number(lat.value)], true);
+                    }
+                });
+            }
+        }
+        form.querySelector("[data-picker-locate]")?.addEventListener("click", async () => {
             try {
                 const here = await requestLocation();
                 place([here.longitude, here.latitude], true);
             } catch (error) {
                 toast(error.message, "error");
+            }
+        });
+        const geocodeButton = form.querySelector("[data-geocode-address]");
+        const geocodeStatus = form.querySelector("[data-geocode-status]");
+        const setStatus = (message, isError = false) => {
+            if (!geocodeStatus) return;
+            geocodeStatus.textContent = message || "";
+            geocodeStatus.hidden = !message;
+            geocodeStatus.classList.toggle("os-geocode-error", isError);
+        };
+        geocodeButton?.addEventListener("click", async () => {
+            const address = (form.elements.address?.value || "").trim();
+            if (address.length < 3) {
+                setStatus("Konum aramak için önce en az 3 karakterlik bir adres yaz.", true);
+                form.elements.address?.focus();
+                return;
+            }
+            geocodeButton.disabled = true;
+            setStatus("Adres haritada aranıyor…");
+            try {
+                const result = await api("/api/my/geocode?q=" + encodeURIComponent(address));
+                if (!form.isConnected) return;
+                place([result.longitude, result.latitude], true);
+                setStatus(`Konum önerildi (${result.displayName}). İşaretçiyi sürükleyerek düzeltebilirsin.`);
+            } catch (error) {
+                if (!form.isConnected) return;
+                setStatus(error.message || "Adres bulunamadı. Haritaya tıklayarak konumu elle seçebilirsin.", true);
+            } finally {
+                if (geocodeButton.isConnected) geocodeButton.disabled = false;
             }
         });
     }
@@ -562,6 +667,7 @@
             <section class="os-stats" aria-label="Son 7 gün">
                 ${statTile("Profil görüntülenme", d.views.last7, deltaText(d.views), "Son 7 günde işletme detay sayfanı açan ziyaretçi sayısı (kendi görüntülemelerin sayılmaz)")}
                 ${statTile("Öneri asistanında", d.recommended.last7, deltaText(d.recommended), "Son 7 günde öneri asistanının seni kaç kez önerdiği")}
+                ${statTile("Ortalama puan", d.reviewSummary?.average ?? "—", d.reviewSummary?.count ? `${d.reviewSummary.count} değerlendirme` : "Henüz puan yok")}
                 ${statTile("Yayındaki kampanya", d.liveCampaigns.length, d.plannedCampaigns.length ? `${d.plannedCampaigns.length} planlı` : `${d.campaignCount} toplam`)}
                 ${statTile("Menüdeki ürün", d.menuCount, d.menuCount ? "Detay sayfanda görünüyor" : "Menü boş")}
             </section>
@@ -581,6 +687,14 @@
                         : `<p class="os-muted">${icon("check", { size: 16 })} Profilin eksiksiz.</p>`}
                 </section>
             </div>
+            <section class="panel os-section">
+                <div class="os-section-head">
+                    <h2>Son yorumlar</h2>
+                    <span class="os-muted">${d.reviewSummary?.count ? `${d.reviewSummary.average} / 5 · ${d.reviewSummary.count} değerlendirme` : "Henüz yorum yok"}</span>
+                </div>
+                ${(d.recentReviews || []).length ? `<ul class="os-review-list">${d.recentReviews.map(reviewItemHtml).join("")}</ul>`
+                    : `<p class="os-muted">Kullanıcılar işletmeni değerlendirdikçe son yorumlar burada görünür.</p>`}
+            </section>
             <section class="panel os-section">
                 <h2>Hızlı işlemler</h2>
                 <div class="os-quick">
@@ -850,6 +964,20 @@
             toast(id ? "Ürün güncellendi." : "Ürün eklendi.", "success");
             renderPanelMenu();
         },
+        async review(form) {
+            const businessId = Number(form.dataset.businessId);
+            const selected = form.querySelector('input[name="rating"]:checked');
+            const rating = selected ? Number(selected.value) : 0;
+            const comment = form.elements.comment?.value || "";
+            const result = await api(`/api/businesses/${businessId}/reviews/me`, "PUT", { rating, comment });
+            toast("Değerlendirmen kaydedildi.", "success");
+            const meta = document.querySelector(".discovery-detail-meta");
+            if (meta && result.average != null) {
+                const categoryName = meta.textContent.split("·")[0].trim();
+                meta.innerHTML = `${escapeHtml(categoryName)} · ${icon("star", { size: 14 })} ${escapeHtml(result.average)}`;
+            }
+            await loadBusinessReviews(document.querySelector(`[data-business-reviews="${businessId}"]`), businessId);
+        },
         async chat(form) {
             const input = form.elements.message;
             const text = input.value;
@@ -945,6 +1073,14 @@
                 await api(`/api/my/photos/${data.deletePhoto}`, "DELETE");
                 toast("Fotoğraf silindi.");
                 renderPanelEdit();
+            });
+        }
+        if ("deleteReview" in data) {
+            const businessId = Number(data.deleteReview);
+            return confirmAndRun("Değerlendirmen silinsin mi?", async () => {
+                await api(`/api/businesses/${businessId}/reviews/me`, "DELETE");
+                toast("Değerlendirmen silindi.");
+                await loadBusinessReviews(document.querySelector(`[data-business-reviews="${businessId}"]`), businessId);
             });
         }
     });

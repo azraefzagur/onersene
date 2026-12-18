@@ -1,3 +1,4 @@
+import unittest
 from datetime import date, timedelta
 from unittest.mock import patch
 from test_business_api import BusinessApiCase
@@ -64,3 +65,39 @@ class ReminderTests(BusinessApiCase):
         self.assertTrue(self.items()[0]["ended"])
         self.update({"dismiss": [self.cid]})
         self.assertEqual(self.items(), [])
+
+
+class ReminderMigrationTests(unittest.TestCase):
+    def check_upgrade(self, preview):
+        import sqlite3
+        import storage
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.execute("PRAGMA foreign_keys=ON")
+        versions = storage.MIGRATIONS[:8]
+        if preview:
+            versions = versions[:7] + ((8, dict(storage.MIGRATIONS)[9]),)
+        with patch.object(storage, "MIGRATIONS", versions):
+            storage.migrate(db)
+        db.execute("INSERT INTO users(id,email,password_hash,display_name,created_at) VALUES(1,'a@example.com','x','A','now')")
+        db.execute("INSERT INTO saved_campaigns VALUES(1,-1,'now')")
+        if preview:
+            db.execute("INSERT INTO muted_campaign_reminders VALUES(1)")
+            db.execute("INSERT INTO dismissed_campaign_reminders VALUES(1,-1,'2026-12-18')")
+        else:
+            db.execute("INSERT INTO business_reviews VALUES(1,1,1,5,'ok','now','now')")
+        db.commit()
+        storage.migrate(db)
+        storage.migrate(db)
+        self.assertGreaterEqual(storage.schema_version(db), 9)
+        self.assertEqual(db.execute("SELECT campaign_id FROM saved_campaigns").fetchone(), (-1,))
+        self.assertEqual(db.execute("SELECT count(*) FROM business_reviews").fetchone()[0], int(not preview))
+        for table in ("muted_campaign_reminders", "dismissed_campaign_reminders"):
+            self.assertEqual(db.execute(f"SELECT count(*) FROM {table}").fetchone()[0], int(preview))
+        self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+    def test_upgrade_reviews(self):
+        self.check_upgrade(False)
+
+    def test_upgrade_reminder_preview(self):
+        self.check_upgrade(True)
