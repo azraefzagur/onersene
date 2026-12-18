@@ -194,6 +194,21 @@ MIGRATIONS = (
         )""",
         "CREATE INDEX business_photos_by_business ON business_photos (business_id, is_cover DESC, id ASC)",
     )),
+    (8, (
+        """CREATE TABLE muted_campaign_reminders (
+            user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE
+        )""",
+        """CREATE TABLE dismissed_campaign_reminders (
+            user_id INTEGER NOT NULL, campaign_id INTEGER NOT NULL, day TEXT NOT NULL,
+            PRIMARY KEY(user_id, campaign_id),
+            FOREIGN KEY(user_id, campaign_id) REFERENCES saved_campaigns(user_id, campaign_id)
+                ON DELETE CASCADE
+        )""",
+        """CREATE TRIGGER reopen_campaign_reminder AFTER UPDATE ON campaigns
+            WHEN NEW.is_active = 1 AND (OLD.is_active = 0 OR NEW.ends_on IS NOT OLD.ends_on)
+            BEGIN DELETE FROM dismissed_campaign_reminders
+                  WHERE campaign_id = NEW.id AND day = 'ended'; END""",
+    )),
 )
 
 
