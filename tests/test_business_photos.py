@@ -105,7 +105,12 @@ class BusinessPhotoTests(BusinessApiCase):
         self.upload(owner, b"not-an-image", "image/jpeg", expect=400)
         self.upload(owner, MIN_PNG, "image/jpeg", expect=400)
         self.upload(owner, b"", "image/jpeg", expect=400)
-        self.upload(owner, MIN_JPEG + b"x" * (business_api.MAX_PHOTO_BYTES + 1), "image/jpeg", expect=413)
+        from unittest.mock import patch
+
+        # Keep the request small to avoid a broken pipe on early rejection.
+        self.assertEqual(business_api.MAX_PHOTO_BYTES, 2 * 1024 * 1024)
+        with patch.object(business_api, "MAX_PHOTO_BYTES", len(MIN_JPEG)):
+            self.upload(owner, MIN_JPEG + b"x", "image/jpeg", expect=413)
 
         for _ in range(business_api.MAX_PHOTOS_PER_BUSINESS):
             self.upload(owner, MIN_JPEG, "image/jpeg", expect=201)
