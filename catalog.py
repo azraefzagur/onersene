@@ -24,7 +24,7 @@ AMENITIES = {
     "outlets": "Priz / şarj",
     "quiet": "Sessiz ortam",
     "outdoor": "Açık alan / bahçe",
-    "sea_view": "Deniz manzarası",
+    "sea_view": "Manzara",
     "parking": "Otopark",
     "accessible": "Engelli erişimi",
     "pets": "Evcil hayvan dostu",

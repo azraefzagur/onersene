@@ -22,9 +22,9 @@
     function topControl() {
         const user = store.currentUser();
         if (!user) return `<a class="saved-control account-top-link" href="${escapeHtml(authLink())}" data-nav>Giriş yap</a>`;
-        const initial = Array.from(user.displayName)[0]?.toLocaleUpperCase("tr") || "○";
+        const initial = Array.from(user.displayName)[0]?.toLocaleUpperCase("tr");
         return `<a class="saved-control account-top-link account-avatar" href="/profile" data-nav
-            aria-label="Profil: ${escapeHtml(user.displayName)}">${escapeHtml(initial)}</a>`;
+            aria-label="Profil: ${escapeHtml(user.displayName)}">${initial ? escapeHtml(initial) : window.OnerseneIcons.icon("user", { size: 18 })}</a>`;
     }
 
     function topNotices() {
@@ -36,7 +36,7 @@
             <div class="account-banner account-banner-hint" ${hint ? "" : "hidden"}>
                 <span>Kaydettiklerini kaybetme, hesap oluştur.</span>
                 <a href="${escapeHtml(authLink())}&amp;mode=register" data-nav>Hesap oluştur</a>
-                <button type="button" class="saved-control" data-dismiss-signup aria-label="Hesap oluşturma önerisini kapat">✕</button>
+                <button type="button" class="saved-control" data-dismiss-signup aria-label="Hesap oluşturma önerisini kapat">${window.OnerseneIcons.icon("x", { size: 16 })}</button>
             </div>
         </aside>`;
     }
@@ -102,7 +102,7 @@
                 ).join("")}
             </fieldset>
             <div class="saved-actions">
-                <button class="saved-control" type="submit" aria-label="Tercihleri kaydet">Tercihleri kaydet</button>
+                <button class="primary-button" type="submit" aria-label="Tercihleri kaydet">Tercihleri kaydet</button>
                 ${onboarding ? '<button class="saved-control" type="button" data-account-skip aria-label="Şimdilik geç">Şimdilik geç</button>' : ""}
             </div>
             <p class="saved-message" data-preference-error role="alert"></p>
@@ -279,7 +279,7 @@
                     ${registering ? '<p class="account-password-rules" id="account-password-rules" aria-live="polite"></p>' : ""}
                     ${registering ? '<p class="privacy-notice">Hesap oluşturarak <a href="/privacy" data-nav>Gizlilik bilgilendirmesini</a> okuduğunu kabul edersin.</p>' : ""}
                     <p class="saved-message" data-auth-error role="alert"></p>
-                    <button class="saved-control" type="submit" aria-label="${title}">${title}</button>
+                    <button class="primary-button" type="submit" aria-label="${title}">${title}</button>
                 </form>`;
 
             for (const tab of panel.querySelectorAll("[data-auth-mode]")) {
@@ -315,7 +315,7 @@
                         [/\p{L}/u.test(password.value), "en az bir harf"],
                         [/\p{Nd}/u.test(password.value), "en az bir rakam"]
                     ];
-                    rules.textContent = checks.map(([met, label]) => `${met ? "✓ " : ""}${label}`).join(" · ");
+                    rules.innerHTML = checks.map(([met, label]) => `<span class="account-rule${met ? " met" : ""}">${met ? window.OnerseneIcons.icon("check", { size: 14 }) : ""}${label}</span>`).join(" · ");
                 };
                 password.addEventListener("input", updateRules);
                 updateRules();
@@ -368,7 +368,7 @@
             <div class="saved-actions" role="group" aria-label="Kayıt durumu">
                 ${Object.entries(store.statuses).map(([status, { label, icon }]) => `
                     <button type="button" class="saved-control" data-saved-status="${status}" aria-label="${label}" aria-pressed="false">
-                        <span aria-hidden="true">${icon}</span> ${label}
+                        ${window.OnerseneIcons.icon(icon, { size: 16 })} ${label}
                     </button>`).join("")}
                 <button type="button" class="saved-control" data-saved-remove aria-label="Kaydedilenlerden çıkar">Kaydedilenlerden çıkar</button>
             </div>
@@ -381,8 +381,7 @@
                 </div>
             </form>
             <p class="saved-message" data-saved-error role="alert"></p>
-            <p class="saved-message" data-saved-confirmation role="status"></p>
-            <section class="list-detail-control" data-detail-lists aria-label="Listeler"></section>`;
+            <p class="saved-message" data-saved-confirmation role="status"></p>`;
 
         const statusButtons = panel.querySelectorAll("[data-saved-status]");
         const remove = panel.querySelector("[data-saved-remove]");
@@ -459,8 +458,7 @@
 
         sync();
         const unsubscribe = store.subscribe(sync);
-        const leaveLists = window.OnerseneLists.mountBusiness(panel.querySelector("[data-detail-lists]"), id);
-        return () => { unsubscribe(); leaveLists(); };
+        return unsubscribe;
     }
 
     function profileItem(entry, business) {
@@ -472,12 +470,18 @@
                     aria-label="Listede olmayan mekânı kaldır" ${store.isAvailable() ? "" : "disabled"}>Kaldır</button>`}
             </li>`;
 
-        return `<li class="account-item">
-            <strong>${escapeHtml(business.name)}</strong>
-            <span>${escapeHtml(business.categoryName)}</span>
-            ${entry.note ? `<p class="account-note">${escapeHtml(entry.note)}</p>` : ""}
-            <button type="button" class="saved-control" data-account-remove="${entry.businessId}">Kaydı kaldır</button>
-            <a class="saved-control" href="/business-detail?id=${entry.businessId}" data-nav>İşletme detayını gör</a>
+        const status = store.statuses[entry.status] || store.statuses.want;
+        return `<li class="account-item profile-item">
+            <div class="profile-item-main">
+                <a class="profile-item-name" href="/business-detail?id=${entry.businessId}" data-nav>${escapeHtml(business.name)}</a>
+                <span class="profile-item-meta"><span class="profile-status">${window.OnerseneIcons.icon(status.icon, { size: 14 })}${escapeHtml(status.label)}</span>
+                    ${escapeHtml(business.categoryName)} · ${escapeHtml(business.address)}</span>
+                ${entry.note ? `<p class="account-note">${escapeHtml(entry.note)}</p>` : ""}
+            </div>
+            <div class="profile-item-actions">
+                <a class="saved-control" href="/business-detail?id=${entry.businessId}" data-nav>Detay</a>
+                <button type="button" class="saved-control" data-account-remove="${entry.businessId}">Kaydı kaldır</button>
+            </div>
         </li>`;
     }
 
@@ -611,31 +615,64 @@
         return () => { active = false; unsubscribe(); };
     }
 
+    // Profil bölümleri: solda menü, sağda tek bölüm. Seçili bölüm adres çubuğunda ?tab= olarak tutulur.
+    const PROFILE_SECTIONS = [
+        ["saved", "bookmark", "Kaydedilenler", "Kaydettiğin mekânlar ve geçerli kampanyalar."],
+        ["history", "clock", "Geçmiş", "Ziyaretlerin, değerlendirmelerin ve gizlediğin mekânlar."],
+        ["preferences", "sparkles", "Tercihler", "Öneriler için tercihlerin ve Önersene'nin seni nasıl tanıdığı."],
+        ["account", "user", "Hesap ve gizlilik", "Hesap bilgilerin, verilerini indirme ve silme."]
+    ];
+
+    function profileSection() {
+        const tab = new URLSearchParams(location.search).get("tab");
+        return PROFILE_SECTIONS.some(([key]) => key === tab) ? tab : "saved";
+    }
+
     function renderProfile() {
-        shell(`<main class="content-page account-page">
-            <div class="account-wrap">
-                <div data-profile-account></div>
-                <section class="list-profile" data-profile-lists aria-label="Listelerim"></section>
-                <h1>Kaydedilenler</h1>
-                <section data-campaign-section hidden>
-                    <h2>Geçerli kampanyalar</h2>
-                    <div class="os-campaign-grid" data-profile-campaigns aria-live="polite"></div>
-                </section>
-                <h2>Mekânlar</h2>
-                <p class="account-info" data-profile-storage>Kayıtların yalnızca bu tarayıcıda saklanıyor.</p>
-                <div class="saved-actions" role="group" aria-label="Kayıt sekmeleri">
-                    ${Object.entries(profileTabs).map(([status, label]) => `
-                        <button type="button" class="saved-control" data-account-tab="${status}" aria-pressed="false" aria-label="${label}">
-                            ${label} <span data-account-count></span>
-                        </button>`).join("")}
+        const current = profileSection();
+        const icon = window.OnerseneIcons.icon;
+        const pane = (key, body) => {
+            const [, , title, lead] = PROFILE_SECTIONS.find(([name]) => name === key);
+            return `<section class="profile-pane" data-profile-pane="${key}" aria-labelledby="profile-title-${key}" ${key === current ? "" : "hidden"}>
+                <header class="profile-pane-head"><h1 id="profile-title-${key}">${title}</h1><p>${lead}</p></header>
+                ${body}
+            </section>`;
+        };
+        shell(`<main class="content-page account-page profile-page">
+            <div class="profile-layout">
+                <aside class="profile-side">
+                    <div class="profile-identity" data-profile-identity></div>
+                    <nav class="profile-menu" aria-label="Profil bölümleri">
+                        ${PROFILE_SECTIONS.map(([key, iconName, title]) => `<button type="button" class="profile-menu-item" data-profile-tab="${key}"
+                            ${key === current ? 'aria-current="page"' : ""}>${icon(iconName, { size: 18 })}<span>${title}</span>${key === "saved" ? '<span class="profile-menu-count" data-profile-saved-count></span>' : ""}</button>`).join("")}
+                    </nav>
+                </aside>
+                <div class="profile-content">
+                    ${pane("saved", `
+                        <section class="profile-card" data-campaign-section hidden>
+                            <h2>Geçerli kampanyalar</h2>
+                            <div class="os-campaign-grid" data-profile-campaigns aria-live="polite"></div>
+                        </section>
+                        <section class="profile-card">
+                            <h2>Mekânlar</h2>
+                            <p class="account-info" data-profile-storage>Kayıtların yalnızca bu tarayıcıda saklanıyor.</p>
+                            <div class="saved-actions" role="group" aria-label="Kayıt sekmeleri">
+                                ${Object.entries(profileTabs).map(([status, label]) => `
+                                    <button type="button" class="saved-control" data-account-tab="${status}" aria-pressed="false" aria-label="${label}">
+                                        ${label} <span data-account-count></span>
+                                    </button>`).join("")}
+                            </div>
+                            <p class="saved-message" data-account-error role="alert"></p>
+                            <div class="account-results" data-account-results aria-live="polite">
+                                <p class="discovery-status">İşletmeler yükleniyor…</p>
+                            </div>
+                        </section>`)}
+                    ${pane("history", `<div class="profile-history" data-profile-history></div>`)}
+                    ${pane("preferences", `<div data-profile-preferences-wrap></div>
+                        <section class="profile-card insights-panel" data-insights-profile aria-label="Önersene seni nasıl tanıyor?"></section>`)}
+                    ${pane("account", `<div data-profile-account></div>
+                        <section class="profile-card privacy-panel" data-profile-privacy aria-label="Gizlilik ve veriler"></section>`)}
                 </div>
-                <p class="saved-message" data-account-error role="alert"></p>
-                <div class="account-results" data-account-results aria-live="polite">
-                    <p class="discovery-status">İşletmeler yükleniyor…</p>
-                </div>
-                <div data-profile-history></div>
-                <section class="insights-panel" data-insights-profile aria-label="Önersene seni nasıl tanıyor?"></section>
-                <section class="privacy-panel" data-profile-privacy aria-label="Gizlilik ve veriler"></section>
             </div>
         </main>`, "profile");
 
@@ -645,6 +682,8 @@
         const errorMessage = page.querySelector("[data-account-error]");
         const controller = new AbortController();
         const account = page.querySelector("[data-profile-account]");
+        const preferencesWrap = page.querySelector("[data-profile-preferences-wrap]");
+        const identity = page.querySelector("[data-profile-identity]");
         const storageInfo = page.querySelector("[data-profile-storage]");
         let selected = "all";
         let businesses;
@@ -658,23 +697,31 @@
             campaigns.textContent = user ? "Kampanyalar yükleniyor…" : "";
             if (user) window.OnerseneBusiness.loadSavedCampaigns(campaigns, true);
             storageInfo.textContent = user ? "Kayıtların hesabında saklanıyor" : "Kayıtların yalnızca bu tarayıcıda saklanıyor.";
+            const initial = user ? Array.from(user.displayName)[0]?.toLocaleUpperCase("tr") : "";
+            identity.innerHTML = user
+                ? `<span class="profile-avatar" aria-hidden="true">${initial ? escapeHtml(initial) : window.OnerseneIcons.icon("user")}</span>
+                    <span class="profile-identity-text"><strong>${escapeHtml(user.displayName)}</strong><span>${escapeHtml(user.email)}</span></span>`
+                : `<span class="profile-avatar" aria-hidden="true">${window.OnerseneIcons.icon("user")}</span>
+                    <span class="profile-identity-text"><strong>Misafir</strong><a href="${escapeHtml(authLink("/profile"))}" data-nav>Giriş yap</a></span>`;
             if (!user) {
-                account.innerHTML = `<p class="account-info">Kaydettiklerini kaybetme, telefonunda da gör.
+                const signup = `<p class="account-info profile-card">Kaydettiklerini kaybetme, telefonunda da gör.
                     <a href="${escapeHtml(authLink("/profile"))}&amp;mode=register" data-nav>Hesap oluştur</a></p>`;
+                account.innerHTML = signup;
+                preferencesWrap.innerHTML = signup;
                 return;
             }
-            account.innerHTML = `<section class="account-profile-panel" aria-label="Hesap bilgileri">
-                <h2>${escapeHtml(user.displayName)}</h2>
-                <p>${escapeHtml(user.email)}</p>
+            account.innerHTML = `<section class="profile-card account-profile-panel" aria-label="Hesap bilgileri">
+                <h2>Hesap</h2>
+                <dl class="profile-facts"><div><dt>Ad</dt><dd>${escapeHtml(user.displayName)}</dd></div><div><dt>E-posta</dt><dd>${escapeHtml(user.email)}</dd></div></dl>
                 <button type="button" class="saved-control" data-account-logout aria-label="Çıkış yap">Çıkış yap</button>
                 <p class="saved-message" data-logout-error role="alert"></p>
-            </section>
-            <section class="account-profile-panel" aria-label="Tercihler" id="account-preferences" tabindex="-1">
-                <h2>Tercihler</h2>
+            </section>`;
+            preferencesWrap.innerHTML = `<section class="profile-card account-profile-panel" aria-label="Tercihler" id="account-preferences" tabindex="-1">
+                <h2>Öneri tercihlerin</h2>
                 <div data-profile-preferences></div>
             </section>`;
 
-            const preferences = account.querySelector("[data-profile-preferences]");
+            const preferences = preferencesWrap.querySelector("[data-profile-preferences]");
             const logout = account.querySelector("[data-account-logout]");
             logout.addEventListener("click", async () => {
                 logout.disabled = true;
@@ -682,7 +729,7 @@
                 error.textContent = "";
                 try {
                     await store.logout();
-                    if (page.isConnected) account.querySelector("a")?.focus({ preventScroll: true });
+                    if (page.isConnected) identity.querySelector("a")?.focus({ preventScroll: true });
                 } catch (failure) {
                     error.textContent = failure.message;
                     logout.disabled = false;
@@ -716,12 +763,14 @@
                 tab.querySelector("[data-account-count]").textContent = `(${count})`;
             }
             errorMessage.textContent = store.isAvailable() ? "" : store.unavailableMessage;
+            const savedCount = store.listSaved().length;
+            page.querySelector("[data-profile-saved-count]").textContent = savedCount ? String(savedCount) : "";
             if (!businesses) return;
 
             const entries = store.listSaved(selected === "all" ? undefined : selected);
             results.innerHTML = entries.length
                 ? `<ul class="account-items">${entries.map(entry => profileItem(entry, businesses.get(entry.businessId))).join("")}</ul>`
-                : `<div class="discovery-status"><p>Henüz bu sekmede bir yer yok. Keşfet sayfasında 🔖 düğmesiyle kaydetmeye başla.</p><a class="saved-control" href="/" data-nav>Keşfet</a></div>`;
+                : `<div class="discovery-status"><p>Henüz bu sekmede bir yer yok. Keşfet sayfasında ${window.OnerseneIcons.icon("bookmark", { size: 16 })} düğmesiyle kaydetmeye başla.</p><a class="saved-control" href="/" data-nav>Keşfet</a></div>`;
         }
 
         async function load() {
@@ -741,6 +790,20 @@
         }
 
         page.addEventListener("click", async event => {
+            const section = event.target.closest("[data-profile-tab]");
+            if (section) {
+                const key = section.dataset.profileTab;
+                for (const item of page.querySelectorAll("[data-profile-tab]")) {
+                    if (item === section) item.setAttribute("aria-current", "page");
+                    else item.removeAttribute("aria-current");
+                }
+                for (const paneElement of page.querySelectorAll("[data-profile-pane]")) paneElement.hidden = paneElement.dataset.profilePane !== key;
+                history.replaceState(history.state, "", key === "saved" ? "/profile" : "/profile?tab=" + key);
+                if (window.matchMedia("(max-width: 900px)").matches) {
+                    page.querySelector(".profile-content").scrollIntoView({ block: "start", behavior: "smooth" });
+                }
+                return;
+            }
             const tab = event.target.closest("[data-account-tab]");
             if (tab) {
                 selected = tab.dataset.accountTab;
@@ -765,13 +828,11 @@
         sync();
         load();
         const unsubscribe = store.subscribe(sync);
-        const leaveLists = window.OnerseneLists.mountProfile(page.querySelector("[data-profile-lists]"));
         const leaveHistory = window.OnerseneFeedback.mountHistory(page.querySelector("[data-profile-history]"));
         const leaveInsights = window.OnerseneFeedback.mountInsights(page.querySelector("[data-insights-profile]"));
         const leavePrivacy = mountPrivacy(page.querySelector("[data-profile-privacy]"));
         return () => {
             unsubscribe();
-            leaveLists();
             leaveHistory();
             leaveInsights();
             leavePrivacy();

@@ -7,8 +7,8 @@
 #   node --check business.js
 #   node --check saved-store.js
 #   node --check account.js
-#   node --check lists.js
 #   node --check feedback.js
+#   node --check icons.js
 
 name: CI
 
@@ -61,5 +61,5 @@ jobs:
           node --check business.js
           node --check saved-store.js
           node --check account.js
-          node --check lists.js
           node --check feedback.js
+          node --check icons.js

@@ -17,10 +17,10 @@
         const isPrompt = visitId != null;
         const controls = document.createElement("div");
         controls.innerHTML = `<div class="feedback-actions" role="group" aria-label="Değerlendirme">
-            ${button("👍 Beğendim", 'data-feedback-value="1" aria-pressed="false"')}
-            ${button("👎 Beğenmedim", 'data-feedback-value="-1" aria-pressed="false"')}
+            ${button(`${window.OnerseneIcons.icon("thumbs-up", { size: 16 })} Beğendim`, 'data-feedback-value="1" aria-pressed="false"')}
+            ${button(`${window.OnerseneIcons.icon("thumbs-down", { size: 16 })} Beğenmedim`, 'data-feedback-value="-1" aria-pressed="false"')}
             ${isPrompt ? button("Gitmedim", "data-feedback-dismiss") : ""}
-            ${button("✕ Kapat", "data-feedback-close")}
+            ${button(`${window.OnerseneIcons.icon("x", { size: 16 })} Kapat`, "data-feedback-close")}
         </div>
         <div data-feedback-reasons hidden></div>
         <p class="feedback-message" data-feedback-error role="alert"></p>`;
@@ -246,7 +246,7 @@
                         <span>${visit.source === "directions" ? "Yol tarifi" : "Elle eklendi"} · ${escapeHtml(dateLabel(visit.createdAt))}</span></li>`).join("")}
                     </ul>` : "<p>Henüz ziyaret kaydın yok.</p>"}
                     <h3>Değerlendirmeler</h3>${entries.length ? `<ul class="feedback-history-items">
-                    ${entries.map(entry => `<li><strong>${entry.value === 1 ? "👍 Beğendim" : "👎 Beğenmedim"} · ${name(entry)}</strong>
+                    ${entries.map(entry => `<li><strong>${window.OnerseneIcons.icon(entry.value === 1 ? "thumbs-up" : "thumbs-down", { size: 16 })} ${entry.value === 1 ? "Beğendim" : "Beğenmedim"} · ${name(entry)}</strong>
                         <span>${escapeHtml(dateLabel(entry.createdAt))}</span>
                         ${entry.reasons.length ? `<span>${escapeHtml(entry.reasons.map(code => reasons[entry.value]?.[code]).filter(Boolean).join(" · "))}</span>` : ""}
                         ${button("Geri bildirimi sil", `data-delete-feedback="${escapeHtml(entry.id)}"`)}</li>`).join("")}</ul>` :
