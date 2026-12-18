@@ -1,2 +1,3 @@
-# İsteğe bağlı: AI önerilerini Claude ile üretmek için. Uygulamanın geri kalanı ek paket gerektirmez.
+flask>=3.0,<4
+# İsteğe bağlı: AI önerilerini Claude ile üretmek için.
 anthropic

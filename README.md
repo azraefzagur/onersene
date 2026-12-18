@@ -20,12 +20,18 @@ Bir semtte ne yapacağına karar veremediğinde Önersene, mekânları keşfetme
 
 ## Kurulum ve çalıştırma
 
-Python 3.9 veya üzeri gerekir. Python paketi ve ayrı bir veritabanı kurulumu gerekmez. Proje kökünden başlat:
+Python 3.9 veya üzeri gerekir. Ayrı bir veritabanı kurulumu gerekmez; bağımlılıkları (Flask) kurmak için proje kökünde şu komutu çalıştır:
+
+```sh
+pip install -r requirements.txt
+```
+
+Ardından sunucuyu başlat:
 
 - Windows: `py server.py`
 - macOS veya Linux: `python3 server.py`
 
-Tarayıcıda [http://127.0.0.1:5050](http://127.0.0.1:5050) adresini aç. Başka bir port için Windows PowerShell’de başlatmadan önce `$env:PORT = 5051` ayarla. macOS veya Linux’ta `PORT=5051 python3 server.py` kullan.
+Tarayıcıda [http://127.0.0.1:5050](http://127.0.0.1:5050) adresini aç. Başka bir port için Windows PowerShell’de başlatmadan önce `$env:PORT = 5051` ayarla. macOS veya Linux’ta `PORT=5051 python3 server.py` kullan. Üretim ortamında geliştirme sunucusu yerine `waitress` (Windows uyumlu) veya `gunicorn server:app` gibi bir WSGI sunucusu kullanılmalıdır.
 
 ## Kaydedilenler (#18)
 
@@ -86,18 +92,19 @@ python3 server.py
 | `saved-store.js` | Tarayıcı depolaması, oturum önbelleği, veri aktarımı |
 | `account.js` | Giriş, kayıt, tanışma, Profil ve gizlilik |
 | `feedback.js` | Değerlendirme, geçmiş ve içgörüler |
-| `server.py`, `data/demo.json` | Yerel HTTP sunucusu, statik dosyalar ve örnek işletme verileri |
-| `account_api.py`, `auth.py` | API yönlendirmesi, hesap, oturum ve hız sınırı |
-| `lists_api.py`, `feedback_api.py`, `privacy_api.py` | Listeler (yalnızca API; arayüzü yok), değerlendirme ve kişisel veri işlemleri |
+| `server.py`, `data/demo.json` | Flask uygulama fabrikası (`create_app`), ortak hata/CSRF katmanı, statik dosya/SPA sunumu ve örnek işletme verileri |
+| `account_api.py`, `auth.py` | Hesap, oturum, kayıtlı mekânlar ve tercihler Blueprint'i; şifre özeti ve hız sınırı |
+| `business_api.py` | İşletme paneli, kampanyalar, menü, fotoğraf yükleme ve AI öneri Blueprint'i |
+| `lists_api.py`, `feedback_api.py`, `privacy_api.py` | Listeler (yalnızca API; arayüzü yok), değerlendirme ve kişisel veri Blueprint'leri |
 | `storage.py` | SQLite bağlantıları ve şema migrasyonları |
 
 ```text
 Tarayıcı modülleri
   ├─ Hesapsız veriler → localStorage
-  └─ HTTP → server.py
-       ├─ Keşif → data/demo.json
-       └─ account_api → lists_api / feedback_api / privacy_api
-                         └─ storage.py → SQLite
+  └─ HTTP → server.py (Flask)
+       ├─ Keşif & statik/SPA → data/demo.json, index.html
+       └─ Blueprint'ler → account_api / business_api / lists_api / feedback_api / privacy_api
+                            └─ storage.py → SQLite
 ```
 
 ## API

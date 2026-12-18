@@ -1,12 +1,20 @@
-"""Authenticated account data export and deletion."""
+"""Flask Blueprint for authenticated account data export and deletion."""
 
 from collections import defaultdict
 
+from flask import Blueprint, request
+
 import auth
-from account_api import ApiError, NO_SESSION, get_preferences, public_user, read_body, saved_record, send
+import catalog
+from account_api import (
+    ApiError, NO_SESSION, empty_response, get_preferences, json_response,
+    public_user, read_body, saved_record,
+)
 from feedback_api import feedback_history, hidden_record, visit_payload
 from lists_api import item_payload
 from storage import connect, timestamp, utc_now
+
+bp = Blueprint("privacy", __name__, url_prefix="/api")
 
 
 def export_lists(db, user_id, businesses):
@@ -31,7 +39,8 @@ def export_lists(db, user_id, businesses):
             })
     owned_rows = db.execute(
         """SELECT id, name, visibility, is_collaborative, created_at, updated_at
-           FROM lists WHERE owner_id = ? ORDER BY id""", (user_id,),
+           FROM lists WHERE owner_id = ? ORDER BY id""",
+        (user_id,),
     )
     owned = [
         {"id": row["id"], "name": row["name"], "visibility": row["visibility"],
@@ -41,7 +50,8 @@ def export_lists(db, user_id, businesses):
     ]
     member_rows = db.execute(
         """SELECT lists.name, member.role FROM list_members AS member
-           JOIN lists ON lists.id = member.list_id WHERE member.user_id = ? ORDER BY lists.id""", (user_id,),
+           JOIN lists ON lists.id = member.list_id WHERE member.user_id = ? ORDER BY lists.id""",
+        (user_id,),
     )
     return owned, [dict(row) for row in member_rows], contributions
 
@@ -53,7 +63,8 @@ def export_data(db, user, demo_businesses):
     saved = db.execute("SELECT * FROM saved_places WHERE user_id = ? ORDER BY business_id", (user_id,))
     votes = db.execute(
         """SELECT list_id AS listId, business_id AS businessId, created_at AS createdAt
-           FROM list_votes WHERE user_id = ? ORDER BY list_id, business_id""", (user_id,),
+           FROM list_votes WHERE user_id = ? ORDER BY list_id, business_id""",
+        (user_id,),
     )
     visits = db.execute("SELECT * FROM visits WHERE user_id = ? ORDER BY created_at DESC, id DESC", (user_id,))
     hidden = db.execute("SELECT * FROM hidden_businesses WHERE user_id = ? ORDER BY business_id", (user_id,))
@@ -65,7 +76,9 @@ def export_data(db, user, demo_businesses):
         "saved": [saved_record(row, businesses) for row in saved],
         "savedCampaigns": [dict(row) for row in db.execute(
             "SELECT campaign_id AS campaignId, saved_at AS savedAt FROM saved_campaigns "
-            "WHERE user_id = ? ORDER BY saved_at DESC", (user_id,))],
+            "WHERE user_id = ? ORDER BY saved_at DESC",
+            (user_id,),
+        )],
         "ownedLists": owned,
         "memberships": memberships,
         "itemsAddedToOtherLists": contributions,
@@ -102,21 +115,34 @@ def delete_account(db, user, password, ip):
     db.execute("DELETE FROM users WHERE id = ?", (user["id"],))
 
 
-def handle(handler, businesses):
-    token = auth.read_token(handler.headers)
+@bp.get("/me/export")
+def export_my_data():
+    token = auth.read_token(request.headers)
     if not token:
         raise ApiError(401, NO_SESSION)
-    deleting = handler.command == "DELETE"
-    body = read_body(handler, required=True) if deleting else None
     with connect() as db:
-        db.execute("BEGIN IMMEDIATE" if deleting else "BEGIN")
+        db.execute("BEGIN")
         user = auth.session_user(db, token)
         if not user:
             raise ApiError(401, NO_SESSION)
-        if deleting:
-            delete_account(db, user, body.get("password"), handler.client_address[0])
-        else:
-            result = export_data(db, user, businesses)
-    if deleting:
-        return send(handler, 204, cookie=auth.session_cookie())
-    send(handler, 200, result, disposition='attachment; filename="onersene-verilerim.json"')
+        result = export_data(db, user, catalog.all_businesses())
+    return json_response(
+        result,
+        200,
+        headers={"Content-Disposition": 'attachment; filename="onersene-verilerim.json"'},
+    )
+
+
+@bp.delete("/me")
+def delete_my_account():
+    token = auth.read_token(request.headers)
+    if not token:
+        raise ApiError(401, NO_SESSION)
+    body = read_body(required=True)
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        user = auth.session_user(db, token)
+        if not user:
+            raise ApiError(401, NO_SESSION)
+        delete_account(db, user, body.get("password"), request.remote_addr or "127.0.0.1")
+    return auth.set_session_cookie(empty_response(204))
