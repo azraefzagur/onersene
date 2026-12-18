@@ -41,7 +41,30 @@ Tarayıcıda [http://127.0.0.1:5050](http://127.0.0.1:5050) adresini aç. Başka
 
 ### Google ile giriş ve Claude
 
-- **Google ile giriş:** Google Cloud Console’da bir OAuth istemci kimliği (Web) oluştur, `http://localhost:5050` adresini yetkili JavaScript kaynaklarına ekle ve sunucuyu `GOOGLE_CLIENT_ID` ile başlat. Değişken yoksa Google düğmesi gösterilmez.
+#### Google ile giriş (macOS / Linux)
+
+1. Google Auth Platform’da uygulamayı yapılandır. Test hesaplarını Audience → Test users bölümüne ekle.
+2. Clients → Create client → Web application seç. Authorized JavaScript origins alanına `http://localhost` ve `http://localhost:5050` adreslerini ayrı satırlarda ekle. Açılır pencere akışı için yönlendirme adresi gerekmez.
+3. Proje dizininde aşağıdaki örnek değeri kendi Client ID değerinle değiştir. Client Secret veya JSON dosyasını projeye ekleme.
+
+```sh
+export GOOGLE_CLIENT_ID="YOUR_CLIENT_ID.apps.googleusercontent.com"
+python3 server.py
+```
+
+4. [Önersene](http://localhost:5050) adresini aç. Kimlik tanımlı değilse düğme gizlenir. Terminali yeniden açarsan değişkeni tekrar tanımla.
+
+**Tarayıcıda kontrol**
+
+- Kullanıcı ve İşletme sekmelerinden iki ayrı yeni hesapla giriş yap. İşletme için Özet panelini kontrol et. Sayfayı yenilediğinde aynı hesap açık kalmalı.
+- Google girişinde ilk kayıt için 201, sonraki giriş için 200 beklenir. Girişten sonra çağrılan `/api/me/saved`, `/api/me/hidden` ve `/api/auth/me` istekleri 200 dönmeli. Oturum açmadan önceki 401 normaldir.
+- E-posta ve şifreyle açılmış ayrı bir test hesabında bir mekân kaydet. Çıkış yapıp aynı adresle diğer sekmeden Google girişini dene. Kayıtlı mekân ve hesap türü korunmalı.
+- Düğmeyi iki temada kontrol et. İptal ve geçersiz istemci kimliği denemelerinde gösterilen mesajı kaydet. Ardından doğru kimlikle yeniden başlat.
+
+**Otomatik kontrol** — `python3 -B -m unittest discover -s tests -p test_google_session.py -v` komutu geçici veritabanında çalışır. Google yanıtı taklit edilir. JSON içeren bir çerezin oturum çerezinden önce veya sonra gelmesini sınar. Gerçek Google girişi ayrıca denenmelidir.
+
+#### Claude
+
 - **AI önerileri:** `pip install -r requirements.txt` ile `anthropic` paketini kur ve `ant auth login` çalıştır (veya `ANTHROPIC_API_KEY` ayarla). Asistan `claude-opus-5-5` modeliyle adaylar arasından seçim yapar. Paket veya kimlik bilgisi yoksa, istek başarısız olursa ya da `ONERSENE_AI=off` ise aynı öneriler kurallarla üretilir. Claude yalnızca sunucunun seçtiği adaylar arasından seçer; listede olmayan bir işletme önerilmez. `AI_REQUESTS_PER_HOUR` saatlik sınırı değiştirir (varsayılan 30).
 
 ## Mimari

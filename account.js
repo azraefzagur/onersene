@@ -171,14 +171,59 @@
         const clientId = (await configRequest).googleClientId;
         if (!clientId || !container.isConnected) return;
         try {
-            await loadGoogle(clientId, response => signIn(response.credential).catch(error => showError(error.message)));
+            const notice = document.createElement("p");
+            notice.className = "os-google-status";
+            notice.setAttribute("role", "status");
+            const invalid = "Google giriş ayarı geçersiz. Web istemci kimliğini kontrol edin.";
+            if (!/^\d+-[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(clientId)) {
+                container.replaceChildren(notice);
+                notice.textContent = invalid;
+                return;
+            }
+            let pending = false;
+            let timer;
+            function stopWatching() {
+                pending = false;
+                clearTimeout(timer);
+                window.removeEventListener("focus", onReturn);
+            }
+            // Focus can also return when switching windows. Never claim cancellation.
+            function onReturn() {
+                clearTimeout(timer);
+                timer = setTimeout(() => {
+                    if (pending && container.isConnected) {
+                        notice.textContent = "Google ile giriş tamamlanmadı. Pencereyi kapattıysan tekrar deneyebilirsin.";
+                    }
+                    stopWatching();
+                }, 1200);
+            }
+            function onClick() {
+                stopWatching();
+                pending = true;
+                notice.textContent = "Hesabını Google penceresinde seç. Girişi iptal ettiysen tekrar deneyebilirsin.";
+                window.addEventListener("focus", onReturn);
+            }
+            await loadGoogle(clientId, response => {
+                stopWatching();
+                if (!container.isConnected) return;
+                notice.textContent = "";
+                if (!response?.credential) {
+                    notice.textContent = "Google ile giriş tamamlanmadı. Lütfen tekrar dene.";
+                    return;
+                }
+                signIn(response.credential).catch(error => {
+                    if (container.isConnected) showError(error.message);
+                });
+            });
             if (!container.isConnected) return;
             const dark = document.documentElement.getAttribute("data-theme") === "dark";
             window.google.accounts.id.renderButton(container, {
+                click_listener: onClick,
                 theme: dark ? "filled_black" : "outline", size: "large", shape: "pill",
                 text: "continue_with", locale: "tr", width: Math.min(container.clientWidth || 320, 400)
             });
             container.insertAdjacentHTML("afterend", '<p class="os-divider"><span>veya e-posta ile</span></p>');
+            container.after(notice);
         } catch {
             container.innerHTML = '<p class="account-info">Google ile giriş şu an yüklenemedi. E-posta ile devam edebilirsin.</p>';
         }
