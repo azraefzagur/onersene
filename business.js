@@ -418,6 +418,32 @@
         </div>`;
     }
 
+    function chatHistoryPayload() {
+        const turns = [];
+        for (let i = 0; i < state.chat.length; i++) {
+            const current = state.chat[i];
+            const next = state.chat[i + 1];
+            if (current.role === "user" && next && next.role === "bot") {
+                turns.push({
+                    message: current.text.slice(0, 300),
+                    categoryId: next.result.category ? next.result.category.id : null,
+                    amenities: (next.result.detectedAmenities || []).map(a => a.key),
+                    recommendations: (next.result.recommendations || []).slice(0, 3).map(r => ({
+                        businessId: r.business.id,
+                        name: String(r.business.name || "").slice(0, 80)
+                    }))
+                });
+                i++;
+            }
+        }
+        return turns.slice(-6);
+    }
+
+    function updateNewChatButton() {
+        const button = document.querySelector("[data-new-chat]");
+        if (button) button.hidden = !state.chat.length;
+    }
+
     function renderChatLog() {
         const log = document.getElementById("os-chat-log");
         if (!log) return;
@@ -426,6 +452,7 @@
             <div class="os-suggestions">${SUGGESTIONS.map(text => `<button type="button" class="outline-button" data-suggest="${escapeHtml(text)}">${escapeHtml(text)}</button>`).join("")}</div>
         </div>`;
         log.scrollTop = log.scrollHeight;
+        updateNewChatButton();
     }
 
     function locationStatus() {
@@ -442,7 +469,10 @@
                 <header class="os-chat-head">
                     <div><span class="discovery-eyebrow">Öneri asistanı</span><h1 id="os-chat-title">Sana ne önereyim?</h1>
                         <p class="os-chat-lead">Ne aradığını yaz; yakınlığa, kampanyalara ve fiziki şartlara bakıp 3 yer önereyim.</p></div>
-                    <p class="os-location-status" id="os-location-status">${locationStatus()}</p>
+                    <div class="os-chat-head-row">
+                        <p class="os-location-status" id="os-location-status">${locationStatus()}</p>
+                        <button type="button" class="outline-button os-small" data-new-chat ${state.chat.length ? "" : "hidden"}>Yeni sohbet</button>
+                    </div>
                 </header>
                 <div class="os-chat-log" id="os-chat-log" aria-live="polite"></div>
                 <form class="os-chat-form" data-business-form="chat">
@@ -469,14 +499,24 @@
         };
     }
 
+    function resetChat() {
+        state.chat = [];
+        renderChatLog();
+        chatHooks.onResults?.([]);
+        document.getElementById("os-chat-input")?.focus();
+    }
+
     async function sendChat(message) {
         message = message.trim();
         if (!message || state.chat.some(entry => entry.role === "pending")) return;
+        const history = chatHistoryPayload();
         state.chat.push({ role: "user", text: message }, { role: "pending" });
         renderChatLog();
         let entry;
         try {
-            entry = { role: "bot", result: await api("/api/ai/recommend", "POST", { message, ...(state.location || {}) }) };
+            const payload = { message, ...(state.location || {}) };
+            if (history.length) payload.history = history;
+            entry = { role: "bot", result: await api("/api/ai/recommend", "POST", payload) };
         } catch (error) {
             entry = { role: "error", text: error.message };
         }
@@ -1024,6 +1064,7 @@
         if ("saveCampaign" in data) return toggleCampaign(target);
         if ("saveRecommendation" in data) return toggleRecommendation(target);
         if ("suggest" in data) return sendChat(data.suggest);
+        if ("newChat" in data) return resetChat();
         if ("recFocus" in data) return chatHooks.onFocus?.(Number(data.recFocus));
         if ("shareLocation" in data) {
             requestLocation().catch(error => toast(error.message, "error"));
