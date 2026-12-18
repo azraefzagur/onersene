@@ -217,7 +217,7 @@
             if (request !== state.request) return;
             page(`<header class="os-page-head"><span class="discovery-eyebrow">Şu an geçerli</span><h1>Kampanyalar</h1>
                 <p>İşletmelerin yayındaki kampanyaları. Haritada <span class="os-legend-dot os-inline-dot"></span> turuncu işaretle görünürler.</p>
-                <a class="outline-button" href="/categories?campaign=1" data-nav>Kampanyalı işletmeleri haritada gör</a></header>
+                <a class="outline-button" href="/categories?campaign=1" data-nav>Kampanyalı işletmeleri listele</a></header>
                 ${campaigns.length ? `<div class="os-campaign-grid">${campaigns.map(c => campaignCard(c, c.business)).join("")}</div>`
                     : `<p class="discovery-status">Şu anda aktif kampanya yok.</p>`}`, "campaigns");
             loadSavedCampaigns(document.querySelector(".os-wrap"));
