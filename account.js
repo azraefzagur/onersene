@@ -718,6 +718,7 @@
             </section>`;
             preferencesWrap.innerHTML = `<section class="profile-card account-profile-panel" aria-label="Tercihler" id="account-preferences" tabindex="-1">
                 <h2>Öneri tercihlerin</h2>
+                <p class="account-info">Bu tercihler öneri asistanının sıralamasını etkiler.</p>
                 <div data-profile-preferences></div>
             </section>`;
 

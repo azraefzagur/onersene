@@ -128,7 +128,7 @@ class PublicCatalogTests(BusinessApiCase):
         self.assertIn("Wi-Fi", extras["amenityLabels"])
         self.call("GET", "/api/businesses/999/extras", expect=404)
         self.assertEqual({c["business"]["id"] for c in self.get("/api/campaigns")}, {1, 4, 7, 10})
-        self.assertEqual(len(self.get("/api/amenities")), 12)
+        self.assertEqual(len(self.get("/api/amenities")), 15)
         self.assertEqual(self.get("/api/config"), {"googleClientId": None, "aiEnabled": False})
 
     def test_reads_do_not_create_the_database(self):
