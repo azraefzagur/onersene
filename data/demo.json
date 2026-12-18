@@ -40,7 +40,9 @@
         "wifi",
         "outlets",
         "quiet",
-        "card"
+        "card",
+        "vegan_options",
+        "vegetarian_options"
       ]
     },
     {
@@ -56,7 +58,8 @@
       "amenities": [
         "card",
         "kids",
-        "accessible"
+        "accessible",
+        "vegetarian_options"
       ]
     },
     {
@@ -89,7 +92,9 @@
         "wifi",
         "outlets",
         "quiet",
-        "card"
+        "card",
+        "vegan_options",
+        "vegetarian_options"
       ]
     },
     {
@@ -106,7 +111,9 @@
         "outdoor",
         "sea_view",
         "card",
-        "pets"
+        "pets",
+        "vegan_options",
+        "gluten_free_options"
       ]
     },
     {
@@ -137,7 +144,9 @@
       "amenities": [
         "outdoor",
         "card",
-        "sea_view"
+        "sea_view",
+        "vegetarian_options",
+        "gluten_free_options"
       ]
     },
     {

@@ -6,6 +6,7 @@ database already exists, so public GET requests never create files.
 """
 
 import json
+import statistics
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -32,7 +33,12 @@ AMENITIES = {
     "open_24h": "7/24 açık",
     "delivery": "Eve teslimat",
     "card": "Kartla ödeme",
+    "vegan_options": "Vegan seçenekler",
+    "vegetarian_options": "Vejetaryen seçenekler",
+    "gluten_free_options": "Glutensiz seçenekler",
 }
+PRICE_LEVEL_LOW_MAX = 150.0
+PRICE_LEVEL_MID_MAX = 300.0
 ACTIVE_SQL = "c.is_active = 1 AND c.starts_on <= ? AND (c.ends_on IS NULL OR c.ends_on >= ?)"
 
 
@@ -280,6 +286,45 @@ def menu_for(business_id):
     with connect() as db:
         rows = db.execute("SELECT * FROM menu_items WHERE business_id = ? ORDER BY section, id", (business_id,))
         return [menu_from_row(row) for row in rows]
+
+
+def price_level_from_prices(prices):
+    """Map menu item prices to a coarse budget bucket ('low', 'mid', 'high'), or None if empty."""
+    valid = [float(p) for p in prices if p is not None and float(p) >= 0]
+    if not valid:
+        return None
+    median = statistics.median(valid)
+    if median <= PRICE_LEVEL_LOW_MAX:
+        return "low"
+    if median <= PRICE_LEVEL_MID_MAX:
+        return "mid"
+    return "high"
+
+
+def price_level(business_id):
+    return price_level_from_prices(item["price"] for item in menu_for(business_id))
+
+
+def price_levels_for(business_ids):
+    """Compute budget buckets for a set of businesses in a single DB read when present."""
+    wanted = set(business_ids)
+    if not wanted:
+        return {}
+    by_business = {}
+    for item in DEMO.get("menuItems", []):
+        if item["businessId"] in wanted:
+            by_business.setdefault(item["businessId"], []).append(item["price"])
+    owned_ids = [bid for bid in wanted if is_owned(bid)]
+    if owned_ids and database_exists():
+        placeholders = ",".join("?" for _ in owned_ids)
+        with connect() as db:
+            rows = db.execute(
+                f"SELECT business_id, price FROM menu_items WHERE business_id IN ({placeholders})",
+                owned_ids,
+            )
+            for row in rows:
+                by_business.setdefault(row["business_id"], []).append(row["price"])
+    return {bid: price_level_from_prices(prices) for bid, prices in by_business.items()}
 
 
 # ---------- counters for the owner dashboard ----------

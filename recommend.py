@@ -46,12 +46,30 @@ AMENITY_WORDS = {
     "open_24h": ["gece", "7/24", "24 saat", "nobetci", "gec saat"],
     "delivery": ["teslimat", "eve getir", "siparis", "paket"],
     "card": ["kart", "kredi karti", "temassiz"],
+    "vegan_options": ["vegan", "bitkisel"],
+    "vegetarian_options": ["vejetaryen", "etsiz"],
+    "gluten_free_options": ["glutensiz", "gluten", "colyak"],
 }
 
 CAMPAIGN_WORDS = ["kampanya", "indirim", "ucuz", "firsat", "hediye", "uygun fiyat"]
 CLOSER_WORDS = ["daha yakin", "en yakin", "yakin olani", "yakini", "yurume mesafesi"]
 ALTERNATIVE_WORDS = ["baska", "diger", "alternatif", "haricinde", "bunlar disinda", "farkli"]
 RATING_WORDS = ["en iyi", "en yuksek puan", "yuksek puan", "en begenilen"]
+BUDGET_OVERRIDE_WORDS = {
+    "high": ["luks", "sik", "ozel aksam", "pahali", "fine dining", "ust segment"],
+    "low": ["ucuz", "ekonomik", "uygun fiyat", "butce dostu", "hesapli"],
+}
+LIVELY_WORDS = ["canli", "hareketli", "kalabalik", "muzikli", "eglenceli"]
+DIET_AMENITIES = {
+    "vegan": ("vegan_options", "vegan seçenek"),
+    "vegetarian": ("vegetarian_options", "vejetaryen seçenek"),
+    "gluten_free": ("gluten_free_options", "glutensiz seçenek"),
+}
+FOOD_CATEGORY_ICONS = {"coffee", "restaurant"}
+BUDGET_ORDER = {"low": 0, "mid": 1, "high": 2}
+BUDGET_LABELS = {"low": "düşük", "mid": "orta", "high": "yüksek"}
+AMBIENCE_LABELS = {"quiet": "sessiz ortam", "lively": "canlı ortam"}
+DIET_LABELS = {"vegan": "vegan", "vegetarian": "vejetaryen", "gluten_free": "glutensiz"}
 
 
 def fold(text):
@@ -93,6 +111,90 @@ def wants_alternative(message):
 def wants_high_rating(message):
     text = fold(message)
     return any(word in text for word in RATING_WORDS)
+
+
+def detect_budget_override(message):
+    text = fold(message)
+    for level, words in BUDGET_OVERRIDE_WORDS.items():
+        if any(word in text for word in words):
+            return level
+    return None
+
+
+def detect_ambience_override(message):
+    text = fold(message)
+    if any(word in text for word in LIVELY_WORDS):
+        return "lively"
+    if any(word in text for word in AMENITY_WORDS["quiet"]):
+        return "quiet"
+    return None
+
+
+def format_preferences_line(preferences):
+    if not preferences:
+        return ""
+    parts = []
+    budget = preferences.get("budget")
+    if budget in BUDGET_LABELS:
+        parts.append(f"bütçe {BUDGET_LABELS[budget]}")
+    ambience = preferences.get("ambience")
+    if ambience in AMBIENCE_LABELS:
+        parts.append(AMBIENCE_LABELS[ambience])
+    for diet in preferences.get("diet") or []:
+        if diet in DIET_LABELS:
+            parts.append(DIET_LABELS[diet])
+    if not parts:
+        return ""
+    return "Kullanıcı tercihleri: " + ", ".join(parts) + "."
+
+
+def preference_adjustment(business, preferences, price_level, budget_override, ambience_override):
+    """Soft ranking nudge from user preferences. Explicit message intents always take precedence."""
+    delta = 0.0
+    reasons = []
+    amenities = set(business.get("amenities") or [])
+    category = catalog.category(business.get("categoryId"))
+    is_food = bool(category and category.get("mapIcon") in FOOD_CATEGORY_ICONS)
+
+    # Explicit budget intent in the user's message overrides profile budget preference.
+    if budget_override:
+        if price_level is not None:
+            if price_level == budget_override:
+                delta += 0.12
+            elif abs(BUDGET_ORDER[price_level] - BUDGET_ORDER[budget_override]) == 2:
+                delta -= 0.08
+    elif preferences and preferences.get("budget") in BUDGET_ORDER and price_level is not None:
+        pref_budget = preferences["budget"]
+        diff = abs(BUDGET_ORDER[price_level] - BUDGET_ORDER[pref_budget])
+        if diff == 0:
+            delta += 0.06
+            reasons.append("bütçe tercihine uygun")
+        elif diff == 2:
+            delta -= 0.03
+
+    # Ambience: only apply profile preference if the message didn't specify ambience explicitly.
+    if ambience_override == "lively":
+        if "quiet" not in amenities:
+            delta += 0.08
+    elif not ambience_override and preferences:
+        pref_ambience = preferences.get("ambience")
+        if pref_ambience == "quiet" and "quiet" in amenities:
+            delta += 0.06
+            reasons.append("sessiz ortam tercihine uygun")
+        elif pref_ambience == "lively" and "quiet" not in amenities:
+            delta += 0.03
+            reasons.append("canlı ortam tercihine uygun")
+
+    # Diet preferences: soft boost on cafes and restaurants.
+    if preferences and is_food:
+        diets = [d for d in (preferences.get("diet") or []) if d in DIET_AMENITIES]
+        if diets:
+            matched_diets = [label for d in diets for key, label in [DIET_AMENITIES[d]] if key in amenities]
+            if matched_diets:
+                delta += 0.06 * (len(matched_diets) / len(diets))
+                reasons.append(", ".join(matched_diets) + " tercihine uygun")
+
+    return delta, reasons
 
 
 def sanitize_history(history):
@@ -169,12 +271,14 @@ def distance_km(lat1, lng1, lat2, lng2):
 
 
 def rank(businesses, campaigns_by_business, origin, amenities, campaign_bias,
-         closer_bias=False, rating_bias=False, previous_ids=None, avoid_previous=False):
+         closer_bias=False, rating_bias=False, previous_ids=None, avoid_previous=False,
+         preferences=None, price_levels=None, budget_override=None, ambience_override=None):
     ranked = []
     proximity_weight = 0.65 if closer_bias else 0.4
     campaign_weight = 0.45 if campaign_bias else 0.2
     rating_weight = 0.35 if rating_bias else 0.1
     previous = set(previous_ids or ())
+    levels = price_levels or {}
     for business in businesses:
         km = distance_km(origin[0], origin[1], business["latitude"], business["longitude"])
         proximity = 1 / (1 + km)
@@ -185,11 +289,16 @@ def rank(businesses, campaigns_by_business, origin, amenities, campaign_bias,
         score = proximity_weight * proximity + 0.3 * amenity_score + campaign_weight * (1 if campaigns else 0) + rating_weight * rating
         if avoid_previous and business["id"] in previous:
             score -= 0.35
+        pref_delta, pref_reasons = preference_adjustment(
+            business, preferences, levels.get(business["id"]), budget_override, ambience_override
+        )
+        score += pref_delta
         ranked.append({
             "business": business,
             "distanceKm": round(km, 2),
             "matchedAmenities": matched,
             "campaigns": campaigns,
+            "preferenceReasons": pref_reasons,
             "score": round(score, 4),
         })
     ranked.sort(key=lambda item: (-item["score"], item["distanceKm"], item["business"]["id"]))
@@ -208,6 +317,8 @@ def rule_reason(candidate):
         campaign = candidate["campaigns"][0]
         discount = campaign.get("discountText")
         parts.append(f"aktif kampanya ({discount})" if discount else "aktif kampanyası var")
+    if candidate.get("preferenceReasons"):
+        parts.extend(candidate["preferenceReasons"])
     if not parts:
         description = (candidate["business"].get("description") or "").strip()
         if description:
@@ -224,6 +335,7 @@ Sana yalnızca uygun aday işletmeler JSON olarak veriliyor. Kurallar:
 - Seçerken kullanıcının isteğine uygunluğu, yakınlığı (distanceKm), aktif kampanyaları ve fiziki şartları (amenities) birlikte değerlendir.
 - Her öneri için 1-2 cümlelik, somut bir Türkçe gerekçe yaz: varsa kampanyayı ve isteğe uyan fiziki şartları an; kart üstünde zaten gösterilen mesafe ve puan sayılarını tekrarlama.
 - "konusmaGecmisi" verildiyse önceki soru ve önerileri dikkate alarak takip sorusunu tutarlı biçimde yanıtla.
+- Kullanıcı tercihleri verilmişse yumuşak bir yönlendirme olarak değerlendir; kullanıcının mesajındaki açık isteği her zaman öncelikli tut ve tercihine uyan yerlerde gerekçede bunu kısaca belirt.
 - "intro" alanına kullanıcıya hitap eden tek cümlelik kısa bir giriş yaz."""
 
 OUTPUT_SCHEMA = {
@@ -252,6 +364,7 @@ class ClaudeRecommender:
     """Asks Claude to choose among candidates. Returns None when it cannot answer."""
 
     supports_history = True
+    supports_preferences = True
 
     def __init__(self, client=None):
         self._client = client
@@ -273,9 +386,11 @@ class ClaudeRecommender:
             self._client = anthropic.Anthropic(timeout=30.0, max_retries=1)
         return self._client
 
-    def choose(self, message, candidates, location_known, history=None):
+    def choose(self, message, candidates, location_known, history=None, preferences=None):
         if not self.enabled:
             return None
+        pref_line = format_preferences_line(preferences)
+        system = f"{SYSTEM_PROMPT}\n{pref_line}" if pref_line else SYSTEM_PROMPT
         payload = {
             "kullaniciIstegi": message,
             "konumPaylasildi": location_known,
@@ -316,7 +431,7 @@ class ClaudeRecommender:
                 max_tokens=2000,
                 betas=["server-side-fallback-2026-07-01"],
                 fallbacks="default",
-                system=SYSTEM_PROMPT,
+                system=system,
                 output_config={"effort": "low", "format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}},
                 messages=[{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
             )
@@ -337,10 +452,12 @@ class ClaudeRecommender:
             return None
 
 
-def recommend(message, latitude=None, longitude=None, claude=None, history=None):
+def recommend(message, latitude=None, longitude=None, claude=None, history=None, preferences=None):
     clean_history = sanitize_history(history)
     category, amenities, is_followup = resolve_context(message, clean_history, catalog.CATEGORIES)
     campaign_bias = wants_campaign(message)
+    budget_override = detect_budget_override(message)
+    ambience_override = detect_ambience_override(message)
     closer_bias = is_followup and wants_closer(message)
     rating_bias = is_followup and wants_high_rating(message)
     avoid_previous = is_followup and wants_alternative(message)
@@ -358,19 +475,26 @@ def recommend(message, latitude=None, longitude=None, claude=None, history=None)
     for campaign in catalog.active_campaigns():
         campaigns_by_business.setdefault(campaign["businessId"], []).append(campaign)
 
+    needs_prices = bool((preferences and preferences.get("budget")) or budget_override)
+    price_levels = catalog.price_levels_for([b["id"] for b in businesses]) if needs_prices else {}
+
     candidates = rank(
         businesses, campaigns_by_business, origin, amenities, campaign_bias,
         closer_bias=closer_bias, rating_bias=rating_bias,
         previous_ids=previous_ids, avoid_previous=avoid_previous,
+        preferences=preferences, price_levels=price_levels,
+        budget_override=budget_override, ambience_override=ambience_override,
     )[:MAX_CANDIDATES]
     by_id = {c["business"]["id"]: c for c in candidates}
 
     chosen, intro, source = [], None, "rules"
     if claude and candidates:
+        kwargs = {}
         if clean_history and getattr(claude, "supports_history", False):
-            ai_result = claude.choose(message, candidates, location_known, history=clean_history)
-        else:
-            ai_result = claude.choose(message, candidates, location_known)
+            kwargs["history"] = clean_history
+        if preferences and getattr(claude, "supports_preferences", False):
+            kwargs["preferences"] = preferences
+        ai_result = claude.choose(message, candidates, location_known, **kwargs)
     else:
         ai_result = None
     if isinstance(ai_result, dict):
