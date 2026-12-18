@@ -109,13 +109,18 @@ def format_distance(km):
 
 
 def rule_reason(candidate):
-    parts = [f"{format_distance(candidate['distanceKm'])} uzaklıkta"]
-    if candidate["campaigns"]:
-        parts.append(f"aktif kampanya: {candidate['campaigns'][0]['title']}")
+    parts = []
     if candidate["matchedAmenities"]:
         parts.append(", ".join(catalog.AMENITIES[key] for key in candidate["matchedAmenities"]).lower() + " var")
-    if candidate["business"]["rating"]:
-        parts.append(f"puanı {candidate['business']['rating']}")
+    if candidate["campaigns"]:
+        campaign = candidate["campaigns"][0]
+        discount = campaign.get("discountText")
+        parts.append(f"aktif kampanya ({discount})" if discount else "aktif kampanyası var")
+    if not parts:
+        description = (candidate["business"].get("description") or "").strip()
+        if description:
+            return description if description.endswith((".", "!", "?")) else description + "."
+        return "Aramana uygun öne çıkan seçeneklerden biri."
     text = "; ".join(parts)
     return text[0].upper() + text[1:] + "."
 
@@ -125,7 +130,7 @@ Sana yalnızca uygun aday işletmeler JSON olarak veriliyor. Kurallar:
 - Yalnızca aday listesindeki işletmeleri öner; listede olmayan bir işletme, kampanya veya özellik uydurma.
 - Tam olarak 3 farklı işletme seç (aday 3'ten azsa hepsini). Sıralama en iyi öneriden başlasın.
 - Seçerken kullanıcının isteğine uygunluğu, yakınlığı (distanceKm), aktif kampanyaları ve fiziki şartları (amenities) birlikte değerlendir.
-- Her öneri için 1-2 cümlelik, somut bir Türkçe gerekçe yaz: mesafeyi, varsa kampanyayı ve isteğe uyan fiziki şartları an.
+- Her öneri için 1-2 cümlelik, somut bir Türkçe gerekçe yaz: varsa kampanyayı ve isteğe uyan fiziki şartları an; kart üstünde zaten gösterilen mesafe ve puan sayılarını tekrarlama.
 - "intro" alanına kullanıcıya hitap eden tek cümlelik kısa bir giriş yaz."""
 
 OUTPUT_SCHEMA = {
