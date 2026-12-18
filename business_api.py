@@ -11,9 +11,10 @@ from flask import Blueprint, request
 import auth
 import catalog
 import campaign_reminders
+import feedback_api
 import geocoder
 import google_auth
-from account_api import ApiError, NO_SESSION, empty_response, json_response, read_body
+from account_api import ApiError, NO_SESSION, empty_response, get_preferences, json_response, read_body
 from recommend import ClaudeRecommender, recommend
 from storage import connect, timestamp, uploads_dir, utc_now
 
@@ -285,7 +286,22 @@ def get_config():
 
 @bp.get("/amenities")
 def get_amenities():
-    return json_response([{"key": key, "label": label} for key, label in catalog.AMENITIES.items()])
+    raw_list = request.args.getlist("categoryId")
+    if not raw_list:
+        return json_response([{"key": key, "label": label} for key, label in catalog.AMENITIES.items()])
+    if len(raw_list) > 1:
+        raise ApiError(400, "categoryId parametresi pozitif bir tam sayı olmalıdır.", "categoryId")
+    raw = raw_list[0]
+    if not raw or raw.strip() != raw or not raw.isdigit() or int(raw) < 1:
+        raise ApiError(400, "categoryId parametresi pozitif bir tam sayı olmalıdır.", "categoryId")
+    category_id = int(raw)
+    if not catalog.category(category_id):
+        raise ApiError(404, "Kategori bulunamadı")
+    present = set()
+    for business in catalog.all_businesses():
+        if business["categoryId"] == category_id:
+            present.update(business.get("amenities") or [])
+    return json_response([{"key": key, "label": label} for key, label in catalog.AMENITIES.items() if key in present])
 
 
 @bp.get("/campaigns")
@@ -418,7 +434,17 @@ def ai_recommend():
     longitude = number(body, "longitude", "Boylam", -180, 180, required=False)
     if latitude is None or longitude is None:
         latitude = longitude = None
-    result = recommend(message, latitude, longitude, claude)
+    history = body.get("history")
+    preferences = None
+    user_history = None
+    if user and catalog.database_exists():
+        with connect() as db:
+            preferences = get_preferences(db, user["id"])
+            user_history = feedback_api.recommendation_history(db, user["id"])
+    result = recommend(
+        message, latitude, longitude, claude,
+        history=history, preferences=preferences, user_history=user_history,
+    )
     catalog.record([item["business"]["id"] for item in result["recommendations"]], "recommended")
     return json_response(result)
 

@@ -654,6 +654,28 @@ textarea:focus-visible,
     }
 }
 
+.os-chat-head-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.discovery-include-new {
+    margin-top: 8px;
+    font-size: 0.88rem;
+}
+
+.discovery-group-heading {
+    grid-column: 1 / -1;
+    margin: 12px 0 4px;
+    padding-top: 12px;
+    border-top: 1px solid var(--ui-border);
+    font-size: 0.95rem;
+    color: var(--ui-muted);
+}
+
 /* ---------- Kampanya: turuncu yalnızca burada ---------- */
 .os-campaign-chip {
     display: inline-flex;
@@ -835,6 +857,30 @@ textarea:focus-visible,
 
 .os-chat-home .os-rec-card {
     padding: 12px;
+}
+
+.os-rec-card {
+    grid-template-columns: 30px minmax(0, 1fr);
+}
+
+.os-rec-body {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.os-rec-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+    line-height: 1.35;
+}
+
+.os-rec-rating {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
 }
 
 .os-chat-home .os-rec-actions {

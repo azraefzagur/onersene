@@ -128,7 +128,7 @@ class PublicCatalogTests(BusinessApiCase):
         self.assertIn("Wi-Fi", extras["amenityLabels"])
         self.call("GET", "/api/businesses/999/extras", expect=404)
         self.assertEqual({c["business"]["id"] for c in self.get("/api/campaigns")}, {1, 4, 7, 10})
-        self.assertEqual(len(self.get("/api/amenities")), 12)
+        self.assertEqual(len(self.get("/api/amenities")), 15)
         self.assertEqual(self.get("/api/config"), {"googleClientId": None, "aiEnabled": False})
 
     def test_reads_do_not_create_the_database(self):
@@ -275,6 +275,9 @@ class RecommendationRuleTests(BusinessApiCase):
         self.assertTrue(all(r["business"]["categoryName"] == "Market" for r in result["recommendations"]))
         self.assertEqual(result["recommendations"][0]["business"]["id"], 10)  # closest, with a campaign
         self.assertTrue(result["recommendations"][0]["campaigns"])
+        reason = result["recommendations"][0]["reason"]
+        self.assertNotIn("uzaklıkta", reason)
+        self.assertNotIn("puanı", reason)
 
     def test_cafe_question_uses_physical_conditions(self):
         result = self.recommend("Laptopla çalışabileceğim sessiz bir kafe", latitude=39.9259, longitude=32.8482)
