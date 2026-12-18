@@ -175,7 +175,9 @@
         return `<article class="discovery-card${hidden ? " feedback-hidden-card" : ""}" data-business-id="${business.id}">
             <div class="saved-card-row">
                 <a class="discovery-card-select" href="/business-detail?id=${business.id}" data-nav aria-label="${escapeHtml(business.name)} işletme detayı">
-                    <span class="discovery-card-icon">${categoryIcon(category)}</span>
+                    <span class="discovery-card-icon${business.coverPhoto ? " discovery-card-photo-wrap" : ""}">${business.coverPhoto
+                        ? `<img class="discovery-card-photo" src="${escapeHtml(business.coverPhoto)}" alt="${escapeHtml(business.name)}" loading="lazy">`
+                        : categoryIcon(category)}</span>
                     <span class="discovery-card-main">
                         <strong>${escapeHtml(business.name)}</strong>
                         <span class="discovery-card-meta">${business.rating == null ? `<span class="discovery-rating">Yeni</span>` : `<span class="discovery-rating" aria-label="Puan ${escapeHtml(business.rating)}">${icon("star", { size: 14 })} ${escapeHtml(business.rating)}</span>`}
@@ -584,7 +586,9 @@
             <div class="content-wrap discovery-detail-wrap">
                 <a href="${escapeHtml(returnTo)}" data-back class="outline-button">${icon("arrow-left", { size: 18 })}Keşfe dön</a>
                 <article class="panel discovery-detail-card">
-                    <div class="discovery-detail-symbol">${categoryIcon(category, { size: 44 })}</div>
+                    <div class="discovery-detail-symbol${business.coverPhoto ? " has-photo" : ""}">${business.coverPhoto
+                        ? `<img class="discovery-detail-photo" src="${escapeHtml(business.coverPhoto)}" alt="${escapeHtml(business.name)}">`
+                        : categoryIcon(category, { size: 44 })}</div>
                     <div>
                         <span class="discovery-eyebrow">Ankara · Örnek veriler</span>
                         <h1>${escapeHtml(business.name)}</h1>
