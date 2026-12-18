@@ -21,6 +21,8 @@ log = logging.getLogger("onersene.ai")
 ANKARA_CENTER = (39.924, 32.8458)
 MAX_CANDIDATES = 8
 RECOMMENDATION_COUNT = 3
+MAX_HISTORY_TURNS = 6
+MAX_HISTORY_MESSAGE = 300
 MODEL = "claude-opus-5-5"
 
 # Words that point at a category. Matched on folded text (no accents, lower case).
@@ -47,6 +49,9 @@ AMENITY_WORDS = {
 }
 
 CAMPAIGN_WORDS = ["kampanya", "indirim", "ucuz", "firsat", "hediye", "uygun fiyat"]
+CLOSER_WORDS = ["daha yakin", "en yakin", "yakin olani", "yakini", "yurume mesafesi"]
+ALTERNATIVE_WORDS = ["baska", "diger", "alternatif", "haricinde", "bunlar disinda", "farkli"]
+RATING_WORDS = ["en iyi", "en yuksek puan", "yuksek puan", "en begenilen"]
 
 
 def fold(text):
@@ -75,6 +80,86 @@ def wants_campaign(message):
     return any(word in text for word in CAMPAIGN_WORDS)
 
 
+def wants_closer(message):
+    text = fold(message)
+    return any(word in text for word in CLOSER_WORDS)
+
+
+def wants_alternative(message):
+    text = fold(message)
+    return any(word in text for word in ALTERNATIVE_WORDS)
+
+
+def wants_high_rating(message):
+    text = fold(message)
+    return any(word in text for word in RATING_WORDS)
+
+
+def sanitize_history(history):
+    """Trim conversation history to a safe, compact list without ever raising."""
+    if not isinstance(history, list):
+        return []
+    cleaned = []
+    for entry in history[-MAX_HISTORY_TURNS:]:
+        if not isinstance(entry, dict):
+            continue
+        msg = entry.get("message")
+        msg = str(msg).strip()[:MAX_HISTORY_MESSAGE] if isinstance(msg, str) else ""
+        if not msg:
+            continue
+        cat_id = entry.get("categoryId")
+        if isinstance(cat_id, bool) or not isinstance(cat_id, int):
+            cat_id = None
+        amenities = entry.get("amenities")
+        if isinstance(amenities, list):
+            amenities = [k for k in amenities if isinstance(k, str) and k in catalog.AMENITIES][:len(catalog.AMENITIES)]
+        else:
+            amenities = []
+        recs = []
+        raw_recs = entry.get("recommendations")
+        if isinstance(raw_recs, list):
+            for rec in raw_recs[:RECOMMENDATION_COUNT]:
+                if not isinstance(rec, dict):
+                    continue
+                bid = rec.get("businessId")
+                name = rec.get("name")
+                if not isinstance(bid, bool) and isinstance(bid, int) and isinstance(name, str) and name.strip():
+                    recs.append({"businessId": bid, "name": name.strip()[:80]})
+        cleaned.append({
+            "message": msg,
+            "categoryId": cat_id,
+            "amenities": amenities,
+            "recommendations": recs,
+        })
+    return cleaned
+
+
+def resolve_context(message, history, categories):
+    """Carry category & amenity context across follow-up turns; reset on new category."""
+    current_category = detect_category(message, categories)
+    current_amenities = detect_amenities(message)
+    if current_category is not None:
+        return current_category, current_amenities, False
+
+    inherited_category = None
+    inherited_amenities = []
+    for turn in reversed(history):
+        turn_cat = None
+        if turn.get("categoryId") is not None:
+            turn_cat = next((c for c in categories if c["id"] == turn["categoryId"]), None)
+        if turn_cat is None:
+            turn_cat = detect_category(turn["message"], categories)
+        for key in turn.get("amenities") or detect_amenities(turn["message"]):
+            if key in catalog.AMENITIES and key not in inherited_amenities:
+                inherited_amenities.append(key)
+        if turn_cat is not None:
+            inherited_category = turn_cat
+            break
+
+    combined_amenities = list(dict.fromkeys([*inherited_amenities, *current_amenities]))
+    return inherited_category, combined_amenities, bool(history)
+
+
 def distance_km(lat1, lng1, lat2, lng2):
     radius = 6371.0
     p1, p2 = math.radians(lat1), math.radians(lat2)
@@ -83,9 +168,13 @@ def distance_km(lat1, lng1, lat2, lng2):
     return 2 * radius * math.asin(math.sqrt(a))
 
 
-def rank(businesses, campaigns_by_business, origin, amenities, campaign_bias):
+def rank(businesses, campaigns_by_business, origin, amenities, campaign_bias,
+         closer_bias=False, rating_bias=False, previous_ids=None, avoid_previous=False):
     ranked = []
-    campaign_weight = 0.35 if campaign_bias else 0.2
+    proximity_weight = 0.65 if closer_bias else 0.4
+    campaign_weight = 0.45 if campaign_bias else 0.2
+    rating_weight = 0.35 if rating_bias else 0.1
+    previous = set(previous_ids or ())
     for business in businesses:
         km = distance_km(origin[0], origin[1], business["latitude"], business["longitude"])
         proximity = 1 / (1 + km)
@@ -93,7 +182,9 @@ def rank(businesses, campaigns_by_business, origin, amenities, campaign_bias):
         amenity_score = len(matched) / len(amenities) if amenities else 0.5
         campaigns = campaigns_by_business.get(business["id"], [])
         rating = (business["rating"] or 3.5) / 5
-        score = 0.4 * proximity + 0.3 * amenity_score + campaign_weight * (1 if campaigns else 0) + 0.1 * rating
+        score = proximity_weight * proximity + 0.3 * amenity_score + campaign_weight * (1 if campaigns else 0) + rating_weight * rating
+        if avoid_previous and business["id"] in previous:
+            score -= 0.35
         ranked.append({
             "business": business,
             "distanceKm": round(km, 2),
@@ -132,6 +223,7 @@ Sana yalnızca uygun aday işletmeler JSON olarak veriliyor. Kurallar:
 - Tam olarak 3 farklı işletme seç (aday 3'ten azsa hepsini). Sıralama en iyi öneriden başlasın.
 - Seçerken kullanıcının isteğine uygunluğu, yakınlığı (distanceKm), aktif kampanyaları ve fiziki şartları (amenities) birlikte değerlendir.
 - Her öneri için 1-2 cümlelik, somut bir Türkçe gerekçe yaz: varsa kampanyayı ve isteğe uyan fiziki şartları an; kart üstünde zaten gösterilen mesafe ve puan sayılarını tekrarlama.
+- "konusmaGecmisi" verildiyse önceki soru ve önerileri dikkate alarak takip sorusunu tutarlı biçimde yanıtla.
 - "intro" alanına kullanıcıya hitap eden tek cümlelik kısa bir giriş yaz."""
 
 OUTPUT_SCHEMA = {
@@ -159,6 +251,8 @@ OUTPUT_SCHEMA = {
 class ClaudeRecommender:
     """Asks Claude to choose among candidates. Returns None when it cannot answer."""
 
+    supports_history = True
+
     def __init__(self, client=None):
         self._client = client
         self._disabled = os.environ.get("ONERSENE_AI", "").lower() == "off"
@@ -179,7 +273,7 @@ class ClaudeRecommender:
             self._client = anthropic.Anthropic(timeout=30.0, max_retries=1)
         return self._client
 
-    def choose(self, message, candidates, location_known):
+    def choose(self, message, candidates, location_known, history=None):
         if not self.enabled:
             return None
         payload = {
@@ -204,6 +298,14 @@ class ClaudeRecommender:
                 for c in candidates
             ],
         }
+        if history:
+            payload["konusmaGecmisi"] = [
+                {
+                    "soru": turn["message"],
+                    "oneriler": [{"businessId": r["businessId"], "ad": r["name"]} for r in turn.get("recommendations", [])],
+                }
+                for turn in history
+            ]
         try:
             import anthropic
         except ImportError:
@@ -235,10 +337,17 @@ class ClaudeRecommender:
             return None
 
 
-def recommend(message, latitude=None, longitude=None, claude=None):
-    category = detect_category(message, catalog.CATEGORIES)
-    amenities = detect_amenities(message)
+def recommend(message, latitude=None, longitude=None, claude=None, history=None):
+    clean_history = sanitize_history(history)
+    category, amenities, is_followup = resolve_context(message, clean_history, catalog.CATEGORIES)
     campaign_bias = wants_campaign(message)
+    closer_bias = is_followup and wants_closer(message)
+    rating_bias = is_followup and wants_high_rating(message)
+    avoid_previous = is_followup and wants_alternative(message)
+    previous_ids = [
+        rec["businessId"]
+        for rec in (clean_history[-1].get("recommendations", []) if clean_history else [])
+    ]
     location_known = latitude is not None and longitude is not None
     origin = (latitude, longitude) if location_known else ANKARA_CENTER
 
@@ -249,11 +358,21 @@ def recommend(message, latitude=None, longitude=None, claude=None):
     for campaign in catalog.active_campaigns():
         campaigns_by_business.setdefault(campaign["businessId"], []).append(campaign)
 
-    candidates = rank(businesses, campaigns_by_business, origin, amenities, campaign_bias)[:MAX_CANDIDATES]
+    candidates = rank(
+        businesses, campaigns_by_business, origin, amenities, campaign_bias,
+        closer_bias=closer_bias, rating_bias=rating_bias,
+        previous_ids=previous_ids, avoid_previous=avoid_previous,
+    )[:MAX_CANDIDATES]
     by_id = {c["business"]["id"]: c for c in candidates}
 
     chosen, intro, source = [], None, "rules"
-    ai_result = claude.choose(message, candidates, location_known) if (claude and candidates) else None
+    if claude and candidates:
+        if clean_history and getattr(claude, "supports_history", False):
+            ai_result = claude.choose(message, candidates, location_known, history=clean_history)
+        else:
+            ai_result = claude.choose(message, candidates, location_known)
+    else:
+        ai_result = None
     if isinstance(ai_result, dict):
         for item in ai_result.get("recommendations") or []:
             business_id = item.get("businessId") if isinstance(item, dict) else None

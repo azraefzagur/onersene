@@ -139,7 +139,7 @@ Durum değiştiren yeni uç noktalar `X-Onersene-Request: 1` başlığını ve g
 | GET | `/api/businesses/{id}/reviews` | Hayır | İşletmenin ortalama puanı ve kullanıcı yorumları |
 | POST | `/api/businesses/{id}/reviews` | Evet | İşletmeye 1–5 puan ve isteğe bağlı yorum ekle veya güncelle |
 | PUT, DELETE | `/api/businesses/{id}/reviews/me` | Evet | Kullanıcının kendi değerlendirmesini ekle, güncelle veya sil |
-| POST | `/api/ai/recommend` | Hayır | `message` ve isteğe bağlı konumla 3 öneri |
+| POST | `/api/ai/recommend` | Hayır | `message`, isteğe bağlı konum ve kısaltılmış konuşma geçmişiyle (`history`, en fazla 6 tur, yalnızca tarayıcı belleğinde tutulur) 3 öneri |
 | GET | `/api/my/dashboard` | İşletme | Özet sayfası verileri |
 | GET, POST, PUT | `/api/my/business` | İşletme | İşletme bilgilerini oku, oluştur veya güncelle |
 | GET | `/api/my/geocode?q=...` | İşletme | Adresten harita koordinatı öner (sunucu üzerinden Nominatim) |
