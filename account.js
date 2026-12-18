@@ -22,9 +22,9 @@
     function topControl() {
         const user = store.currentUser();
         if (!user) return `<a class="saved-control account-top-link" href="${escapeHtml(authLink())}" data-nav>Giriş yap</a>`;
-        const initial = Array.from(user.displayName)[0]?.toLocaleUpperCase("tr") || "○";
+        const initial = Array.from(user.displayName)[0]?.toLocaleUpperCase("tr");
         return `<a class="saved-control account-top-link account-avatar" href="/profile" data-nav
-            aria-label="Profil: ${escapeHtml(user.displayName)}">${escapeHtml(initial)}</a>`;
+            aria-label="Profil: ${escapeHtml(user.displayName)}">${initial ? escapeHtml(initial) : window.OnerseneIcons.icon("user", { size: 18 })}</a>`;
     }
 
     function topNotices() {
@@ -36,7 +36,7 @@
             <div class="account-banner account-banner-hint" ${hint ? "" : "hidden"}>
                 <span>Kaydettiklerini kaybetme, hesap oluştur.</span>
                 <a href="${escapeHtml(authLink())}&amp;mode=register" data-nav>Hesap oluştur</a>
-                <button type="button" class="saved-control" data-dismiss-signup aria-label="Hesap oluşturma önerisini kapat">✕</button>
+                <button type="button" class="saved-control" data-dismiss-signup aria-label="Hesap oluşturma önerisini kapat">${window.OnerseneIcons.icon("x", { size: 16 })}</button>
             </div>
         </aside>`;
     }
@@ -279,7 +279,7 @@
                     ${registering ? '<p class="account-password-rules" id="account-password-rules" aria-live="polite"></p>' : ""}
                     ${registering ? '<p class="privacy-notice">Hesap oluşturarak <a href="/privacy" data-nav>Gizlilik bilgilendirmesini</a> okuduğunu kabul edersin.</p>' : ""}
                     <p class="saved-message" data-auth-error role="alert"></p>
-                    <button class="saved-control" type="submit" aria-label="${title}">${title}</button>
+                    <button class="primary-button" type="submit" aria-label="${title}">${title}</button>
                 </form>`;
 
             for (const tab of panel.querySelectorAll("[data-auth-mode]")) {
@@ -315,7 +315,7 @@
                         [/\p{L}/u.test(password.value), "en az bir harf"],
                         [/\p{Nd}/u.test(password.value), "en az bir rakam"]
                     ];
-                    rules.textContent = checks.map(([met, label]) => `${met ? "✓ " : ""}${label}`).join(" · ");
+                    rules.innerHTML = checks.map(([met, label]) => `<span class="account-rule${met ? " met" : ""}">${met ? window.OnerseneIcons.icon("check", { size: 14 }) : ""}${label}</span>`).join(" · ");
                 };
                 password.addEventListener("input", updateRules);
                 updateRules();
@@ -368,7 +368,7 @@
             <div class="saved-actions" role="group" aria-label="Kayıt durumu">
                 ${Object.entries(store.statuses).map(([status, { label, icon }]) => `
                     <button type="button" class="saved-control" data-saved-status="${status}" aria-label="${label}" aria-pressed="false">
-                        <span aria-hidden="true">${icon}</span> ${label}
+                        ${window.OnerseneIcons.icon(icon, { size: 16 })} ${label}
                     </button>`).join("")}
                 <button type="button" class="saved-control" data-saved-remove aria-label="Kaydedilenlerden çıkar">Kaydedilenlerden çıkar</button>
             </div>
@@ -721,7 +721,7 @@
             const entries = store.listSaved(selected === "all" ? undefined : selected);
             results.innerHTML = entries.length
                 ? `<ul class="account-items">${entries.map(entry => profileItem(entry, businesses.get(entry.businessId))).join("")}</ul>`
-                : `<div class="discovery-status"><p>Henüz bu sekmede bir yer yok. Keşfet sayfasında 🔖 düğmesiyle kaydetmeye başla.</p><a class="saved-control" href="/" data-nav>Keşfet</a></div>`;
+                : `<div class="discovery-status"><p>Henüz bu sekmede bir yer yok. Keşfet sayfasında ${window.OnerseneIcons.icon("bookmark", { size: 16 })} düğmesiyle kaydetmeye başla.</p><a class="saved-control" href="/" data-nav>Keşfet</a></div>`;
         }
 
         async function load() {

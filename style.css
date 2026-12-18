@@ -1326,54 +1326,7 @@ svg {
 }
 
 /* 3. Bottom Navigation */
-[data-theme="dark"] .bottom-nav {
-    --nav-active-color: #ffb347;
-    --nav-active-bg: rgba(255, 159, 10, 0.18);
-    --nav-active-glow: 0 0 22px rgba(255, 159, 10, 0.32);
-    background: var(--surface-primary);
-    border-top: 1px solid var(--border-primary);
-}
-
-[data-theme="dark"] .bottom-nav.floating {
-    background: var(--surface-primary);
-    border: 1px solid var(--border-primary);
-    box-shadow: 0 10px 25px var(--shadow-color);
-}
-
-[data-theme="dark"] .nav-item,
-[data-theme="dark"] .bottom-nav.floating .nav-item {
-    color: var(--text-secondary) !important;
-}
-
-[data-theme="dark"] .nav-item:hover,
-[data-theme="dark"] .bottom-nav.floating .nav-item:hover {
-    color: var(--text-primary) !important;
-    background: var(--surface-hover) !important;
-}
-
-[data-theme="dark"] .bottom-nav .nav-item.active {
-    color: var(--nav-active-color) !important;
-}
-
-[data-theme="dark"] .bottom-nav .nav-item.active .nav-icon {
-    background: var(--nav-active-bg) !important;
-    color: var(--nav-active-color) !important;
-    box-shadow: var(--nav-active-glow);
-}
-
-[data-theme="dark"] .bottom-nav.floating .nav-item.active {
-    background: var(--nav-active-bg) !important;
-    color: var(--nav-active-color) !important;
-    box-shadow: var(--nav-active-glow);
-    font-weight: 700 !important;
-}
-
-@media (max-width: 540px) {
-    [data-theme="dark"] .bottom-nav.floating .nav-item.active .nav-icon {
-        background: transparent !important;
-        box-shadow: none;
-    }
-}
+/* Gezinme çubuğunun koyu tema renkleri ui.css'te. */
 
 /* 4. Left Panel & Yeri AI Chat */
 [data-theme="dark"] .left-panel {

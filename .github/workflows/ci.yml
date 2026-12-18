@@ -9,6 +9,7 @@
 #   node --check account.js
 #   node --check lists.js
 #   node --check feedback.js
+#   node --check icons.js
 
 name: CI
 
@@ -63,3 +64,4 @@ jobs:
           node --check account.js
           node --check lists.js
           node --check feedback.js
+          node --check icons.js

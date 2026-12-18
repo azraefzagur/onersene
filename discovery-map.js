@@ -66,7 +66,8 @@
                 pin.title = business.name;
                 pin.setAttribute("aria-label", business.name + " işletmesini seç");
                 if (typeof getIconHtml === "function") pin.innerHTML = getIconHtml(business);
-                else pin.textContent = typeof getIcon === "function" ? getIcon(business) : "⌖";
+                else if (typeof getIcon === "function") pin.textContent = getIcon(business);
+                else pin.innerHTML = window.OnerseneIcons.icon("pin", { size: 18 });
                 const extraClass = typeof getClass === "function" ? getClass(business) : "";
                 if (extraClass) pin.classList.add(extraClass);
                 if (typeof onSelect === "function") {

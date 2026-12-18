@@ -27,10 +27,7 @@
         },
         clear() {}
     };
-    const symbols = {
-        home: "⌂", categories: "▦", search: "⌕", pin: "⌖",
-        cafe: "☕", restaurant: "🍽", market: "▣", pharmacy: "+", star: "★"
-    };
+    const icon = window.OnerseneIcons.icon;
 
     function escapeHtml(value) {
         return String(value ?? "").replace(/[&<>"']/g, char =>
@@ -50,13 +47,14 @@
         </a>`;
     }
 
-    function topbar() {
+    function topbar(active) {
         return `<header class="topbar">
             ${brand()}
+            <nav class="top-nav" aria-label="Ana gezinme">${navLinks(active)}</nav>
             <div class="top-actions">
                 <span class="discovery-demo-label">Örnek veriler</span>
                 <span class="account-top-control" data-account-top-control>${window.OnerseneAccount.topControl()}</span>
-                <button class="icon-button discovery-theme-button" type="button" data-theme-toggle aria-label="${theme() === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}" title="${theme() === "dark" ? "Açık tema" : "Koyu tema"}">${theme() === "dark" ? "☀" : "☾"}</button>
+                <button class="icon-button discovery-theme-button" type="button" data-theme-toggle aria-label="${theme() === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}" title="${theme() === "dark" ? "Açık tema" : "Koyu tema"}">${icon(theme() === "dark" ? "sun" : "moon")}</button>
             </div>
         </header>${window.OnerseneAccount.topNotices()}`;
     }
@@ -65,27 +63,32 @@
         return store.currentUser()?.role === "business";
     }
 
-    function nav(active) {
+    // Masaüstünde aynı bağlantılar üst çubukta (top-nav), dar ekranlarda alttaki yüzen çubukta gösterilir.
+    function navLinks(active, compact = false) {
         navRole = store.currentUser()?.role || null;
         const links = isBusinessUser() ? [
-            ["/panel", "▤", "Özet", "summary"],
-            ["/panel/campaigns", "%", "Kampanyalar", "pcampaigns"],
-            ["/panel/menu", "☰", "Menü", "pmenu"],
-            ["/profile", "○", "Hesap", "profile"]
+            ["/panel", "dashboard", "Özet", "summary"],
+            ["/panel/campaigns", "percent", compact ? "Kampanya" : "Kampanyalar", "pcampaigns"],
+            ["/panel/menu", "book", "Menü", "pmenu"],
+            ["/profile", "user", "Hesap", "profile"]
         ] : [
-            ["/", symbols.home, "Ana sayfa", "home"],
-            ["/categories", symbols.categories, "Kategoriler", "categories"],
-            ["/campaigns", "%", "Kampanyalar", "campaigns"],
-            ["/ai-chat", "✦", "Öneri", "ai"],
-            ["/profile", "○", "Profil", "profile"]
+            ["/", "compass", "Ana sayfa", "home"],
+            ["/categories", "grid", "Kategoriler", "categories"],
+            ["/campaigns", "percent", compact ? "Kampanya" : "Kampanyalar", "campaigns"],
+            ["/ai-chat", "sparkles", "Öneri", "ai"],
+            ["/profile", "user", "Profil", "profile"]
         ];
-        return `<nav class="bottom-nav floating" aria-label="Ana gezinme">${links.map(([url, symbol, label, key]) =>
-            `<a class="nav-item ${active === key ? "active" : ""}" href="${url}" data-nav><span class="nav-icon" aria-hidden="true">${symbol}</span><span>${label}</span></a>`
-        ).join("")}</nav>`;
+        return links.map(([url, name, label, key]) =>
+            `<a class="nav-item ${active === key ? "active" : ""}" href="${url}" data-nav${active === key ? ' aria-current="page"' : ""}><span class="nav-icon">${icon(name)}</span><span>${label}</span></a>`
+        ).join("");
+    }
+
+    function nav(active) {
+        return `<nav class="bottom-nav floating" aria-label="Ana gezinme">${navLinks(active, true)}</nav>`;
     }
 
     function shell(content, active = "home") {
-        app.innerHTML = `<div class="app-shell">${topbar()}${content}${nav(active)}</div>`;
+        app.innerHTML = `<div class="app-shell">${topbar(active)}${content}${nav(active)}</div>`;
     }
 
     function queryState() {
@@ -108,37 +111,25 @@
         return (location.pathname === "/categories" ? "/categories" : "/") + (params.size ? "?" + params : "");
     }
 
-    function categoryIcon(category) {
-        return ({
-            restaurant: symbols.restaurant, coffee: symbols.cafe,
-            cart: symbols.market, medical: symbols.pharmacy
-        })[category.mapIcon] || symbols.pin;
+    // Kategorinin harita simgesi adı (coffee, restaurant, cart, medical) simge setinde aynı adla bulunur.
+    function categoryIconName(category) {
+        return ["coffee", "restaurant", "cart", "medical"].includes(category?.mapIcon) ? category.mapIcon : "store";
     }
 
-    function businessIcon(business) {
-        const category = state.categories.find(item => item.id === business.categoryId);
-        return category ? categoryIcon(category) : symbols.pin;
+    function categoryIcon(category, options) {
+        return icon(categoryIconName(category), options);
     }
-
-    // Line icons for map pins; emoji glyphs render unevenly inside small markers.
-    const PIN_ICONS = {
-        coffee: '<path d="M4 9h12v4a6 6 0 0 1-6 6h0a6 6 0 0 1-6-6z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H15"/><path d="M8 3.5v2.5M12 3.5v2.5"/>',
-        restaurant: '<path d="M7 3v7a2 2 0 0 0 2 2v9M11 3v7a2 2 0 0 1-2 2M9 3v6"/><path d="M17 21V3c-2 1.5-3 4-3 7v3h3"/>',
-        cart: '<path d="M3 4h2.2l2.3 10.5h10l2-7.5H6.2"/><circle cx="9" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/>',
-        medical: '<path d="M12 5v14M5 12h14" stroke-width="3.2"/>'
-    };
 
     function pinIcon(business) {
         const category = state.categories.find(item => item.id === business.categoryId);
-        const paths = PIN_ICONS[category?.mapIcon] || '<circle cx="12" cy="11" r="3.5"/>';
-        return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+        return icon(categoryIconName(category), { size: 18 });
     }
 
     function categoryControls(current, isCategoryPage) {
         return `<div class="discovery-categories ${isCategoryPage ? "discovery-categories-grid" : ""}" aria-label="Kategoriler">
             <button type="button" class="discovery-category ${!current ? "active" : ""}" data-category="">Tümü</button>
             ${state.categories.map(category => `<button type="button" class="discovery-category ${String(category.id) === current ? "active" : ""}" data-category="${category.id}">
-                <span aria-hidden="true">${categoryIcon(category)}</span>${escapeHtml(category.name)}
+                ${categoryIcon(category)}${escapeHtml(category.name)}
             </button>`).join("")}
         </div>`;
     }
@@ -147,11 +138,15 @@
         return entry ? business.name + " kaydedildi" : business.name + " işletmesini kaydet";
     }
 
+    function statusIcon(entry) {
+        return icon((store.statuses[entry?.status] || store.statuses.want).icon);
+    }
+
     function renderSaveButton(business) {
         const entry = store.getSaved(business.id);
         return `<button type="button" class="saved-card-button" data-save-id="${business.id}"
             aria-label="${escapeHtml(saveButtonLabel(business, entry))}" aria-pressed="${Boolean(entry)}" ${store.isAvailable() ? "" : "disabled"}>
-            <span aria-hidden="true">${store.statuses[entry?.status]?.icon || store.statuses.want.icon}</span>
+            ${statusIcon(entry)}
         </button>`;
     }
 
@@ -161,23 +156,23 @@
         return `<article class="discovery-card${hidden ? " feedback-hidden-card" : ""}" data-business-id="${business.id}">
             <div class="saved-card-row">
                 <button type="button" class="discovery-card-select" data-select-id="${business.id}" aria-label="${escapeHtml(business.name)} işletmesini haritada göster">
-                    <span class="discovery-card-icon" aria-hidden="true">${category ? categoryIcon(category) : symbols.pin}</span>
+                    <span class="discovery-card-icon">${categoryIcon(category)}</span>
                     <span class="discovery-card-main">
                         <strong>${escapeHtml(business.name)}</strong>
                         <span>${escapeHtml(business.categoryName)} · ${escapeHtml(business.address)}</span>
                     </span>
-                    ${business.rating == null ? `<span class="discovery-rating">Yeni</span>` : `<span class="discovery-rating" aria-label="Puan ${escapeHtml(business.rating)}">${symbols.star} ${escapeHtml(business.rating)}</span>`}
+                    ${business.rating == null ? `<span class="discovery-rating">Yeni</span>` : `<span class="discovery-rating" aria-label="Puan ${escapeHtml(business.rating)}">${icon("star", { size: 14 })} ${escapeHtml(business.rating)}</span>`}
                 </button>
                 ${renderSaveButton(business)}
             </div>
             <p>${escapeHtml(business.description)}</p>
-            ${state.campaigns.has(business.id) ? `<span class="os-campaign-chip">% ${escapeHtml(state.campaigns.get(business.id).title)}</span>` : ""}
+            ${state.campaigns.has(business.id) ? `<span class="os-campaign-chip">${icon("percent", { size: 14 })}${escapeHtml(state.campaigns.get(business.id).title)}</span>` : ""}
             <div class="feedback-card-tools">
-                <a class="discovery-detail-link" href="/business-detail?id=${business.id}" data-nav>İşletme detayını gör →</a>
+                <a class="discovery-detail-link" href="/business-detail?id=${business.id}" data-nav>İşletme detayını gör ${icon("arrow-right", { size: 16 })}</a>
                 ${hidden ? `<button type="button" class="saved-control" data-unhide-place="${business.id}">Gizlemeyi kaldır</button>` :
                     `<div class="feedback-place-menu">
                         <button type="button" class="saved-control" data-place-menu aria-label="${escapeHtml(business.name)} seçenekleri"
-                            aria-haspopup="menu" aria-expanded="false" aria-controls="feedback-menu-${business.id}" ${store.isAvailable() ? "" : "disabled"}>⋯</button>
+                            aria-haspopup="menu" aria-expanded="false" aria-controls="feedback-menu-${business.id}" ${store.isAvailable() ? "" : "disabled"}>${icon("more")}</button>
                         <div class="feedback-menu-options" id="feedback-menu-${business.id}" role="menu" aria-label="Mekân seçenekleri" hidden>
                             <button type="button" class="saved-control" role="menuitem" data-hide-place="${business.id}">Bu mekânı gizle</button>
                         </div>
@@ -197,7 +192,7 @@
                         <label for="discovery-query">Mekân ara</label>
                         <div class="discovery-search-row">
                             <input id="discovery-query" name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="İsim, kategori veya semt" autocomplete="off">
-                            <button class="primary-button" type="submit" aria-label="Ara">${symbols.search}</button>
+                            <button class="primary-button" type="submit" aria-label="Ara">${icon("search")}</button>
                         </div>
                     </form>
                     ${categoryControls(filters.categoryId, isCategoryPage)}
@@ -234,7 +229,7 @@
         if (error) {
             container.innerHTML = `<div class="discovery-status discovery-error" role="alert"><strong>İşletmeler yüklenemedi.</strong><p>Bağlantıyı kontrol edip tekrar deneyin.</p><button type="button" class="outline-button" data-retry>Tekrar dene</button></div>`;
         } else if (!items.length && queryState().savedOnly) {
-            container.innerHTML = `<p class="discovery-result-count">0 işletme · Örnek veriler</p><div class="discovery-status"><p>Henüz kaydettiğin bir yer yok. Kartlardaki 🔖 düğmesiyle kaydedebilirsin.</p><button type="button" class="outline-button" data-clear-filters>Filtreleri temizle</button></div>`;
+            container.innerHTML = `<p class="discovery-result-count">0 işletme · Örnek veriler</p><div class="discovery-status"><p>Henüz kaydettiğin bir yer yok. Kartlardaki ${icon("bookmark", { size: 16 })} düğmesiyle kaydedebilirsin.</p><button type="button" class="outline-button" data-clear-filters>Filtreleri temizle</button></div>`;
         } else if (!items.length) {
             container.innerHTML = `<div class="discovery-status"><strong>Sonuç bulunamadı.</strong><p>Başka bir kelime veya kategori deneyin.</p><button type="button" class="outline-button" data-clear-filters>Filtreleri temizle</button></div>`;
         } else {
@@ -257,7 +252,6 @@
     }
 
     const mapHandlers = {
-        getIcon: businessIcon,
         getIconHtml: pinIcon,
         getClass: business => state.campaigns.has(business.id) ? "has-campaign" : "",
         onSelect: selectBusiness
@@ -307,7 +301,7 @@
             button.disabled = !store.isAvailable();
             button.setAttribute("aria-label", saveButtonLabel(business, entry));
             button.setAttribute("aria-pressed", String(Boolean(entry)));
-            button.firstElementChild.textContent = store.statuses[entry?.status]?.icon || store.statuses.want.icon;
+            button.innerHTML = statusIcon(entry);
         });
         document.querySelectorAll("[data-place-menu], [data-unhide-place]").forEach(button => {
             button.disabled = !store.isAvailable();
@@ -412,13 +406,13 @@
         const category = state.categories.find(item => item.id === business.categoryId);
         return `<main class="content-page discovery-detail-page">
             <div class="content-wrap discovery-detail-wrap">
-                <a href="${escapeHtml(returnTo)}" data-back class="outline-button">← Keşfe dön</a>
+                <a href="${escapeHtml(returnTo)}" data-back class="outline-button">${icon("arrow-left", { size: 18 })}Keşfe dön</a>
                 <article class="panel discovery-detail-card">
-                    <div class="discovery-detail-symbol" aria-hidden="true">${category ? categoryIcon(category) : symbols.pin}</div>
+                    <div class="discovery-detail-symbol">${categoryIcon(category, { size: 44 })}</div>
                     <div>
                         <span class="discovery-eyebrow">İstanbul · Örnek veriler</span>
                         <h1>${escapeHtml(business.name)}</h1>
-                        <p class="discovery-detail-meta">${escapeHtml(business.categoryName)}${business.rating == null ? " · Yeni işletme" : ` · ${symbols.star} ${escapeHtml(business.rating)}`}</p>
+                        <p class="discovery-detail-meta">${escapeHtml(business.categoryName)}${business.rating == null ? " · Yeni işletme" : ` · ${icon("star", { size: 14 })} ${escapeHtml(business.rating)}`}</p>
                         <p>${escapeHtml(business.description)}</p>
                         <p><strong>Adres:</strong> ${escapeHtml(business.address)}</p>
                         <div class="os-detail-extras" data-business-extras></div>
@@ -438,7 +432,7 @@
         const returnTo = history.state?.returnTo || "/";
         const idText = new URLSearchParams(location.search).get("id");
         const id = Number(idText);
-        shell(`<main class="content-page discovery-detail-page"><div class="content-wrap discovery-detail-wrap"><a href="${escapeHtml(returnTo)}" data-back class="outline-button">← Keşfe dön</a><p class="discovery-status">İşletme yükleniyor…</p></div></main>`);
+        shell(`<main class="content-page discovery-detail-page"><div class="content-wrap discovery-detail-wrap"><a href="${escapeHtml(returnTo)}" data-back class="outline-button">${icon("arrow-left", { size: 18 })}Keşfe dön</a><p class="discovery-status">İşletme yükleniyor…</p></div></main>`);
         if (!idText || !Number.isSafeInteger(id) || id <= 0) {
             return showDetailError("Geçerli bir işletme seçilmedi.", returnTo);
         }
@@ -587,7 +581,7 @@
             document.documentElement.setAttribute("data-theme-preference", next);
             document.documentElement.style.colorScheme = next;
             document.querySelector("[data-theme-toggle]")?.replaceWith(
-                document.createRange().createContextualFragment(`<button class="icon-button discovery-theme-button" type="button" data-theme-toggle aria-label="${next === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}" title="${next === "dark" ? "Açık tema" : "Koyu tema"}">${next === "dark" ? "☀" : "☾"}</button>`)
+                document.createRange().createContextualFragment(`<button class="icon-button discovery-theme-button" type="button" data-theme-toggle aria-label="${next === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}" title="${next === "dark" ? "Açık tema" : "Koyu tema"}">${icon(next === "dark" ? "sun" : "moon")}</button>`)
             );
             return;
         }
