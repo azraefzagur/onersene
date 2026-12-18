@@ -10,6 +10,7 @@ from flask import Blueprint, request
 
 import auth
 import catalog
+import geocoder
 import google_auth
 from account_api import ApiError, NO_SESSION, empty_response, json_response, read_body
 from recommend import ClaudeRecommender, recommend
@@ -27,6 +28,7 @@ PHOTO_TYPES = {
 claude = ClaudeRecommender()
 ai_requests = auth.RateLimit(int(os.environ.get("AI_REQUESTS_PER_HOUR", "30")), 3600)
 review_requests = auth.RateLimit(int(os.environ.get("REVIEW_WRITES_PER_HOUR", "20")), 3600)
+geocode_requests = auth.RateLimit(int(os.environ.get("GEOCODE_REQUESTS_PER_HOUR", "30")), 3600)
 
 
 # ---------- input validation ----------
@@ -510,6 +512,25 @@ def my_business():
             status = 200
         saved = db.execute("SELECT * FROM businesses WHERE id = ?", (business_id,)).fetchone()
         return json_response({"business": catalog.business_from_row(saved, catalog.cover_photo_for(db, business_id))}, status)
+
+
+@bp.get("/my/geocode")
+def my_geocode():
+    user = owner()
+    raw = request.args.get("q", "").strip()
+    if len(raw) < 3:
+        raise ApiError(400, "Konum aramak için en az 3 karakterlik adres gir", "address")
+    if len(raw) > 200:
+        raise ApiError(400, "Adres en fazla 200 karakter olabilir", "address")
+    if not geocode_requests.accept_request(f"user:{user['id']}"):
+        raise ApiError(429, "Saatlik adres arama sınırına ulaştın. Haritaya tıklayarak konumu elle seçebilirsin.")
+    try:
+        result = geocoder.geocode_address(raw)
+    except geocoder.GeocodeError:
+        raise ApiError(503, "Adres arama servisi şu an yanıt vermiyor. Haritaya tıklayarak konumu elle seçebilirsin.") from None
+    if not result:
+        raise ApiError(404, "Bu adres haritada bulunamadı. Haritaya tıklayarak konumu elle seçebilirsin.")
+    return json_response(result)
 
 
 @bp.route("/my/campaigns", methods=["GET", "POST"])
