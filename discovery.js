@@ -659,7 +659,7 @@
         ++state.request;
         discoveryMap.clear();
         const names = {
-            "/auth": "Giriş ve kayıt", "/profile": "Profil", "/profile.html": "Profil",
+            "/auth": "Giriş ve kayıt", "/reset-password": "Şifre sıfırlama", "/profile": "Profil", "/profile.html": "Profil",
             "/business-profile": "İşletme paneli", "/business-campaigns": "Kampanya yönetimi",
             "/menu": "Menü yönetimi", "/ai-chat": "Yeri sohbeti", "/campaigns": "Kampanyalar"
         };
@@ -696,6 +696,11 @@
             discoveryMap.clear();
             leaveAccount = window.OnerseneAccount.renderAuth();
             return;
+        }
+        if (location.pathname === "/reset-password") {
+            ++state.request;
+            discoveryMap.clear();
+            return window.OnerseneAccount.renderResetPassword();
         }
         if (location.pathname === "/profile" || location.pathname === "/profile.html") {
             ++state.request;
