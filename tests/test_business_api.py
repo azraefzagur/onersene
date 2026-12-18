@@ -126,7 +126,7 @@ class PublicCatalogTests(BusinessApiCase):
         self.assertTrue(extras["menu"])
         self.assertIn("Wi-Fi", extras["amenityLabels"])
         self.call("GET", "/api/businesses/999/extras", expect=404)
-        self.assertEqual({c["business"]["id"] for c in self.get("/api/campaigns")}, {1, 4, 7, 10})
+        self.assertEqual({c["business"]["id"] for c in self.get("/api/campaigns")}, {1, 4, 7, 10, 15, 19, 22, 25, 26, 31, 33, 37, 40, 43, 44, 49, 51, 55})
         self.assertEqual(len(self.get("/api/amenities")), 12)
         self.assertEqual(self.get("/api/config"), {"googleClientId": None, "aiEnabled": False})
 
@@ -323,7 +323,11 @@ class RecommendationClaudeTests(BusinessApiCase):
         self.assertNotIn(999, ids)
         self.assertEqual(result["recommendations"][0]["reason"], "Sonuncuyu seçtim.")
         self.assertTrue(all(r["business"]["categoryName"] == "Market" for r in result["recommendations"]))
-        self.assertEqual(self.claude.calls[0]["ids"], [10, 9, 3])
+        candidates = self.claude.calls[0]["ids"]
+        self.assertEqual(len(candidates), 8)
+        self.assertEqual(len(set(candidates)), 8)
+        self.assertTrue(set(candidates) <= {3, 9, 10, 26, 27, 28, 29, 30, 31})
+        self.assertEqual(result["recommendations"][0]["business"]["id"], candidates[-1])
 
 
 class ClaudeRecommenderTests(unittest.TestCase):

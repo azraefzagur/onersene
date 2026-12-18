@@ -23,6 +23,24 @@
       "name": "Eczane",
       "mapIcon": "medical",
       "image": "https://images.unsplash.com/photo-1587854692152-cbe660dbde88?auto=format&fit=crop&w=500&q=80"
+    },
+    {
+      "id": 9,
+      "name": "Fırın",
+      "mapIcon": "store",
+      "image": "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=500&q=80"
+    },
+    {
+      "id": 10,
+      "name": "Kırtasiye",
+      "mapIcon": "store",
+      "image": "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=500&q=80"
+    },
+    {
+      "id": 11,
+      "name": "Spor Salonu",
+      "mapIcon": "store",
+      "image": "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=500&q=80"
     }
   ],
   "businesses": [
@@ -232,6 +250,676 @@
         "accessible",
         "card"
       ]
+    },
+    {
+      "id": 14,
+      "name": "Mercimek Postası Lokantası",
+      "categoryId": 1,
+      "categoryName": "Restoran",
+      "latitude": 39.92522,
+      "longitude": 32.8418,
+      "address": "Maltepe, Çankaya, Ankara",
+      "rating": 3.8,
+      "description": "Günlük çorbalar ve fırında sebze tabakları.",
+      "amenities": [
+        "accessible",
+        "delivery",
+        "card"
+      ]
+    },
+    {
+      "id": 15,
+      "name": "Tencere Yörüngesi",
+      "categoryId": 1,
+      "categoryName": "Restoran",
+      "latitude": 39.91702,
+      "longitude": 32.8503,
+      "address": "Kızılay, Çankaya, Ankara",
+      "rating": 4.5,
+      "description": "Bakır tencerede pişen ev yemekleri ve pilav.",
+      "amenities": [
+        "kids",
+        "delivery",
+        "card"
+      ]
+    },
+    {
+      "id": 16,
+      "name": "Mor Kepçe Avlusu",
+      "categoryId": 1,
+      "categoryName": "Restoran",
+      "latitude": 39.92022,
+      "longitude": 32.82,
+      "address": "Bahçelievler, Çankaya, Ankara",
+      "rating": 4.1,
+      "description": "Bahçe masalarında zeytinyağlı öğle menüsü.",
+      "amenities": [
+        "outdoor",
+        "kids",
+        "pets",
+        "card"
+      ]
+    },
+    {
+      "id": 17,
+      "name": "Kavruk Bulut Sofrası",
+      "categoryId": 1,
+      "categoryName": "Restoran",
+      "latitude": 39.92762,
+      "longitude": 32.84565,
+      "address": "Maltepe, Çankaya, Ankara",
+      "rating": 4.8,
+      "description": "Izgara köfte ve közlenmiş biberli dürümler.",
+      "amenities": [
+        "parking",
+        "delivery",
+        "card"
+      ]
+    },
+    {
+      "id": 18,
+      "name": "Dört Buçuk Tabak",
+      "categoryId": 1,
+      "categoryName": "Restoran",
+      "latitude": 39.91942,
+      "longitude": 32.85415,
+      "address": "Kızılay, Çankaya, Ankara",
+      "rating": 4.4,
+      "description": "Yoğun ders araları için hızlı makarna servisi.",
+      "amenities": [
+        "wifi",
+        "outlets",
+        "card"
+      ]
+    },
+    {
+      "id": 19,
+      "name": "Fesleğen İstasyonu 23",
+      "categoryId": 1,
+      "categoryName": "Restoran",
+      "latitude": 39.92262,
+      "longitude": 32.82385,
+      "address": "Bahçelievler, Çankaya, Ankara",
+      "rating": 4.0,
+      "description": "Açık mutfakta hazırlanan taze erişteler.",
+      "amenities": [
+        "accessible",
+        "outdoor",
+        "card"
+      ]
+    },
+    {
+      "id": 20,
+      "name": "Kafe Kırık Pusula 7",
+      "categoryId": 2,
+      "categoryName": "Kafe",
+      "latitude": 39.93002,
+      "longitude": 32.8495,
+      "address": "Maltepe, Çankaya, Ankara",
+      "rating": 4.7,
+      "description": "Pencere önünde satranç masaları ve espresso.",
+      "amenities": [
+        "wifi",
+        "outdoor",
+        "card"
+      ]
+    },
+    {
+      "id": 21,
+      "name": "Kafe Gölge Atlası",
+      "categoryId": 2,
+      "categoryName": "Kafe",
+      "latitude": 39.92182,
+      "longitude": 32.858,
+      "address": "Kızılay, Çankaya, Ankara",
+      "rating": 4.3,
+      "description": "Vitrinde günlük tartlar ve meyveli soda.",
+      "amenities": [
+        "kids",
+        "accessible",
+        "card"
+      ]
+    },
+    {
+      "id": 22,
+      "name": "Kafe Dut Çizgisi",
+      "categoryId": 2,
+      "categoryName": "Kafe",
+      "latitude": 39.92502,
+      "longitude": 32.8277,
+      "address": "Bahçelievler, Çankaya, Ankara",
+      "rating": 3.9,
+      "description": "Sarmaşıklarla çevrili köpek dostu bahçe.",
+      "amenities": [
+        "outdoor",
+        "pets",
+        "wifi",
+        "card"
+      ]
+    },
+    {
+      "id": 23,
+      "name": "Kafe Mola Pikseli",
+      "categoryId": 2,
+      "categoryName": "Kafe",
+      "latitude": 39.92618,
+      "longitude": 32.844,
+      "address": "Maltepe, Çankaya, Ankara",
+      "rating": 4.6,
+      "description": "Çizgi roman köşesi ve soğuk kahveler.",
+      "amenities": [
+        "outlets",
+        "accessible",
+        "card"
+      ]
+    },
+    {
+      "id": 24,
+      "name": "Kafe Karamel Radyosu",
+      "categoryId": 2,
+      "categoryName": "Kafe",
+      "latitude": 39.91798,
+      "longitude": 32.8525,
+      "address": "Kızılay, Çankaya, Ankara",
+      "rating": 4.2,
+      "description": "Plak eşliğinde filtre kahve tadımları.",
+      "amenities": [
+        "wifi",
+        "outlets",
+        "card"
+      ]
+    },
+    {
+      "id": 25,
+      "name": "Kafe Çakıl Mektubu",
+      "categoryId": 2,
+      "categoryName": "Kafe",
+      "latitude": 39.92118,
+      "longitude": 32.8222,
+      "address": "Bahçelievler, Çankaya, Ankara",
+      "rating": 3.8,
+      "description": "Ders sonrası buluşmalar için geniş masalar.",
+      "amenities": [
+        "wifi",
+        "parking",
+        "outdoor",
+        "card"
+      ]
+    },
+    {
+      "id": 26,
+      "name": "Sepet Yörüngesi Market",
+      "categoryId": 7,
+      "categoryName": "Market",
+      "latitude": 39.92858,
+      "longitude": 32.84785,
+      "address": "Maltepe, Çankaya, Ankara",
+      "rating": 4.5,
+      "description": "Paketli atıştırmalıklar ve mevsim meyveleri.",
+      "amenities": [
+        "accessible",
+        "delivery",
+        "card"
+      ]
+    },
+    {
+      "id": 27,
+      "name": "Badem Kodlu Market",
+      "categoryId": 7,
+      "categoryName": "Market",
+      "latitude": 39.92038,
+      "longitude": 32.85635,
+      "address": "Kızılay, Çankaya, Ankara",
+      "rating": 4.1,
+      "description": "Küçük porsiyonlarda kuru gıda ve tahıl.",
+      "amenities": [
+        "open_24h",
+        "accessible",
+        "card"
+      ]
+    },
+    {
+      "id": 28,
+      "name": "Market İki Nar 37",
+      "categoryId": 7,
+      "categoryName": "Market",
+      "latitude": 39.92358,
+      "longitude": 32.82605,
+      "address": "Bahçelievler, Çankaya, Ankara",
+      "rating": 4.8,
+      "description": "Haftalık üretici köşesi ve taze yeşillikler.",
+      "amenities": [
+        "parking",
+        "delivery",
+        "card"
+      ]
+    },
+    {
+      "id": 29,
+      "name": "Market Elma Düğümü",
+      "categoryId": 7,
+      "categoryName": "Market",
+      "latitude": 39.93098,
+      "longitude": 32.84235,
+      "address": "Maltepe, Çankaya, Ankara",
+      "rating": 4.4,
+      "description": "Yurda yakın tek kişilik kahvaltılık paketler.",
+      "amenities": [
+        "open_24h",
+        "delivery",
+        "card"
+      ]
+    },
+    {
+      "id": 30,
+      "name": "Market Pazar Feneri",
+      "categoryId": 7,
+      "categoryName": "Market",
+      "latitude": 39.92278,
+      "longitude": 32.85085,
+      "address": "Kızılay, Çankaya, Ankara",
+      "rating": 4.0,
+      "description": "Gündelik ihtiyaçlar ve temizlik ürünleri.",
+      "amenities": [
+        "accessible",
+        "card"
+      ]
+    },
+    {
+      "id": 31,
+      "name": "Market Bez Sepet 8",
+      "categoryId": 7,
+      "categoryName": "Market",
+      "latitude": 39.92598,
+      "longitude": 32.82055,
+      "address": "Bahçelievler, Çankaya, Ankara",
+      "rating": 4.7,
+      "description": "Yeniden doldurulabilir ambalajlı ürünler.",
+      "amenities": [
+        "parking",
+        "accessible",
+        "card"
+      ]
+    },
+    {
+      "id": 32,
+      "name": "Misket Bulutu Eczanesi",
+      "categoryId": 8,
+      "categoryName": "Eczane",
+      "latitude": 39.92714,
+      "longitude": 32.8462,
+      "address": "Maltepe, Çankaya, Ankara",
+      "rating": 4.3,
+      "description": "Giriş katında kişisel bakım bölümü.",
+      "amenities": [
+        "accessible",
+        "card"
+      ]
+    },
+    {
+      "id": 33,
+      "name": "Safran Rotası Eczanesi",
+      "categoryId": 8,
+      "categoryName": "Eczane",
+      "latitude": 39.91894,
+      "longitude": 32.8547,
+      "address": "Kızılay, Çankaya, Ankara",
+      "rating": 3.9,
+      "description": "Geniş bekleme alanı ve bakım rafları.",
+      "amenities": [
+        "accessible",
+        "quiet",
+        "card"
+      ]
+    },
+    {
+      "id": 34,
+      "name": "Papatya Çemberi 6 Eczanesi",
+      "categoryId": 8,
+      "categoryName": "Eczane",
+      "latitude": 39.92214,
+      "longitude": 32.8244,
+      "address": "Bahçelievler, Çankaya, Ankara",
+      "rating": 4.6,
+      "description": "Aileler için bebek bakım köşesi.",
+      "amenities": [
+        "kids",
+        "parking",
+        "card"
+      ]
+    },
+    {
+      "id": 35,
+      "name": "Adaçayı Pusulası Eczanesi",
+      "categoryId": 8,
+      "categoryName": "Eczane",
+      "latitude": 39.92954,
+      "longitude": 32.85005,
+      "address": "Maltepe, Çankaya, Ankara",
+      "rating": 4.2,
+      "description": "Kampüs yakınında küçük bir semt eczanesi.",
+      "amenities": [
+        "quiet",
+        "card"
+      ]
+    },
+    {
+      "id": 36,
+      "name": "Çiy Defteri Eczanesi",
+      "categoryId": 8,
+      "categoryName": "Eczane",
+      "latitude": 39.92134,
+      "longitude": 32.85855,
+      "address": "Kızılay, Çankaya, Ankara",
+      "rating": 3.8,
+      "description": "Kişisel bakım ve seyahat gereçleri.",
+      "amenities": [
+        "accessible",
+        "parking",
+        "card"
+      ]
+    },
+    {
+      "id": 37,
+      "name": "Ihlamur Noktası 17 Eczanesi",
+      "categoryId": 8,
+      "categoryName": "Eczane",
+      "latitude": 39.92454,
+      "longitude": 32.82825,
+      "address": "Bahçelievler, Çankaya, Ankara",
+      "rating": 4.5,
+      "description": "Geniş girişli mahalle eczanesi.",
+      "amenities": [
+        "accessible",
+        "kids",
+        "card"
+      ]
+    },
+    {
+      "id": 38,
+      "name": "Kırıntı Haritası Fırını",
+      "categoryId": 9,
+      "categoryName": "Fırın",
+      "latitude": 39.9257,
+      "longitude": 32.84455,
+      "address": "Maltepe, Çankaya, Ankara",
+      "rating": 4.1,
+      "description": "Sabahları taze simit ve haşhaşlı çörek.",
+      "amenities": [
+        "delivery",
+        "card"
+      ]
+    },
+    {
+      "id": 39,
+      "name": "Fırın Kuzey Mayası 9",
+      "categoryId": 9,
+      "categoryName": "Fırın",
+      "latitude": 39.9175,
+      "longitude": 32.85305,
+      "address": "Kızılay, Çankaya, Ankara",
+      "rating": 4.8,
+      "description": "Uzun mayalanmış çavdar ekmeği.",
+      "amenities": [
+        "accessible",
+        "card"
+      ]
+    },
+    {
+      "id": 40,
+      "name": "Buğday Bulmacası",
+      "categoryId": 9,
+      "categoryName": "Fırın",
+      "latitude": 39.9207,
+      "longitude": 32.82275,
+      "address": "Bahçelievler, Çankaya, Ankara",
+      "rating": 4.4,
+      "description": "Zeytinli açma ve peynirli börek tezgâhı.",
+      "amenities": [
+        "outdoor",
+        "pets",
+        "card"
+      ]
+    },
+    {
+      "id": 41,
+      "name": "Fırın Kabuk Takvimi",
+      "categoryId": 9,
+      "categoryName": "Fırın",
+      "latitude": 39.9281,
+      "longitude": 32.8484,
+      "address": "Maltepe, Çankaya, Ankara",
+      "rating": 4.0,
+      "description": "Taş tabanda pişirilen somunlar.",
+      "amenities": [
+        "parking",
+        "accessible",
+        "card"
+      ]
+    },
+    {
+      "id": 42,
+      "name": "Tarçın Postanesi Fırını",
+      "categoryId": 9,
+      "categoryName": "Fırın",
+      "latitude": 39.9199,
+      "longitude": 32.8569,
+      "address": "Kızılay, Çankaya, Ankara",
+      "rating": 4.7,
+      "description": "Elmalı kurabiye ve küçük kutlama pastaları.",
+      "amenities": [
+        "kids",
+        "delivery",
+        "card"
+      ]
+    },
+    {
+      "id": 43,
+      "name": "Çörek Yörüngesi",
+      "categoryId": 9,
+      "categoryName": "Fırın",
+      "latitude": 39.9231,
+      "longitude": 32.8266,
+      "address": "Bahçelievler, Çankaya, Ankara",
+      "rating": 4.3,
+      "description": "Bahçede kahvaltı ve sıcak bazlama.",
+      "amenities": [
+        "outdoor",
+        "kids",
+        "parking",
+        "card"
+      ]
+    },
+    {
+      "id": 44,
+      "name": "Çizgi Kovanı Kırtasiye",
+      "categoryId": 10,
+      "categoryName": "Kırtasiye",
+      "latitude": 39.9305,
+      "longitude": 32.8429,
+      "address": "Maltepe, Çankaya, Ankara",
+      "rating": 3.9,
+      "description": "Spiral cilt ve renkli çıktı hizmetleri.",
+      "amenities": [
+        "wifi",
+        "accessible",
+        "card"
+      ]
+    },
+    {
+      "id": 45,
+      "name": "Yedi Uçlu Kalem",
+      "categoryId": 10,
+      "categoryName": "Kırtasiye",
+      "latitude": 39.9223,
+      "longitude": 32.8514,
+      "address": "Kızılay, Çankaya, Ankara",
+      "rating": 4.6,
+      "description": "Teknik çizim kalemleri ve eskiz defterleri.",
+      "amenities": [
+        "quiet",
+        "outlets",
+        "card"
+      ]
+    },
+    {
+      "id": 46,
+      "name": "Kâğıt İskelesi 12",
+      "categoryId": 10,
+      "categoryName": "Kırtasiye",
+      "latitude": 39.9255,
+      "longitude": 32.8211,
+      "address": "Bahçelievler, Çankaya, Ankara",
+      "rating": 4.2,
+      "description": "Maket kartonu ve mimarlık malzemeleri.",
+      "amenities": [
+        "parking",
+        "card"
+      ]
+    },
+    {
+      "id": 47,
+      "name": "Kırtasiye Mor Pergel 4",
+      "categoryId": 10,
+      "categoryName": "Kırtasiye",
+      "latitude": 39.92666,
+      "longitude": 32.84675,
+      "address": "Maltepe, Çankaya, Ankara",
+      "rating": 3.8,
+      "description": "Ders notu baskısı ve büyük boy çizimler.",
+      "amenities": [
+        "wifi",
+        "outlets",
+        "accessible",
+        "card"
+      ]
+    },
+    {
+      "id": 48,
+      "name": "Silgi Bulutsusu",
+      "categoryId": 10,
+      "categoryName": "Kırtasiye",
+      "latitude": 39.91846,
+      "longitude": 32.85525,
+      "address": "Kızılay, Çankaya, Ankara",
+      "rating": 4.5,
+      "description": "El işi kâğıtları ve sanat setleri.",
+      "amenities": [
+        "kids",
+        "delivery",
+        "card"
+      ]
+    },
+    {
+      "id": 49,
+      "name": "Kırtasiye Noktalı Pusula",
+      "categoryId": 10,
+      "categoryName": "Kırtasiye",
+      "latitude": 39.92166,
+      "longitude": 32.82495,
+      "address": "Bahçelievler, Çankaya, Ankara",
+      "rating": 4.1,
+      "description": "Kişiye özel ajandalar ve kalemler.",
+      "amenities": [
+        "accessible",
+        "quiet",
+        "card"
+      ]
+    },
+    {
+      "id": 50,
+      "name": "Hareket Denklemi Spor Salonu",
+      "categoryId": 11,
+      "categoryName": "Spor Salonu",
+      "latitude": 39.92906,
+      "longitude": 32.8506,
+      "address": "Maltepe, Çankaya, Ankara",
+      "rating": 4.8,
+      "description": "Serbest ağırlık alanı ve esneme minderi.",
+      "amenities": [
+        "parking",
+        "wifi",
+        "card"
+      ]
+    },
+    {
+      "id": 51,
+      "name": "Ritim Açısı 22",
+      "categoryId": 11,
+      "categoryName": "Spor Salonu",
+      "latitude": 39.92086,
+      "longitude": 32.8591,
+      "address": "Kızılay, Çankaya, Ankara",
+      "rating": 4.4,
+      "description": "Başlangıç düzeyi dans ve aerobik dersleri.",
+      "amenities": [
+        "accessible",
+        "card"
+      ]
+    },
+    {
+      "id": 52,
+      "name": "Esneme Yörüngesi",
+      "categoryId": 11,
+      "categoryName": "Spor Salonu",
+      "latitude": 39.92406,
+      "longitude": 32.8288,
+      "address": "Bahçelievler, Çankaya, Ankara",
+      "rating": 4.0,
+      "description": "Küçük gruplarla mat pilatesi.",
+      "amenities": [
+        "quiet",
+        "parking",
+        "card"
+      ]
+    },
+    {
+      "id": 53,
+      "name": "Kuvvet Parantezi",
+      "categoryId": 11,
+      "categoryName": "Spor Salonu",
+      "latitude": 39.92522,
+      "longitude": 32.8451,
+      "address": "Maltepe, Çankaya, Ankara",
+      "rating": 4.7,
+      "description": "Günün her saati açık kondisyon alanı.",
+      "amenities": [
+        "open_24h",
+        "wifi",
+        "card"
+      ]
+    },
+    {
+      "id": 54,
+      "name": "Adım Spektrumu",
+      "categoryId": 11,
+      "categoryName": "Spor Salonu",
+      "latitude": 39.91702,
+      "longitude": 32.8536,
+      "address": "Kızılay, Çankaya, Ankara",
+      "rating": 4.3,
+      "description": "Koşu bandı ve bisiklet antrenmanları.",
+      "amenities": [
+        "wifi",
+        "accessible",
+        "card"
+      ]
+    },
+    {
+      "id": 55,
+      "name": "Denge Cetveli 5",
+      "categoryId": 11,
+      "categoryName": "Spor Salonu",
+      "latitude": 39.92022,
+      "longitude": 32.8233,
+      "address": "Bahçelievler, Çankaya, Ankara",
+      "rating": 3.9,
+      "description": "Açık havada sabah egzersizi grupları.",
+      "amenities": [
+        "outdoor",
+        "parking",
+        "card"
+      ]
     }
   ],
   "cities": [
@@ -272,6 +960,118 @@
       "discountText": "250 TL",
       "startOffsetDays": -1,
       "endOffsetDays": 40
+    },
+    {
+      "businessId": 15,
+      "title": "Çorbalı öğle menüsü",
+      "discountText": "%15",
+      "description": "Tencere Yörüngesi · Hafta sonu mağazada geçerli.",
+      "startOffsetDays": -7,
+      "endOffsetDays": 2
+    },
+    {
+      "businessId": 19,
+      "title": "Çorbalı öğle menüsü",
+      "discountText": "%15",
+      "description": "Fesleğen İstasyonu 23 · Hafta içi saat 16.00’ya kadar.",
+      "startOffsetDays": -7,
+      "endOffsetDays": 14
+    },
+    {
+      "businessId": 22,
+      "title": "Soğuk demlemede ikinci bardak",
+      "discountText": "%25",
+      "description": "Kafe Dut Çizgisi · Hafta sonu mağazada geçerli.",
+      "startOffsetDays": -7,
+      "endOffsetDays": 3
+    },
+    {
+      "businessId": 25,
+      "title": "Soğuk demlemede ikinci bardak",
+      "discountText": "%25",
+      "description": "Kafe Çakıl Mektubu · Hafta içi saat 16.00’ya kadar.",
+      "startOffsetDays": -7,
+      "endOffsetDays": 15
+    },
+    {
+      "businessId": 26,
+      "title": "Kahvaltılık sepette indirim",
+      "discountText": "%10",
+      "description": "Sepet Yörüngesi Market · Hafta sonu mağazada geçerli.",
+      "startOffsetDays": -7,
+      "endOffsetDays": 4
+    },
+    {
+      "businessId": 31,
+      "title": "Kahvaltılık sepette indirim",
+      "discountText": "%10",
+      "description": "Market Bez Sepet 8 · Hafta içi saat 16.00’ya kadar.",
+      "startOffsetDays": -7,
+      "endOffsetDays": 16
+    },
+    {
+      "businessId": 33,
+      "title": "Bez çantada indirim",
+      "discountText": "%15",
+      "description": "Safran Rotası Eczanesi · Hafta sonu mağazada geçerli.",
+      "startOffsetDays": -7,
+      "endOffsetDays": 5
+    },
+    {
+      "businessId": 37,
+      "title": "Bez çantada indirim",
+      "discountText": "%15",
+      "description": "Ihlamur Noktası 17 Eczanesi · Hafta içi saat 16.00’ya kadar.",
+      "startOffsetDays": -7,
+      "endOffsetDays": 17
+    },
+    {
+      "businessId": 40,
+      "title": "İkinci ekşi mayalı ekmek",
+      "discountText": "%30",
+      "description": "Buğday Bulmacası · Hafta sonu mağazada geçerli.",
+      "startOffsetDays": -7,
+      "endOffsetDays": 6
+    },
+    {
+      "businessId": 43,
+      "title": "İkinci ekşi mayalı ekmek",
+      "discountText": "%30",
+      "description": "Çörek Yörüngesi · Hafta içi saat 16.00’ya kadar.",
+      "startOffsetDays": -7,
+      "endOffsetDays": 18
+    },
+    {
+      "businessId": 44,
+      "title": "Defter ve kalem seti",
+      "discountText": "%20",
+      "description": "Çizgi Kovanı Kırtasiye · Hafta sonu mağazada geçerli.",
+      "startOffsetDays": -7,
+      "endOffsetDays": 7
+    },
+    {
+      "businessId": 49,
+      "title": "Defter ve kalem seti",
+      "discountText": "%20",
+      "description": "Kırtasiye Noktalı Pusula · Hafta içi saat 16.00’ya kadar.",
+      "startOffsetDays": -7,
+      "endOffsetDays": 19
+    },
+    {
+      "businessId": 51,
+      "title": "İlk grup dersi",
+      "discountText": "Ücretsiz",
+      "description": "Ritim Açısı 22 · Hafta sonu mağazada geçerli.",
+      "startOffsetDays": -7,
+      "endOffsetDays": 8
+    },
+    {
+      "businessId": 55,
+      "title": "İlk grup dersi",
+      "discountText": "Ücretsiz",
+      "description": "Denge Cetveli 5 · Hafta içi saat 16.00’ya kadar.",
+      "startOffsetDays": -7,
+      "endOffsetDays": 20
     }
   ],
   "menuItems": [
