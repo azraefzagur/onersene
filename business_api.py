@@ -284,7 +284,22 @@ def get_config():
 
 @bp.get("/amenities")
 def get_amenities():
-    return json_response([{"key": key, "label": label} for key, label in catalog.AMENITIES.items()])
+    raw_list = request.args.getlist("categoryId")
+    if not raw_list:
+        return json_response([{"key": key, "label": label} for key, label in catalog.AMENITIES.items()])
+    if len(raw_list) > 1:
+        raise ApiError(400, "categoryId parametresi pozitif bir tam sayı olmalıdır.", "categoryId")
+    raw = raw_list[0]
+    if not raw or raw.strip() != raw or not raw.isdigit() or int(raw) < 1:
+        raise ApiError(400, "categoryId parametresi pozitif bir tam sayı olmalıdır.", "categoryId")
+    category_id = int(raw)
+    if not catalog.category(category_id):
+        raise ApiError(404, "Kategori bulunamadı")
+    present = set()
+    for business in catalog.all_businesses():
+        if business["categoryId"] == category_id:
+            present.update(business.get("amenities") or [])
+    return json_response([{"key": key, "label": label} for key, label in catalog.AMENITIES.items() if key in present])
 
 
 @bp.get("/campaigns")
