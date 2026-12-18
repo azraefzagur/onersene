@@ -1529,3 +1529,28 @@ a.discovery-category {
     margin-top: 0;
     font-size: 17px;
 }
+
+/* Haritada kullanıcının konumu: beyaz çerçeveli mavi nokta ve yumuşak nabız halkası. */
+.os-user-dot {
+    width: 18px;
+    height: 18px;
+    background: #2563eb;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, .45), 0 1px 6px rgba(15, 23, 42, .4);
+    animation: os-user-pulse 2s ease-out infinite;
+}
+
+@keyframes os-user-pulse {
+    to { box-shadow: 0 0 0 14px rgba(37, 99, 235, 0), 0 1px 6px rgba(15, 23, 42, .4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .os-user-dot { animation: none; }
+}
+
+.discovery-map-actions [data-locate] {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
