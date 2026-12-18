@@ -29,6 +29,7 @@ claude = ClaudeRecommender()
 ai_requests = auth.RateLimit(int(os.environ.get("AI_REQUESTS_PER_HOUR", "30")), 3600)
 
 ROUTES = {
+    ("GET", "/api/me/campaign-reminders"), ("PUT", "/api/me/campaign-reminders"),
     ("GET", "/api/me/saved-campaigns"),
     ("GET", "/api/config"), ("GET", "/api/amenities"), ("GET", "/api/campaigns"),
     ("GET", "/api/my/dashboard"), ("GET", "/api/my/business"), ("POST", "/api/my/business"),
@@ -456,6 +457,9 @@ def saved_campaigns(handler, method, campaign_id=None):
 
 
 def respond(handler, method, path, query):
+    if path == "/api/me/campaign-reminders":
+        import campaign_reminders
+        return campaign_reminders.handle(handler, method, current_user(handler)["id"])
     if path == "/api/me/saved-campaigns":
         return saved_campaigns(handler, method)
     saved = SAVED_CAMPAIGN.fullmatch(path)
