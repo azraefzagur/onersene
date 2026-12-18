@@ -3,7 +3,7 @@
     const store = window.OnerseneStore;
     const { shell, escapeHtml, navigate } = window.OnerseneDiscovery;
     const icon = window.OnerseneIcons.icon;
-    const ISTANBUL = [29.001, 41.045];
+    const ANKARA = [32.8458, 39.924];
     const MAP_STYLE = "https://tiles.openfreemap.org/styles/positron";
     const state = { request: 0, chat: [], location: readLocation(), categories: null, amenities: null, map: null, panelCampaigns: [] };
 
@@ -307,7 +307,7 @@
     const SUGGESTIONS = [
         "Yakınımda kampanyalı bir market",
         "Laptopla çalışabileceğim sessiz bir kafe",
-        "Deniz manzaralı, açık alanı olan restoran",
+        "Manzaralı, açık alanı olan restoran",
         "Gece açık eczane"
     ];
 
@@ -339,7 +339,7 @@
         return `<div class="os-msg os-msg-bot">
             <p>${escapeHtml(result.intro)}</p>
             ${result.recommendations.length ? `<div class="os-rec-list">${result.recommendations.map(recommendationCard).join("")}</div>` : ""}
-            <small class="os-source">${result.source === "ai" ? "Claude ile seçildi" : "Yakınlık, kampanya ve fiziki şartlara göre sıralandı"}${result.locationUsed ? "" : " · Konum paylaşılmadı, İstanbul merkezi kullanıldı"}</small>
+            <small class="os-source">${result.source === "ai" ? "Claude ile seçildi" : "Yakınlık, kampanya ve fiziki şartlara göre sıralandı"}${result.locationUsed ? "" : " · Konum paylaşılmadı, Ankara Bilim Üniversitesi çevresi kullanıldı"}</small>
         </div>`;
     }
 
@@ -356,7 +356,7 @@
     function locationStatus() {
         return state.location
             ? `<span>${icon("locate", { size: 14 })} Konumun kullanılıyor</span>`
-            : `<span>Konum paylaşılmadı; İstanbul merkezi kullanılır.</span> <button type="button" class="outline-button os-small" data-share-location>Konumumu paylaş</button>`;
+            : `<span>Konum paylaşılmadı; Ankara Bilim Üniversitesi çevresi kullanılır.</span> <button type="button" class="outline-button os-small" data-share-location>Konumumu paylaş</button>`;
     }
 
     // Ana sayfanın sol panelinde gösterilir. hooks.onResults öneriler gelince, hooks.onFocus "Haritada gör"e basılınca çağrılır.
@@ -438,7 +438,7 @@
                 </select></label>
             </div>
             <label>Açıklama<textarea name="description" maxlength="500" rows="3">${escapeHtml(b.description)}</textarea></label>
-            <label>Adres<input name="address" value="${escapeHtml(b.address)}" required maxlength="200" placeholder="Mahalle, ilçe, İstanbul"></label>
+            <label>Adres<input name="address" value="${escapeHtml(b.address)}" required maxlength="200" placeholder="Mahalle, ilçe, Ankara"></label>
             <div class="os-grid-2">
                 <label>Telefon<input name="phone" value="${escapeHtml(b.phone)}" maxlength="30" inputmode="tel"></label>
                 <label>Çalışma saatleri<input name="openingHours" value="${escapeHtml(b.openingHours)}" maxlength="100" placeholder="Örn. 08.00–22.00"></label>
@@ -470,7 +470,7 @@
         const lat = form.elements.latitude;
         const lng = form.elements.longitude;
         const known = Number(lat.value) && Number(lng.value);
-        const start = known ? [Number(lng.value), Number(lat.value)] : ISTANBUL;
+        const start = known ? [Number(lng.value), Number(lat.value)] : ANKARA;
         try {
             state.map = new maplibregl.Map({ container: "os-picker-map", style: MAP_STYLE, center: start, zoom: known ? 15 : 11.5 });
             state.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");

@@ -112,8 +112,8 @@ class BusinessApiCase(unittest.TestCase):
         return client
 
     def create_business(self, client, **overrides):
-        body = {"name": "Yeni Market", "categoryId": 7, "address": "Beşiktaş, İstanbul",
-                "latitude": 41.0430, "longitude": 29.0050, "amenities": ["parking", "card"],
+        body = {"name": "Yeni Market", "categoryId": 7, "address": "Maltepe, Çankaya, Ankara",
+                "latitude": 39.9289, "longitude": 32.8532, "amenities": ["parking", "card"],
                 "description": "Taze ürünler", "openingHours": "08.00–22.00"}
         body.update(overrides)
         return self.call("POST", "/api/my/business", body, client=client, expect=201)[1]["business"]
@@ -203,13 +203,13 @@ class BusinessOwnerFlowTests(BusinessApiCase):
     def test_dashboard_counts_visitor_views_and_recommendations(self):
         owner = self.register("ozet@example.com", role="business")
         self.assertIsNone(self.get("/api/my/dashboard", owner)["business"])
-        business = self.create_business(owner, latitude=41.0351, longitude=28.9921)
+        business = self.create_business(owner, latitude=39.921, longitude=32.8403)
         path = f"/api/businesses/{business['id']}/extras"
         self.get(path, owner)  # the owner's own view is not counted
         self.get(path)
         self.get(path)
         self.get(path + "?track=0")
-        self.call("POST", "/api/ai/recommend", {"message": "market", "latitude": 41.035, "longitude": 28.992}, expect=200)
+        self.call("POST", "/api/ai/recommend", {"message": "market", "latitude": 39.9209, "longitude": 32.8402}, expect=200)
         data = self.get("/api/my/dashboard", owner)
         self.assertEqual(data["views"]["last7"], 2)
         self.assertEqual(data["views"]["daily"][-1]["count"], 2)
@@ -267,7 +267,7 @@ class RecommendationRuleTests(BusinessApiCase):
         return self.call("POST", "/api/ai/recommend", {"message": message, **location}, expect=200)[1]
 
     def test_market_question_returns_three_markets(self):
-        result = self.recommend("Yakında bir market var mı?", latitude=41.035, longitude=28.992)
+        result = self.recommend("Yakında bir market var mı?", latitude=39.9209, longitude=32.8402)
         self.assertEqual(result["source"], "rules")
         self.assertEqual(result["category"]["name"], "Market")
         self.assertEqual(len(result["recommendations"]), 3)
@@ -276,7 +276,7 @@ class RecommendationRuleTests(BusinessApiCase):
         self.assertTrue(result["recommendations"][0]["campaigns"])
 
     def test_cafe_question_uses_physical_conditions(self):
-        result = self.recommend("Laptopla çalışabileceğim sessiz bir kafe", latitude=41.04, longitude=29.0)
+        result = self.recommend("Laptopla çalışabileceğim sessiz bir kafe", latitude=39.9259, longitude=32.8482)
         self.assertEqual(result["category"]["name"], "Kafe")
         self.assertEqual({a["key"] for a in result["detectedAmenities"]}, {"outlets", "quiet"})
         self.assertTrue(all(r["business"]["categoryName"] == "Kafe" for r in result["recommendations"]))
@@ -285,9 +285,9 @@ class RecommendationRuleTests(BusinessApiCase):
 
     def test_new_business_campaign_is_recommended(self):
         owner = self.register("yeni@example.com", role="business")
-        business = self.create_business(owner, latitude=41.0351, longitude=28.9921)
+        business = self.create_business(owner, latitude=39.921, longitude=32.8403)
         self.call("POST", "/api/my/campaigns", {"title": "Bugüne özel"}, client=owner, expect=201)
-        result = self.recommend("market", latitude=41.035, longitude=28.992)
+        result = self.recommend("market", latitude=39.9209, longitude=32.8402)
         self.assertEqual(result["recommendations"][0]["business"]["id"], business["id"])
 
     def test_without_location_uses_city_center_and_validates_input(self):

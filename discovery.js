@@ -258,7 +258,7 @@
             <div class="catalog-wrap">
                 <header class="catalog-head">
                     <div>
-                        <span class="discovery-eyebrow">İstanbul · Örnek veriler</span>
+                        <span class="discovery-eyebrow">Ankara · Örnek veriler</span>
                         <h1>Mekânları keşfet</h1>
                         <p>Kategori seç, ara ve filtrele. Bir karta tıklayınca işletmenin detayı açılır.</p>
                     </div>
@@ -500,18 +500,18 @@
         return 12742 * Math.asin(Math.sqrt(h));
     }
 
-    // Tarayıcıdan konumu ister; fly ise haritayı konuma kaydırır. İzin yoksa İstanbul görünümü kalır.
+    // Tarayıcıdan konumu ister; fly ise haritayı konuma kaydırır. İzin yoksa Ankara örnek görünümü kalır.
     function locateOnMap(fly) {
         const request = state.request;
         window.OnerseneBusiness.requestLocation().then(here => {
             if (request !== state.request) return;
             discoveryMap.showUser?.(here);
             const nearest = Math.min(...state.businesses.map(item => distanceKm(here, item)));
-            discoveryMap.setMessage(nearest > 50 ? "Örnek işletmeler İstanbul'da; görmek için haritayı kaydır." : "");
+            discoveryMap.setMessage(nearest > 50 ? "Örnek işletmeler Ankara'da, Ankara Bilim Üniversitesi çevresinde; görmek için haritayı kaydır." : "");
             if (fly) discoveryMap.centerOn?.(here);
         }).catch(() => {
             if (request !== state.request) return;
-            discoveryMap.setMessage("Konum izni verilmedi. İstanbul örnek görünümü açık.");
+            discoveryMap.setMessage("Konum izni verilmedi. Ankara örnek görünümü açık.");
         });
     }
 
@@ -586,7 +586,7 @@
                 <article class="panel discovery-detail-card">
                     <div class="discovery-detail-symbol">${categoryIcon(category, { size: 44 })}</div>
                     <div>
-                        <span class="discovery-eyebrow">İstanbul · Örnek veriler</span>
+                        <span class="discovery-eyebrow">Ankara · Örnek veriler</span>
                         <h1>${escapeHtml(business.name)}</h1>
                         <p class="discovery-detail-meta">${escapeHtml(business.categoryName)}${business.rating == null ? " · Yeni işletme" : ` · ${icon("star", { size: 14 })} ${escapeHtml(business.rating)}`}</p>
                         <p>${escapeHtml(business.description)}</p>
