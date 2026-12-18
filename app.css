@@ -216,3 +216,8 @@
     .os-dash-grid, .os-quick { grid-template-columns: 1fr; }
 }
 .os-dash-grid > .panel { margin: 0; }
+
+/* Match the transparent Google iframe to its light document in dark mode. */
+.os-google iframe { color-scheme: light; background: transparent; }
+.os-google-status { margin: 0; font-size: .92rem; line-height: 1.45; color: var(--text-primary); text-align: center; }
+.os-google-status:empty { display: none; }
