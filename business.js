@@ -217,7 +217,7 @@
             if (request !== state.request) return;
             page(`<header class="os-page-head"><span class="discovery-eyebrow">Şu an geçerli</span><h1>Kampanyalar</h1>
                 <p>İşletmelerin yayındaki kampanyaları. Haritada <span class="os-legend-dot os-inline-dot"></span> turuncu işaretle görünürler.</p>
-                <a class="outline-button" href="/?campaign=1" data-nav>Kampanyalı işletmeleri haritada gör</a></header>
+                <a class="outline-button" href="/categories?campaign=1" data-nav>Kampanyalı işletmeleri haritada gör</a></header>
                 ${campaigns.length ? `<div class="os-campaign-grid">${campaigns.map(c => campaignCard(c, c.business)).join("")}</div>`
                     : `<p class="discovery-status">Şu anda aktif kampanya yok.</p>`}`, "campaigns");
             loadSavedCampaigns(document.querySelector(".os-wrap"));
@@ -277,7 +277,7 @@
                     <button class="saved-control" type="button" data-save-recommendation="${business.id}"
                         aria-pressed="${Boolean(store.getSaved(business.id))}">${store.getSaved(business.id) ? "Kaydı kaldır" : "Kaydet"}</button>
                     <a href="/business-detail?id=${business.id}" data-nav class="outline-button">Detay</a>
-                    <a href="/?focus=${business.id}" data-nav class="outline-button">Haritada gör</a>
+                    <button type="button" class="outline-button" data-rec-focus="${business.id}">${icon("pin", { size: 16 })}Haritada gör</button>
                 </div>
             </div>
         </article>`;
@@ -299,7 +299,7 @@
         const log = document.getElementById("os-chat-log");
         if (!log) return;
         log.innerHTML = state.chat.length ? state.chat.map(chatEntry).join("") : `<div class="os-chat-empty">
-            <p>Ne arıyorsun? Kategori ve ihtiyacını yaz; yakınlığa, kampanyalara ve fiziki şartlara bakıp 3 öneri vereyim.</p>
+            <p>Örneğin şunlardan birini deneyebilirsin:</p>
             <div class="os-suggestions">${SUGGESTIONS.map(text => `<button type="button" class="outline-button" data-suggest="${escapeHtml(text)}">${escapeHtml(text)}</button>`).join("")}</div>
         </div>`;
         log.scrollTop = log.scrollHeight;
@@ -311,11 +311,14 @@
             : `<span>Konum paylaşılmadı; İstanbul merkezi kullanılır.</span> <button type="button" class="outline-button os-small" data-share-location>Konumumu paylaş</button>`;
     }
 
-    function renderChat() {
-        begin();
-        page(`<section class="panel os-chat">
+    // Ana sayfanın sol panelinde gösterilir. hooks.onResults öneriler gelince, hooks.onFocus "Haritada gör"e basılınca çağrılır.
+    let chatHooks = {};
+
+    function chatPanel() {
+        return `<section class="os-chat os-chat-home" aria-labelledby="os-chat-title">
                 <header class="os-chat-head">
-                    <div><span class="discovery-eyebrow">Öneri asistanı</span><h1>Sana ne önereyim?</h1></div>
+                    <div><span class="discovery-eyebrow">Öneri asistanı</span><h1 id="os-chat-title">Sana ne önereyim?</h1>
+                        <p class="os-chat-lead">Ne aradığını yaz; yakınlığa, kampanyalara ve fiziki şartlara bakıp 3 yer önereyim.</p></div>
                     <p class="os-location-status" id="os-location-status">${locationStatus()}</p>
                 </header>
                 <div class="os-chat-log" id="os-chat-log" aria-live="polite"></div>
@@ -324,9 +327,23 @@
                     <input id="os-chat-input" name="message" maxlength="500" autocomplete="off" placeholder="Örn. Yakında kampanyalı bir kafe" required>
                     <button class="primary-button" type="submit">Gönder</button>
                 </form>
-            </section>`, "ai", "os-chat-page");
+            </section>`;
+    }
+
+    function lastRecommendations() {
+        const last = [...state.chat].reverse().find(entry => entry.role === "bot");
+        return last ? last.result.recommendations : [];
+    }
+
+    function mountChat(container, hooks = {}) {
+        chatHooks = hooks;
+        container.innerHTML = chatPanel();
         renderChatLog();
-        return leave;
+        const previous = lastRecommendations();
+        if (previous.length) hooks.onResults?.(previous);
+        return () => {
+            if (chatHooks === hooks) chatHooks = {};
+        };
     }
 
     async function sendChat(message) {
@@ -343,6 +360,7 @@
         state.chat = state.chat.filter(item => item.role !== "pending");
         state.chat.push(entry);
         renderChatLog();
+        if (entry.role === "bot") chatHooks.onResults?.(entry.result.recommendations);
     }
 
     // ---------- business panel ----------
@@ -745,6 +763,7 @@
         if ("saveCampaign" in data) return toggleCampaign(target);
         if ("saveRecommendation" in data) return toggleRecommendation(target);
         if ("suggest" in data) return sendChat(data.suggest);
+        if ("recFocus" in data) return chatHooks.onFocus?.(Number(data.recFocus));
         if ("shareLocation" in data) {
             requestLocation().then(() => {
                 document.getElementById("os-location-status").innerHTML = locationStatus();
@@ -788,10 +807,10 @@
     });
 
     window.OnerseneBusiness = {
-        renderCampaigns, renderChat, mountExtras, loadSavedCampaigns,
+        renderCampaigns, mountChat, mountExtras, loadSavedCampaigns,
         renderPanel, renderPanelEdit, renderPanelCampaigns, renderPanelMenu,
         routes: {
-            "/campaigns": renderCampaigns, "/ai-chat": renderChat, "/panel": renderPanel,
+            "/campaigns": renderCampaigns, "/panel": renderPanel,
             "/panel/edit": renderPanelEdit, "/panel/campaigns": renderPanelCampaigns, "/panel/menu": renderPanelMenu
         }
     };

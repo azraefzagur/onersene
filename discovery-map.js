@@ -69,7 +69,7 @@
                 else if (typeof getIcon === "function") pin.textContent = getIcon(business);
                 else pin.innerHTML = window.OnerseneIcons.icon("pin", { size: 18 });
                 const extraClass = typeof getClass === "function" ? getClass(business) : "";
-                if (extraClass) pin.classList.add(extraClass);
+                if (extraClass) pin.classList.add(...extraClass.split(/\s+/).filter(Boolean));
                 if (typeof onSelect === "function") {
                     pin.addEventListener("click", () => onSelect(business.id));
                 }
@@ -139,6 +139,18 @@
                 .addTo(map);
         }
 
+        // Verilen işletmelerin hepsi görünecek şekilde haritayı kaydırır (öneri sonuçları için).
+        function fitTo(items) {
+            if (!map || !window.maplibregl || !items.length) return;
+            if (items.length === 1) {
+                map.flyTo({ center: [items[0].longitude, items[0].latitude], zoom: selectZoom, essential: true });
+                return;
+            }
+            const bounds = new window.maplibregl.LngLatBounds();
+            for (const item of items) bounds.extend([item.longitude, item.latitude]);
+            map.fitBounds(bounds, { padding: 80, maxZoom: 15, duration: 800 });
+        }
+
         function resetView() {
             map?.flyTo({ center: defaultCenter, zoom: defaultZoom, essential: true });
             setMessage("");
@@ -177,6 +189,7 @@
             render,
             setBusinesses,
             selectBusiness,
+            fitTo,
             resetView,
             locateUser,
             setMessage,
