@@ -95,7 +95,7 @@ python3 server.py
 | `server.py`, `data/demo.json` | Flask uygulama fabrikası (`create_app`), ortak hata/CSRF katmanı, statik dosya/SPA sunumu ve örnek işletme verileri |
 | `account_api.py`, `auth.py` | Hesap, oturum, kayıtlı mekânlar ve tercihler Blueprint'i; şifre özeti ve hız sınırı |
 | `business_api.py` | İşletme paneli, kampanyalar, menü, fotoğraf yükleme ve AI öneri Blueprint'i |
-| `lists_api.py`, `feedback_api.py`, `privacy_api.py` | Listeler (yalnızca API; arayüzü yok), değerlendirme ve kişisel veri Blueprint'leri |
+| `feedback_api.py`, `privacy_api.py` | Ziyaret, değerlendirme, gizleme, içgörüler ve kişisel veri Blueprint'leri |
 | `storage.py` | SQLite bağlantıları ve şema migrasyonları |
 
 ```text
@@ -103,7 +103,7 @@ Tarayıcı modülleri
   ├─ Hesapsız veriler → localStorage
   └─ HTTP → server.py (Flask)
        ├─ Keşif & statik/SPA → data/demo.json, index.html
-       └─ Blueprint'ler → account_api / business_api / lists_api / feedback_api / privacy_api
+       └─ Blueprint'ler → account_api / business_api / feedback_api / privacy_api
                             └─ storage.py → SQLite
 ```
 
@@ -123,15 +123,6 @@ Durum değiştiren yeni uç noktalar `X-Onersene-Request: 1` başlığını ve g
 | GET | `/api/me/saved` | Evet | Kayıtlı mekânları oku |
 | PUT, DELETE | `/api/me/saved/{businessId}` | Evet | Kayıt ekle, güncelle veya kaldır |
 | POST | `/api/me/import` | Evet | Tarayıcı verilerini hesaba aktar |
-| GET, POST | `/api/lists` | Evet | Listeleri getir veya liste oluştur |
-| GET, PUT, DELETE | `/api/lists/{id}` | Evet | Liste ayrıntısı ve sahip işlemleri |
-| POST | `/api/lists/{id}/items`, `/api/lists/{id}/share/rotate` | Evet | Öğe ekle veya paylaşım bağlantılarını yenile |
-| PUT, DELETE | `/api/lists/{id}/items/{businessId}` | Evet | Yetkiye göre not, sıra veya kaldırma |
-| GET | `/api/lists/{id}/suggest` | Evet | Liste içinden öneri |
-| GET | `/api/shared/{token}` | Hayır | Salt okunur paylaşım veya davet önizlemesi |
-| POST | `/api/shared/{editToken}/join` | Evet | Ortak listeye katıl |
-| DELETE | `/api/lists/{id}/members/me`, `/api/lists/{id}/members/{userId}` | Evet | Ayrıl veya üye çıkar |
-| POST, DELETE | `/api/lists/{id}/items/{businessId}/vote` | Evet | Oy ver veya oyunu geri al |
 | POST | `/api/visits`, `/api/feedback` | Evet | Ziyaret veya değerlendirme kaydet |
 | GET | `/api/me/visits`, `/api/me/feedback`, `/api/me/feedback-prompts` | Evet | Geçmişi veya uygun kartı getir |
 | POST | `/api/me/feedback-prompts/{visitId}/dismiss` | Evet | Kartı kapat |
@@ -180,7 +171,6 @@ python3 -B -m unittest discover -s tests -v
 | `test_demo_api.py`, `test_demo_data.py` | Keşif, arama ve örnek veri tutarlılığı |
 | `test_existing_contract.py` | Mevcut HTTP yanıtları, statik dosyalar ve SPA rotaları |
 | `test_auth_api.py`, `test_saved_api.py` | Kimlik doğrulama, uyumluluk, kayıt, tercihler ve aktarım |
-| `test_lists_api.py`, `test_collaborative_lists_api.py` | Listeler, paylaşım, öneri, üyelik ve oylar |
 | `test_feedback_api.py`, `test_insights_api.py` | Ziyaret, değerlendirme, gizleme ve içgörüler |
 | `test_privacy_api.py` | Dışa aktarma, hesap silme ve süresi dolmuş oturumlar |
 | `test_business_api.py` | İşletme hesapları, Google ile giriş, kampanya ve menü yönetimi, özet sayaçları ve AI önerileri |
