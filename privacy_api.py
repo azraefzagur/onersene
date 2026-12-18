@@ -11,10 +11,22 @@ from account_api import (
     public_user, read_body, saved_record,
 )
 from feedback_api import feedback_history, hidden_record, visit_payload
-from lists_api import item_payload
 from storage import connect, timestamp, utc_now
 
 bp = Blueprint("privacy", __name__, url_prefix="/api")
+
+
+def item_payload(row, businesses):
+    business = businesses.get(row["business_id"])
+    keys = ("name", "categoryName", "address", "rating", "latitude", "longitude")
+    return {
+        "businessId": row["business_id"],
+        "note": row["note"],
+        "position": row["position"],
+        "addedAt": row["added_at"],
+        "available": business is not None,
+        "business": {key: business[key] for key in keys} if business else None,
+    }
 
 
 def export_lists(db, user_id, businesses):

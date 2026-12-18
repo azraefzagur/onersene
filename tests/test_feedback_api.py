@@ -4,10 +4,10 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from storage import MIGRATIONS, timestamp, utc_now
-from test_lists_api import ListApiCase
+from test_auth_api import AccountApiCase
 
 
-class FeedbackApiTests(ListApiCase):
+class FeedbackApiTests(AccountApiCase):
     def setUp(self):
         super().setUp()
         environment = patch.dict(os.environ, {"ONERSENE_FEEDBACK_DELAY_MINUTES": "0"})
@@ -110,18 +110,11 @@ class FeedbackApiTests(ListApiCase):
         self.assertEqual(rated[0]["visitId"], next(item["id"] for item in visits if item["businessId"] == 1))
         self.assertEqual(self.request("GET", "/api/me/feedback-prompts", cookie=cookie)[1], [])
 
-    def test_recent_manual_and_directions_visits_affect_list_suggestions(self):
+    def test_removed_lists_routes_return_not_found(self):
         _, cookie = self.signup()
-        path = self.create_list(cookie)
-        for place in (1, 2):
-            self.add_item(cookie, path, place)
-        self.visit(cookie, 1, "manual")
-        self.assertEqual(self.request("GET", path + "/suggest", cookie=cookie)[1]["business"]["id"], 2)
-        self.visit(cookie, 2)
-        self.assertIsNone(self.request("GET", path + "/suggest", cookie=cookie)[1]["business"])
-        with sqlite3.connect(self.db_path) as db:
-            db.execute("UPDATE visits SET created_at = '2000-01-01T00:00:00+00:00' WHERE business_id = 1")
-        self.assertEqual(self.request("GET", path + "/suggest", cookie=cookie)[1]["business"]["id"], 1)
+        self.assertEqual(self.request("GET", "/api/lists", cookie=cookie)[0], 404)
+        self.assertEqual(self.request("GET", "/api/shared/some-token")[0], 404)
+        self.assertEqual(self.request("POST", "/api/lists", {"name": "X"}, cookie=cookie)[0], 405)
 
     def test_access_controls_and_migration_three_upgrade(self):
         for method, path in (("GET", "/api/me/visits"), ("GET", "/api/me/feedback-prompts"),
