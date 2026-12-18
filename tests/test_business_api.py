@@ -1,12 +1,12 @@
 """Business accounts, campaigns, menus, the owner dashboard and AI recommendations."""
 
+import gc
 import json
 import os
 import tempfile
 import threading
 import unittest
 from http.cookiejar import CookieJar
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -17,7 +17,7 @@ import business_api
 import google_auth
 from auth import reset_rate_limits
 from recommend import ClaudeRecommender
-from server import Handler
+from server import make_server
 
 PASSWORD = "Gizli12345"
 
@@ -53,7 +53,7 @@ class BusinessApiCase(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        server = make_server("127.0.0.1", 0)
         cls.base = f"http://127.0.0.1:{server.server_port}"
         cls.addClassCleanup(server.server_close)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -64,6 +64,7 @@ class BusinessApiCase(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
+        self.addCleanup(gc.collect)
         environment = patch.dict(os.environ, {
             "ONERSENE_DB": str(Path(directory.name) / "test.sqlite3"), "ONERSENE_SECURE_COOKIE": "0",
         })
