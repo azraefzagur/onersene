@@ -634,28 +634,68 @@
 
     function detailContent(business, returnTo) {
         const category = state.categories.find(item => item.id === business.categoryId);
+        const saved = Boolean(store.getSaved(business.id));
+        const hasPhoto = Boolean(business.coverPhoto);
         return `<main class="content-page discovery-detail-page">
             <div class="content-wrap discovery-detail-wrap">
                 <a href="${escapeHtml(returnTo)}" data-back class="outline-button">${icon("arrow-left", { size: 18 })}Keşfe dön</a>
-                <article class="panel discovery-detail-card">
-                    <div class="discovery-detail-symbol${business.coverPhoto ? " has-photo" : ""}">${business.coverPhoto
-                        ? `<img class="discovery-detail-photo" src="${escapeHtml(business.coverPhoto)}" alt="${escapeHtml(business.name)}">`
-                        : categoryIcon(category, { size: 44 })}</div>
-                    <div>
-                        <span class="discovery-eyebrow">Ankara · Örnek veriler</span>
-                        <h1>${escapeHtml(business.name)}</h1>
-                        <p class="discovery-detail-meta">${escapeHtml(business.categoryName)}${business.rating == null ? " · Yeni işletme" : ` · ${icon("star", { size: 14 })} ${escapeHtml(business.rating)}`}</p>
-                        <p>${escapeHtml(business.description)}</p>
-                        <p><strong>Adres:</strong> ${escapeHtml(business.address)}</p>
+                <article class="panel discovery-detail-card detail-redesigned">
+                    <div class="detail-hero-grid${hasPhoto ? " has-photo" : ""}">
+                        <div class="detail-hero-media">
+                            ${hasPhoto
+                                ? `<img class="discovery-detail-photo" src="${escapeHtml(business.coverPhoto)}" alt="${escapeHtml(business.name)}">`
+                                : `<div class="detail-mini-map" id="detail-mini-map" aria-label="İşletme konumu haritası">
+                                    <div class="detail-mini-fallback">${categoryIcon(category, { size: 28 })}<span>${escapeHtml(business.categoryName)}</span></div>
+                                </div>`}
+                        </div>
+                        <div class="detail-hero-info">
+                            <span class="discovery-eyebrow">${escapeHtml(business.categoryName)} · Ankara</span>
+                            <h1>${escapeHtml(business.name)}</h1>
+                            <p class="discovery-detail-meta">${business.rating == null ? "Yeni işletme" : `${icon("star", { size: 15 })} ${escapeHtml(business.rating)}`}</p>
+                            ${business.description ? `<p class="detail-description">${escapeHtml(business.description)}</p>` : ""}
+                            <p class="detail-address-row">${icon("pin", { size: 16 })}<span>${escapeHtml(business.address)}</span></p>
+                            <div class="detail-action-bar">
+                                <button type="button" class="saved-control detail-save-btn" data-save-id="${business.id}" aria-pressed="${saved}">${icon("bookmark", { size: 16 })}<span>${saved ? "Kaydedildi" : "Kaydet"}</span></button>
+                                <a class="saved-control saved-directions" data-visit-directions="${business.id}" href="https://www.google.com/maps/dir/?api=1&amp;destination=${escapeHtml(business.latitude)},${escapeHtml(business.longitude)}" target="_blank" rel="noopener noreferrer">${icon("locate", { size: 16 })}Yol tarifi al</a>
+                                <a class="primary-button" href="/?focus=${business.id}" data-nav>${icon("pin", { size: 16 })}Haritada gör</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="detail-sections">
                         <div class="os-detail-extras" data-business-extras></div>
-                        <a class="primary-button" href="/?focus=${business.id}" data-nav>Haritada gör</a>
-                        <a class="saved-control saved-directions" data-visit-directions="${business.id}" href="https://www.google.com/maps/dir/?api=1&amp;destination=${escapeHtml(business.latitude)},${escapeHtml(business.longitude)}" target="_blank" rel="noopener noreferrer">Yol tarifi al</a>
                         <section class="saved-detail" data-saved-detail aria-label="Mekân kaydı"></section>
                         <section class="feedback-detail" data-feedback-detail aria-label="Mekânı değerlendir"></section>
                     </div>
                 </article>
             </div>
         </main>`;
+    }
+
+    function mountDetailMiniMap(business) {
+        const container = document.getElementById("detail-mini-map");
+        if (!container || !window.maplibregl || !Number.isFinite(business.latitude) || !Number.isFinite(business.longitude)) {
+            return () => {};
+        }
+        try {
+            const mini = new window.maplibregl.Map({
+                container,
+                style: "https://tiles.openfreemap.org/styles/liberty",
+                center: [business.longitude, business.latitude],
+                zoom: 15,
+                interactive: false,
+                attributionControl: false
+            });
+            const pin = document.createElement("div");
+            pin.className = "discovery-pin selected";
+            pin.innerHTML = pinIcon(business);
+            new window.maplibregl.Marker({ element: pin, anchor: "bottom" })
+                .setLngLat([business.longitude, business.latitude])
+                .addTo(mini);
+            container.querySelector(".detail-mini-fallback")?.remove();
+            return () => mini.remove();
+        } catch {
+            return () => {};
+        }
     }
 
     async function renderDetail() {
@@ -677,10 +717,11 @@
             if (!business || business.id !== id) throw new Error("Geçersiz işletme yanıtı");
             if (request !== state.request) return;
             shell(detailContent(business, returnTo));
+            const leaveMiniMap = business.coverPhoto ? () => {} : mountDetailMiniMap(business);
             const leaveDetail = window.OnerseneAccount.mountDetail(document.querySelector("[data-saved-detail]"), business.id);
             const leaveFeedback = window.OnerseneFeedback.mountDetail(document.querySelector("[data-feedback-detail]"), business.id);
             const leaveExtras = window.OnerseneBusiness.mountExtras(document.querySelector("[data-business-extras]"), business.id);
-            leaveAccount = () => { leaveDetail(); leaveFeedback(); leaveExtras(); };
+            leaveAccount = () => { leaveMiniMap(); leaveDetail(); leaveFeedback(); leaveExtras(); };
         } catch (error) {
             if (request === state.request) showDetailError("İşletme yüklenemedi. Lütfen tekrar deneyin.", returnTo, true);
         }
