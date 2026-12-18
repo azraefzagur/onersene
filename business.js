@@ -506,7 +506,11 @@
                 </select></label>
             </div>
             <label>Açıklama<textarea name="description" maxlength="500" rows="3">${escapeHtml(b.description)}</textarea></label>
-            <label>Adres<input name="address" value="${escapeHtml(b.address)}" required maxlength="200" placeholder="Mahalle, ilçe, Ankara"></label>
+            <div class="os-address-row">
+                <label>Adres<input name="address" value="${escapeHtml(b.address)}" required maxlength="200" placeholder="Mahalle, ilçe, şehir"></label>
+                <button type="button" class="outline-button os-geocode-btn" data-geocode-address>${icon("search", { size: 16 })}Haritada bul</button>
+            </div>
+            <p class="os-muted os-geocode-status" data-geocode-status aria-live="polite" hidden></p>
             <div class="os-grid-2">
                 <label>Telefon<input name="phone" value="${escapeHtml(b.phone)}" maxlength="30" inputmode="tel"></label>
                 <label>Çalışma saatleri<input name="openingHours" value="${escapeHtml(b.openingHours)}" maxlength="100" placeholder="Örn. 08.00–22.00"></label>
@@ -534,49 +538,84 @@
     function initPicker(form) {
         state.map?.remove();
         state.map = null;
-        if (!window.maplibregl) return;
         const lat = form.elements.latitude;
         const lng = form.elements.longitude;
-        const known = Number(lat.value) && Number(lng.value);
-        const start = known ? [Number(lng.value), Number(lat.value)] : ANKARA;
-        try {
-            state.map = new maplibregl.Map({ container: "os-picker-map", style: MAP_STYLE, center: start, zoom: known ? 15 : 11.5 });
-            state.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
-        } catch {
-            state.map = null;
-            return;
-        }
-        const map = state.map;
-        let marker = null;
-        const place = (lngLat, fly) => {
+        let place = (lngLat) => {
             lat.value = lngLat[1].toFixed(6);
             lng.value = lngLat[0].toFixed(6);
-            if (!marker) {
-                const pin = document.createElement("div");
-                pin.className = "discovery-pin selected";
-                marker = new maplibregl.Marker({ element: pin, anchor: "bottom", offset: [0, -7], draggable: true }).setLngLat(lngLat).addTo(map);
-                marker.on("dragend", () => {
-                    const point = marker.getLngLat();
-                    place([point.lng, point.lat]);
-                });
-            } else {
-                marker.setLngLat(lngLat);
-            }
-            if (fly) map.flyTo({ center: lngLat, zoom: 15 });
         };
-        if (known) place(start);
-        map.on("click", event => place([event.lngLat.lng, event.lngLat.lat]));
-        form.addEventListener("change", event => {
-            if ((event.target === lat || event.target === lng) && Number(lat.value) && Number(lng.value)) {
-                place([Number(lng.value), Number(lat.value)], true);
+        if (window.maplibregl) {
+            const known = Number(lat.value) && Number(lng.value);
+            const start = known ? [Number(lng.value), Number(lat.value)] : ANKARA;
+            try {
+                state.map = new maplibregl.Map({ container: "os-picker-map", style: MAP_STYLE, center: start, zoom: known ? 15 : 11.5 });
+                state.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+            } catch {
+                state.map = null;
             }
-        });
-        form.querySelector("[data-picker-locate]").addEventListener("click", async () => {
+            if (state.map) {
+                const map = state.map;
+                let marker = null;
+                place = (lngLat, fly) => {
+                    lat.value = lngLat[1].toFixed(6);
+                    lng.value = lngLat[0].toFixed(6);
+                    if (!marker) {
+                        const pin = document.createElement("div");
+                        pin.className = "discovery-pin selected";
+                        marker = new maplibregl.Marker({ element: pin, anchor: "bottom", offset: [0, -7], draggable: true }).setLngLat(lngLat).addTo(map);
+                        marker.on("dragend", () => {
+                            const point = marker.getLngLat();
+                            place([point.lng, point.lat]);
+                        });
+                    } else {
+                        marker.setLngLat(lngLat);
+                    }
+                    if (fly) map.flyTo({ center: lngLat, zoom: 15 });
+                };
+                if (known) place(start);
+                map.on("click", event => place([event.lngLat.lng, event.lngLat.lat]));
+                form.addEventListener("change", event => {
+                    if ((event.target === lat || event.target === lng) && Number(lat.value) && Number(lng.value)) {
+                        place([Number(lng.value), Number(lat.value)], true);
+                    }
+                });
+            }
+        }
+        form.querySelector("[data-picker-locate]")?.addEventListener("click", async () => {
             try {
                 const here = await requestLocation();
                 place([here.longitude, here.latitude], true);
             } catch (error) {
                 toast(error.message, "error");
+            }
+        });
+        const geocodeButton = form.querySelector("[data-geocode-address]");
+        const geocodeStatus = form.querySelector("[data-geocode-status]");
+        const setStatus = (message, isError = false) => {
+            if (!geocodeStatus) return;
+            geocodeStatus.textContent = message || "";
+            geocodeStatus.hidden = !message;
+            geocodeStatus.classList.toggle("os-geocode-error", isError);
+        };
+        geocodeButton?.addEventListener("click", async () => {
+            const address = (form.elements.address?.value || "").trim();
+            if (address.length < 3) {
+                setStatus("Konum aramak için önce en az 3 karakterlik bir adres yaz.", true);
+                form.elements.address?.focus();
+                return;
+            }
+            geocodeButton.disabled = true;
+            setStatus("Adres haritada aranıyor…");
+            try {
+                const result = await api("/api/my/geocode?q=" + encodeURIComponent(address));
+                if (!form.isConnected) return;
+                place([result.longitude, result.latitude], true);
+                setStatus(`Konum önerildi (${result.displayName}). İşaretçiyi sürükleyerek düzeltebilirsin.`);
+            } catch (error) {
+                if (!form.isConnected) return;
+                setStatus(error.message || "Adres bulunamadı. Haritaya tıklayarak konumu elle seçebilirsin.", true);
+            } finally {
+                if (geocodeButton.isConnected) geocodeButton.disabled = false;
             }
         });
     }

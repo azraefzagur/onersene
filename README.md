@@ -142,6 +142,7 @@ Durum değiştiren yeni uç noktalar `X-Onersene-Request: 1` başlığını ve g
 | POST | `/api/ai/recommend` | Hayır | `message` ve isteğe bağlı konumla 3 öneri |
 | GET | `/api/my/dashboard` | İşletme | Özet sayfası verileri |
 | GET, POST, PUT | `/api/my/business` | İşletme | İşletme bilgilerini oku, oluştur veya güncelle |
+| GET | `/api/my/geocode?q=...` | İşletme | Adresten harita koordinatı öner (sunucu üzerinden Nominatim) |
 | GET, POST | `/api/my/campaigns`, `/api/my/menu` | İşletme | Kampanyaları veya menüyü listele, ekle |
 | PUT, DELETE | `/api/my/campaigns/{id}`, `/api/my/menu/{id}` | İşletme | Kaydı güncelle veya sil |
 | GET, POST | `/api/my/photos` | İşletme | İşletme fotoğraflarını listele veya JPEG/PNG/WebP (en fazla 2 MB, en fazla 5 adet) yükle |
@@ -181,6 +182,8 @@ python3 -B -m unittest discover -s tests -v
 ## Sınırlar
 
 Demo işletme verileri `data/demo.json` dosyasında kurgusaldır. MapLibre, OpenFreeMap ve Google Fonts için internet bağlantısı gerekir. Harita yüklenemediğinde liste, arama ve detay kullanılabilir.
+
+**Adres-konum arama (Geocoding):** İşletme panelindeki "Haritada bul" özelliği sunucu üzerinden ücretsiz OpenStreetMap **Nominatim** servisini (`geocoder.py`) kullanır. Nominatim kullanım koşulları gereği sunucu istekleri `User-Agent` başlığıyla (`ONERSENE_GEOCODE_USER_AGENT` ile özelleştirilebilir), saniyede en fazla 1 istek sınırı, kullanıcı başına saatlik 30 istek sınırı (`GEOCODE_REQUESTS_PER_HOUR`) ve bellek içi önbellekle gönderilir. Harici servis anahtarı gerektirmez ve varsa sunucuda kalır (`ONERSENE_GEOCODE_URL`). Servis yanıt vermezse veya adres bulunamazsa mevcut haritaya tıklayarak/işaretçi sürükleyerek konum seçme akışı kesintisiz çalışmaya devam eder.
 
 E-posta doğrulama ve şifre sıfırlama yok. Yalnızca Google ile açılan hesaplarda şifre olmadığı için Profil’den hesap silme henüz çalışmaz. Arayüz Türkçedir. Gizlilik metni demo amaçlıdır ve hukuki inceleme gerektirir. SQL Server taslakları `database/` klasöründe korunuyor. ASP.NET Core, SQL Server, Dapper, JWT ve Gemini bu demonun kurulumunda kullanılmıyor.
 
