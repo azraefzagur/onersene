@@ -1,7 +1,7 @@
 """Account-specific, in-app campaign reminders. No external notification provider."""
 from datetime import datetime, timedelta, timezone
 import catalog
-from account_api import ApiError, read_body
+from account_api import ApiError
 from storage import connect
 
 
@@ -45,10 +45,9 @@ def pending(db, uid, today):
     return sorted(result, key=lambda r: (r["ended"], r["daysLeft"] or 0, r["id"]))
 
 
-def handle(handler, method, uid):
-    body = read_body(handler, required=True) if method == "PUT" else {}
+def handle(uid, body=None):
     with connect() as db:
-        if method == "PUT":
+        if body is not None:
             db.execute("BEGIN IMMEDIATE")
             if set(body) == {"enabled"} and type(body["enabled"]) is bool:
                 sql = ("DELETE FROM muted_campaign_reminders WHERE user_id=?" if body["enabled"]
@@ -65,4 +64,4 @@ def handle(handler, method, uid):
             else:
                 raise ApiError(400, "Geçersiz hatırlatma tercihi")
         active = enabled(db, uid)
-        return 200, {"enabled": active, "items": pending(db, uid, today_tr()) if active else []}
+        return {"enabled": active, "items": pending(db, uid, today_tr()) if active else []}

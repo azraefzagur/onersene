@@ -555,6 +555,105 @@ textarea:focus-visible,
     padding: 8px 10px;
 }
 
+.os-review-form {
+    margin: 12px 0 16px;
+}
+
+.os-review-stars {
+    border: 0;
+    padding: 0;
+    margin: 0 0 8px;
+}
+
+.os-review-stars legend {
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+.os-star-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.os-star-choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--ui-border);
+    background: var(--ui-surface);
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+
+.os-star-choice:has(input:checked) {
+    border-color: var(--ui-star);
+    background: var(--ui-surface-2);
+    font-weight: 600;
+}
+
+.os-review-list {
+    list-style: none;
+    padding: 0;
+    margin: 12px 0 0;
+    display: grid;
+    gap: 10px;
+}
+
+.os-review-item {
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid var(--ui-border);
+    background: var(--ui-surface);
+}
+
+.os-review-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.os-review-comment {
+    margin: 6px 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.os-address-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+}
+
+.os-address-row > label {
+    flex: 1;
+}
+
+.os-geocode-btn {
+    white-space: nowrap;
+    min-height: 44px;
+}
+
+.os-geocode-status {
+    margin: -4px 0 6px;
+    font-size: 0.88rem;
+}
+
+.os-geocode-error {
+    color: var(--ui-danger, #c62828);
+}
+
+@media (max-width: 600px) {
+    .os-address-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
 /* ---------- Kampanya: turuncu yalnızca burada ---------- */
 .os-campaign-chip {
     display: inline-flex;
