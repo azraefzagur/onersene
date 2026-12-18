@@ -141,23 +141,107 @@ def photos_for(business_id):
         return [photo_from_row(row) for row in rows]
 
 
+def review_from_row(row, viewer_id=None):
+    return {
+        "id": row["id"],
+        "businessId": row["business_id"],
+        "authorName": row["display_name"],
+        "rating": row["rating"],
+        "comment": row["comment"],
+        "createdAt": row["created_at"],
+        "updatedAt": row["updated_at"],
+        "isMine": viewer_id is not None and row["user_id"] == viewer_id,
+    }
+
+
+def review_summaries(db):
+    rows = db.execute(
+        "SELECT business_id, ROUND(AVG(rating), 1) AS average, COUNT(*) AS count "
+        "FROM business_reviews GROUP BY business_id"
+    )
+    return {row["business_id"]: (row["average"], row["count"]) for row in rows}
+
+
+def reviews_for(business_id, viewer_id=None, limit=50):
+    if not database_exists():
+        return {"average": None, "count": 0, "items": [], "mine": None}
+    with connect() as db:
+        summary = db.execute(
+            "SELECT ROUND(AVG(rating), 1) AS average, COUNT(*) AS count FROM business_reviews WHERE business_id = ?",
+            (business_id,),
+        ).fetchone()
+        rows = db.execute(
+            """SELECT r.*, u.display_name FROM business_reviews AS r
+               JOIN users AS u ON u.id = r.user_id
+               WHERE r.business_id = ?
+               ORDER BY r.updated_at DESC, r.id DESC
+               LIMIT ?""",
+            (business_id, limit),
+        ).fetchall()
+        mine_row = None
+        if viewer_id is not None:
+            mine_row = db.execute(
+                """SELECT r.*, u.display_name FROM business_reviews AS r
+                   JOIN users AS u ON u.id = r.user_id
+                   WHERE r.business_id = ? AND r.user_id = ?""",
+                (business_id, viewer_id),
+            ).fetchone()
+        return {
+            "average": summary["average"] if summary and summary["count"] else None,
+            "count": summary["count"] if summary else 0,
+            "items": [review_from_row(row, viewer_id) for row in rows],
+            "mine": review_from_row(mine_row, viewer_id) if mine_row else None,
+        }
+
+
+def _cover_photos_by_business(db):
+    covers = {}
+    for row in db.execute(
+        "SELECT business_id, filename FROM business_photos ORDER BY is_cover DESC, id ASC"
+    ):
+        covers.setdefault(row["business_id"], f"/uploads/{row['filename']}")
+    return covers
+
+
 def owner_businesses():
     if not database_exists():
         return []
     with connect() as db:
-        covers = {}
-        for row in db.execute(
-            "SELECT business_id, filename FROM business_photos ORDER BY is_cover DESC, id ASC"
-        ):
-            covers.setdefault(row["business_id"], f"/uploads/{row['filename']}")
-        return [
-            business_from_row(row, covers.get(row["id"]))
-            for row in db.execute("SELECT * FROM businesses ORDER BY id")
-        ]
+        covers = _cover_photos_by_business(db)
+        summaries = review_summaries(db)
+        result = []
+        for row in db.execute("SELECT * FROM businesses ORDER BY id"):
+            item = business_from_row(row, covers.get(row["id"]))
+            if item["id"] in summaries:
+                avg, count = summaries[item["id"]]
+                item["rating"] = avg
+                item["reviewCount"] = count
+            result.append(item)
+        return result
 
 
 def all_businesses():
-    return DEMO_BUSINESSES + owner_businesses()
+    if not database_exists():
+        return DEMO_BUSINESSES
+    with connect() as db:
+        covers = _cover_photos_by_business(db)
+        summaries = review_summaries(db)
+        owners = []
+        for row in db.execute("SELECT * FROM businesses ORDER BY id"):
+            item = business_from_row(row, covers.get(row["id"]))
+            if item["id"] in summaries:
+                avg, count = summaries[item["id"]]
+                item["rating"] = avg
+                item["reviewCount"] = count
+            owners.append(item)
+    if not summaries:
+        return DEMO_BUSINESSES + owners
+    demos = [
+        {**item, "rating": summaries[item["id"]][0], "reviewCount": summaries[item["id"]][1]}
+        if item["id"] in summaries else item
+        for item in DEMO_BUSINESSES
+    ]
+    return demos + owners
 
 
 def get_business(business_id):
