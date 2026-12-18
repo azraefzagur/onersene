@@ -126,7 +126,9 @@
     }
 
     // ---------- campaigns shown to visitors ----------
-    function campaignCard(campaign, business) {
+    const savedPath = "/api/me/saved-campaigns";
+
+    function campaignCard(campaign, business, saved = false) {
         return `<article class="os-campaign-card">
             ${campaign.discountText ? `<span class="os-discount">${escapeHtml(campaign.discountText)}</span>` : ""}
             <div>
@@ -134,8 +136,77 @@
                 ${business ? `<a href="/business-detail?id=${business.id}" data-nav class="os-campaign-business">${escapeHtml(business.name)} · ${escapeHtml(business.categoryName)}</a>` : ""}
                 ${campaign.description ? `<p>${escapeHtml(campaign.description)}</p>` : ""}
                 <small>${campaign.endsOn ? `${formatDate(campaign.endsOn)} tarihine kadar` : "Süresiz"}</small>
+                <button type="button" class="saved-control os-save-campaign"
+                    data-save-campaign="${campaign.id}" aria-pressed="${saved}"
+                    ${store.currentUser() && !saved ? "disabled" : ""}>${saved ? "Kaydı kaldır" : "Kaydet"}</button>
             </div>
         </article>`;
+    }
+
+    async function loadSavedCampaigns(root, profile = false) {
+        const user = store.currentUser();
+        if (!user || (!profile && !root.querySelector("[data-save-campaign]"))) return;
+        try {
+            const items = await api(savedPath);
+            if (!root.isConnected || user !== store.currentUser()) return;
+            if (profile) {
+                root.innerHTML = items.length
+                    ? items.map(c => campaignCard(c, c.business, true)).join("")
+                    : '<p class="account-info">Geçerli kayıtlı kampanyan yok. <a href="/campaigns" data-nav>Kampanyaları keşfet</a></p>';
+                return;
+            }
+            const ids = new Set(items.map(c => c.id));
+            for (const button of root.querySelectorAll("[data-save-campaign]")) {
+                setCampaignButton(button, ids.has(Number(button.dataset.saveCampaign)));
+                button.disabled = false;
+            }
+        } catch (error) {
+            if (!root.isConnected || user !== store.currentUser()) return;
+            if (profile) root.textContent = error.message;
+            else toast(error.message, "error");
+        }
+    }
+
+    function setCampaignButton(button, saved) {
+        button.setAttribute("aria-pressed", String(saved));
+        button.textContent = saved ? "Kaydı kaldır" : "Kaydet";
+    }
+
+    async function toggleCampaign(button) {
+        if (!store.currentUser()) return navigate(window.OnerseneAccount.authLink());
+        const profile = button.closest("[data-profile-campaigns]");
+        const save = button.getAttribute("aria-pressed") !== "true";
+        button.disabled = true;
+        try {
+            await api(savedPath + "/" + button.dataset.saveCampaign, save ? "PUT" : "DELETE");
+            if (!button.isConnected) return;
+            setCampaignButton(button, save);
+            toast(save ? "Kampanya kaydedildi." : "Kampanya kayıtlardan kaldırıldı.", "success");
+            if (profile) await loadSavedCampaigns(profile, true);
+        } catch (error) {
+            if (button.isConnected) toast(error.message, "error");
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    async function toggleRecommendation(button) {
+        if (!store.currentUser()) return navigate(window.OnerseneAccount.authLink());
+        const id = Number(button.dataset.saveRecommendation);
+        const remove = Boolean(store.getSaved(id));
+        button.disabled = true;
+        try {
+            await store.setStatus(id, remove ? null : "want");
+            if (!button.isConnected) return;
+            for (const item of document.querySelectorAll(`[data-save-recommendation="${id}"]`)) {
+                item.setAttribute("aria-pressed", String(!remove));
+                item.textContent = remove ? "Kaydet" : "Kaydı kaldır";
+            }
+        } catch (error) {
+            if (button.isConnected) toast(error.message, "error");
+        } finally {
+            button.disabled = false;
+        }
     }
 
     function renderCampaigns() {
@@ -148,6 +219,7 @@
                 <a class="outline-button" href="/?campaign=1" data-nav>Kampanyalı işletmeleri haritada gör</a></header>
                 ${campaigns.length ? `<div class="os-campaign-grid">${campaigns.map(c => campaignCard(c, c.business)).join("")}</div>`
                     : `<p class="discovery-status">Şu anda aktif kampanya yok.</p>`}`, "campaigns");
+            loadSavedCampaigns(document.querySelector(".os-wrap"));
         }).catch(() => {
             if (request === state.request) errorPage("campaigns", "Kampanyalar yüklenemedi.");
         });
@@ -175,6 +247,7 @@
                 ${chips(extras.amenityLabels)}
                 ${extras.campaigns.length ? `<section class="os-detail-block"><h2>Kampanyalar</h2><div class="os-campaign-grid">${extras.campaigns.map(c => campaignCard(c)).join("")}</div></section>` : ""}
                 ${menuHtml(extras.menu)}`;
+            loadSavedCampaigns(container);
         }).catch(() => {
             if (active && container.isConnected) container.innerHTML = "";
         });
@@ -200,6 +273,8 @@
                 <p>${escapeHtml(item.reason)}</p>
                 ${chips(item.matchedAmenities, "os-chips-small")}
                 <div class="os-rec-actions">
+                    <button class="saved-control" type="button" data-save-recommendation="${business.id}"
+                        aria-pressed="${Boolean(store.getSaved(business.id))}">${store.getSaved(business.id) ? "Kaydı kaldır" : "Kaydet"}</button>
                     <a href="/business-detail?id=${business.id}" data-nav class="outline-button">Detay</a>
                     <a href="/?focus=${business.id}" data-nav class="outline-button">Haritada gör</a>
                 </div>
@@ -404,7 +479,8 @@
         return `<header class="os-page-head os-dash-head">
                 <div><span class="discovery-eyebrow">${escapeHtml(b.categoryName)} · İşletme paneli</span>
                     <h1>${escapeHtml(b.name)}</h1>
-                    <p class="os-muted">${escapeHtml(b.address)}</p></div>
+                    <p class="os-muted">${escapeHtml(b.address)}</p>
+                    <p class="os-muted">${d.savedCount} kişi işletmeni kaydetti</p></div>
                 <div class="os-row">
                     <a class="outline-button" href="/business-detail?id=${b.id}" data-nav>Ziyaretçi görünümü</a>
                     <a class="outline-button" href="/panel/edit" data-nav>Bilgileri düzenle</a>
@@ -664,6 +740,8 @@
         const target = event.target.closest("button");
         if (!target) return;
         const data = target.dataset;
+        if ("saveCampaign" in data) return toggleCampaign(target);
+        if ("saveRecommendation" in data) return toggleRecommendation(target);
         if ("suggest" in data) return sendChat(data.suggest);
         if ("shareLocation" in data) {
             requestLocation().then(() => {
@@ -708,7 +786,7 @@
     });
 
     window.OnerseneBusiness = {
-        renderCampaigns, renderChat, mountExtras,
+        renderCampaigns, renderChat, mountExtras, loadSavedCampaigns,
         renderPanel, renderPanelEdit, renderPanelCampaigns, renderPanelMenu,
         routes: {
             "/campaigns": renderCampaigns, "/ai-chat": renderChat, "/panel": renderPanel,

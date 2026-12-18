@@ -171,6 +171,18 @@ MIGRATIONS = (
             PRIMARY KEY (business_id, day, kind)
         )""",
     )),
+    (6, (
+        """CREATE TABLE saved_campaigns (
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            campaign_id INTEGER NOT NULL CHECK (campaign_id != 0),
+            saved_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, campaign_id)
+        )""",
+        "CREATE INDEX saved_campaigns_by_campaign ON saved_campaigns(campaign_id)",
+        # Demo IDs are negative and live in JSON. Remove owner campaigns before SQLite reuses IDs.
+        """CREATE TRIGGER clear_saved_campaigns AFTER DELETE ON campaigns
+           BEGIN DELETE FROM saved_campaigns WHERE campaign_id = OLD.id; END""",
+    )),
 )
 
 

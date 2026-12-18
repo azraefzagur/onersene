@@ -63,6 +63,9 @@ def export_data(db, user, demo_businesses):
         "account": {**public_user(user), "createdAt": created},
         "preferences": get_preferences(db, user_id),
         "saved": [saved_record(row, businesses) for row in saved],
+        "savedCampaigns": [dict(row) for row in db.execute(
+            "SELECT campaign_id AS campaignId, saved_at AS savedAt FROM saved_campaigns "
+            "WHERE user_id = ? ORDER BY saved_at DESC", (user_id,))],
         "ownedLists": owned,
         "memberships": memberships,
         "itemsAddedToOtherLists": contributions,
