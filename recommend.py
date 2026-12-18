@@ -14,6 +14,7 @@ import os
 import unicodedata
 
 import catalog
+import hours
 
 log = logging.getLogger("onersene.ai")
 
@@ -365,6 +366,14 @@ def format_distance(km):
     return f"{int(round(km * 1000, -1))} m" if km < 1 else f"{km:.1f} km".replace(".", ",")
 
 
+OPEN_NOW_WORDS = ("simdi", "su an", "gece", "gec saat", "acik")
+
+
+def wants_open_now(message):
+    text = fold(message)
+    return any(word in text for word in OPEN_NOW_WORDS)
+
+
 def rule_reason(candidate):
     parts = []
     if candidate["matchedAmenities"]:
@@ -373,6 +382,9 @@ def rule_reason(candidate):
         campaign = candidate["campaigns"][0]
         discount = campaign.get("discountText")
         parts.append(f"aktif kampanya ({discount})" if discount else "aktif kampanyası var")
+    status = candidate.get("openStatus")
+    if status and status.get("state") == "closing_soon" and status.get("minutesUntilClose") is not None:
+        parts.append(f"kapanmasına {status['minutesUntilClose']} dk kaldı")
     if candidate.get("preferenceReasons"):
         parts.extend(candidate["preferenceReasons"])
     if candidate.get("historyReasons"):
@@ -515,12 +527,13 @@ class ClaudeRecommender:
             return None
 
 
-def recommend(message, latitude=None, longitude=None, claude=None, history=None, preferences=None, user_history=None):
+def recommend(message, latitude=None, longitude=None, claude=None, history=None, preferences=None, user_history=None, now=None):
     if user_history is None and isinstance(history, dict):
         user_history, history = history, None
     clean_history = sanitize_history(history)
     category, amenities, is_followup = resolve_context(message, clean_history, catalog.CATEGORIES)
     campaign_bias = wants_campaign(message)
+    open_now_requested = wants_open_now(message)
     budget_override = detect_budget_override(message)
     ambience_override = detect_ambience_override(message)
     closer_bias = is_followup and wants_closer(message)
@@ -539,6 +552,9 @@ def recommend(message, latitude=None, longitude=None, claude=None, history=None,
     hidden_ids = set(user_history.get("hidden") or ()) if user_history else set()
     if hidden_ids:
         businesses = [b for b in businesses if b["id"] not in hidden_ids]
+    status_by_id = {b["id"]: hours.open_status(b, now=now) for b in businesses}
+    if open_now_requested:
+        businesses = [b for b in businesses if status_by_id[b["id"]]["isOpen"] is not False]
     campaigns_by_business = {}
     for campaign in catalog.active_campaigns():
         campaigns_by_business.setdefault(campaign["businessId"], []).append(campaign)
@@ -558,6 +574,8 @@ def recommend(message, latitude=None, longitude=None, claude=None, history=None,
         budget_override=budget_override, ambience_override=ambience_override,
         user_history=user_history,
     )[:MAX_CANDIDATES]
+    for candidate in candidates:
+        candidate["openStatus"] = status_by_id.get(candidate["business"]["id"])
     by_id = {c["business"]["id"]: c for c in candidates}
 
     chosen, intro, source = [], None, "rules"
@@ -608,6 +626,7 @@ def recommend(message, latitude=None, longitude=None, claude=None, history=None,
                 "reason": reason,
                 "distanceKm": by_id[business["id"]]["distanceKm"],
                 "campaigns": by_id[business["id"]]["campaigns"],
+                "openStatus": by_id[business["id"]].get("openStatus"),
                 "matchedAmenities": [catalog.AMENITIES[key] for key in by_id[business["id"]]["matchedAmenities"]],
             }
             for business, reason in chosen
