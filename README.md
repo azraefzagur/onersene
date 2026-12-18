@@ -39,8 +39,8 @@ Test için `python3 -B -m unittest discover -s tests -p test_saved_campaigns.py 
 
 ## Kullanım
 
-1. Ana sayfada veya Kategoriler’de işletme adı, kategori ya da semt ara. Bir kartı seçerek haritada bul. Konum izni verilmezse İstanbul örnek görünümü kullanılır.
-2. Mekânı kaydet, detaydan durumunu seç ve kişisel not ekle. **Sadece kaydettiklerim** anahtarından kayıtlarını süz.
+1. **Kategoriler** sayfasında işletme adı, kategori ya da semt ara; kaydettiklerin, kampanyası olanlar, olanaklar (Wi-Fi, otopark vb.) ve en düşük puana göre süz, puana veya ada göre sırala. Filtreler adres çubuğunda saklanır, bağlantıyla paylaşılabilir. Bir kartı seçerek haritada bul. Konum izni verilmezse İstanbul örnek görünümü kullanılır.
+2. Mekânı kaydet, detaydan durumunu seç ve kişisel not ekle. **Kaydettiklerim** anahtarından kayıtlarını süz.
 3. Hesap oluştur veya giriş yap. Tarayıcıdaki veriler aktarılır. Aynı kaydın yeni tarihli sürümü korunur. Başarısız aktarım sonraki açılışta yeniden denenir. Profil’de bütçe, ortam ve beslenme tercihlerini düzenle.
 4. Profil’den liste oluştur ve mekân detayından listeye öğe ekle. Bir hesap en fazla 50 liste, bir liste en fazla 200 öğe içerebilir. **Listemden öner** konum izni varsa en yakın uygun mekânı, aksi durumda en yüksek puanlı uygun mekânı önerir.
 5. Listeyi **Bağlantıya sahip olanlar** seçeneğiyle salt okunur paylaş. Düzenleme ve oylama için ortaklığı açıp ayrı davet bağlantısını gönder. Bağlantıları yenilemek eskilerini geçersiz kılar. Ortaklık kapatılıp açıldığında üyelik geri gelir. Ayrılan veya çıkarılan üyenin o listedeki oyları silinir.
@@ -48,7 +48,7 @@ Test için `python3 -B -m unittest discover -s tests -p test_saved_campaigns.py 
 7. Profil’deki içgörüleri incele. **Bunu unut** bir sebebi değerlendirmelerden kaldırır. **Tüm geçmişi sıfırla** ziyaretleri, değerlendirmeleri ve kapatılan kartları siler. Bu özet keşif sıralamasını değiştirmez.
 8. Profil’de **Gizlilik ve veriler** bölümünden JSON indir, yalnızca bu tarayıcıdaki verileri temizle veya şifrenle hesabını sil.
 9. Giriş ekranında **İşletme** seçeneğiyle işletme hesabı aç. İşletme hesapları haritayı görmez, **Özet** paneline gider. İşletme bilgilerini, fiziki şartları ve haritadaki konumu kaydet. Ardından kampanya ve menü ekle. Özet sayfası son 7 günün görüntülenme ve öneri sayılarını, yayındaki kampanyaları ve profil doluluğunu gösterir.
-10. Kullanıcılar kampanyalı işletmeleri haritada turuncu işaretle görür, **Kampanyası olanlar** ile süzer ve **Kampanyalar** sayfasında listeler. **Öneri** sohbetinde ihtiyacını yaz. Asistan istenen kategoride, yakınlığa, aktif kampanyalara ve fiziki şartlara bakarak 3 işletme önerir.
+10. Kullanıcılar kampanyalı işletmeleri haritada turuncu işaretle görür, **Kampanyası olanlar** ile süzer ve **Kampanyalar** sayfasında listeler. Ana sayfadaki öneri asistanına ihtiyacını yaz. Asistan istenen kategoride, yakınlığa, aktif kampanyalara ve fiziki şartlara bakarak 3 işletme önerir; öneriler yandaki haritada numaralı işaretlerle öne çıkar. Eski `/ai-chat` adresi ana sayfaya yönlenir.
 
 ### Google ile giriş ve Claude
 

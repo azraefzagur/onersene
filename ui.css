@@ -579,3 +579,277 @@ textarea:focus-visible,
         display: none;
     }
 }
+
+/* ---------- Ana sayfa: solda öneri asistanı, sağda harita ---------- */
+.home-chat-panel {
+    width: 440px;
+    flex: none;
+}
+
+.os-chat.os-chat-home {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
+    background: var(--ui-surface);
+    border: 0;
+    border-radius: 0;
+}
+
+.os-chat-home .os-chat-head {
+    display: grid;
+    gap: 10px;
+    align-items: start;
+    padding: 22px 22px 16px;
+}
+
+.os-chat-home .os-chat-head h1 {
+    margin: 6px 0 4px;
+    font-size: 26px;
+    line-height: 1.2;
+}
+
+.os-chat-lead {
+    margin: 0;
+    color: var(--ui-text-muted);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.os-chat-home .os-chat-log {
+    padding: 16px 18px;
+}
+
+.os-chat-home .os-chat-empty {
+    margin: 0;
+    text-align: left;
+}
+
+.os-chat-home .os-chat-empty p {
+    color: var(--ui-text-muted);
+    font-size: 13px;
+}
+
+.os-chat-home .os-suggestions {
+    display: grid;
+    justify-content: stretch;
+    gap: 8px;
+}
+
+.os-chat-home .os-suggestions .outline-button {
+    justify-content: flex-start;
+    text-align: left;
+    font-weight: 600;
+}
+
+.os-chat-home .os-msg {
+    max-width: 100%;
+}
+
+.os-chat-home .os-rec-card {
+    padding: 12px;
+}
+
+.os-chat-home .os-rec-actions {
+    flex-wrap: wrap;
+}
+
+.os-rec-actions .outline-button,
+.os-rec-actions .saved-control {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 13px;
+}
+
+.os-msg-user {
+    background: var(--ui-ink);
+    color: var(--ui-on-ink);
+}
+
+.os-rec-rank {
+    background: var(--ui-ink);
+    color: var(--ui-on-ink);
+}
+
+/* Önerilen işletmeler: lacivert, sıra numaralı ve önde; diğerleri soluk. */
+.discovery-pin.is-recommended {
+    z-index: 3;
+    width: 38px;
+    height: 38px;
+    background: var(--ui-ink);
+    color: var(--ui-on-ink);
+    box-shadow: 0 0 0 4px var(--ui-ink-soft), 0 4px 12px rgba(15, 23, 42, .35);
+}
+
+/* Kampanyalı önerilen: lacivert kalır, turuncu halkayla kampanyası belli olur. */
+.discovery-pin.is-recommended.has-campaign {
+    background: var(--ui-ink);
+    color: var(--ui-on-ink);
+    box-shadow: 0 0 0 3px var(--ui-campaign), 0 4px 12px rgba(15, 23, 42, .35);
+}
+
+.discovery-pin-rank {
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.discovery-pin.is-dimmed {
+    opacity: .45;
+}
+
+.discovery-pin.is-dimmed:hover,
+.discovery-pin.is-dimmed.selected {
+    opacity: 1;
+}
+
+.os-legend-rec {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 10px;
+}
+
+.os-legend-rec[hidden] {
+    display: none;
+}
+
+.os-legend-dot-rec {
+    background: var(--ui-ink);
+    box-shadow: 0 0 0 1px var(--ui-ink);
+}
+
+@media (max-width: 900px) {
+    .home-chat-panel,
+    .home-layout .left-panel.home-chat-panel {
+        width: 100%;
+        height: min(80dvh, 680px);
+        max-height: none;
+        overflow: hidden;
+    }
+}
+
+/* ---------- Kategoriler: filtreler ---------- */
+.discovery-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.discovery-more-filters {
+    margin-top: 12px;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-surface);
+}
+
+.discovery-more-filters summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    color: var(--ui-text);
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+    list-style: none;
+}
+
+.discovery-more-filters summary::-webkit-details-marker {
+    display: none;
+}
+
+.discovery-more-filters[open] summary .ui-icon {
+    transform: rotate(45deg);
+}
+
+.discovery-filter-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    color: var(--ui-on-ink);
+    background: var(--ui-ink);
+    font-size: 11px;
+}
+
+.discovery-more-body {
+    display: grid;
+    gap: 12px;
+    padding: 4px 12px 12px;
+}
+
+.discovery-fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.discovery-fieldset legend {
+    margin-bottom: 8px;
+    color: var(--ui-text-muted);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.discovery-amenities {
+    margin-top: 0;
+}
+
+.discovery-amenity {
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 12.5px;
+}
+
+.discovery-amenity[aria-pressed="true"] {
+    color: var(--ui-on-ink);
+    background: var(--ui-ink);
+    border-color: var(--ui-ink);
+}
+
+.discovery-selects {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.discovery-select {
+    display: grid;
+    gap: 6px;
+    color: var(--ui-text-muted);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.discovery-select select {
+    min-height: 40px;
+    padding: 0 10px;
+    color: var(--ui-text);
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-border);
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.saved-filter .ui-icon {
+    width: 16px;
+    height: 16px;
+}
+
+/* Kategoriler (masaüstü): filtreler açılınca liste aşağıda kaybolmasın; panelin tamamı birlikte kayar. */
+@media (min-width: 901px) {
+    .discovery-panel:not(.home-chat-panel) {
+        overflow-y: auto;
+    }
+
+    .discovery-panel:not(.home-chat-panel) .discovery-results {
+        flex: none;
+        overflow: visible;
+    }
+}
