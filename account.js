@@ -381,8 +381,7 @@
                 </div>
             </form>
             <p class="saved-message" data-saved-error role="alert"></p>
-            <p class="saved-message" data-saved-confirmation role="status"></p>
-            <section class="list-detail-control" data-detail-lists aria-label="Listeler"></section>`;
+            <p class="saved-message" data-saved-confirmation role="status"></p>`;
 
         const statusButtons = panel.querySelectorAll("[data-saved-status]");
         const remove = panel.querySelector("[data-saved-remove]");
@@ -459,8 +458,7 @@
 
         sync();
         const unsubscribe = store.subscribe(sync);
-        const leaveLists = window.OnerseneLists.mountBusiness(panel.querySelector("[data-detail-lists]"), id);
-        return () => { unsubscribe(); leaveLists(); };
+        return unsubscribe;
     }
 
     function profileItem(entry, business) {
@@ -620,7 +618,6 @@
     // Profil bölümleri: solda menü, sağda tek bölüm. Seçili bölüm adres çubuğunda ?tab= olarak tutulur.
     const PROFILE_SECTIONS = [
         ["saved", "bookmark", "Kaydedilenler", "Kaydettiğin mekânlar ve geçerli kampanyalar."],
-        ["lists", "book", "Listelerim", "Mekân listelerin; istersen bağlantıyla paylaş."],
         ["history", "clock", "Geçmiş", "Ziyaretlerin, değerlendirmelerin ve gizlediğin mekânlar."],
         ["preferences", "sparkles", "Tercihler", "Öneriler için tercihlerin ve Önersene'nin seni nasıl tanıdığı."],
         ["account", "user", "Hesap ve gizlilik", "Hesap bilgilerin, verilerini indirme ve silme."]
@@ -670,7 +667,6 @@
                                 <p class="discovery-status">İşletmeler yükleniyor…</p>
                             </div>
                         </section>`)}
-                    ${pane("lists", `<section class="profile-card list-profile" data-profile-lists aria-label="Listelerim"></section>`)}
                     ${pane("history", `<div class="profile-history" data-profile-history></div>`)}
                     ${pane("preferences", `<div data-profile-preferences-wrap></div>
                         <section class="profile-card insights-panel" data-insights-profile aria-label="Önersene seni nasıl tanıyor?"></section>`)}
@@ -832,13 +828,11 @@
         sync();
         load();
         const unsubscribe = store.subscribe(sync);
-        const leaveLists = window.OnerseneLists.mountProfile(page.querySelector("[data-profile-lists]"));
         const leaveHistory = window.OnerseneFeedback.mountHistory(page.querySelector("[data-profile-history]"));
         const leaveInsights = window.OnerseneFeedback.mountInsights(page.querySelector("[data-insights-profile]"));
         const leavePrivacy = mountPrivacy(page.querySelector("[data-profile-privacy]"));
         return () => {
             unsubscribe();
-            leaveLists();
             leaveHistory();
             leaveInsights();
             leavePrivacy();

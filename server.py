@@ -116,8 +116,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(401, {"message": "Oturum açılmadı"})
             return self.send_json(404, {"message": "Bu API demo sunucusunda bulunmuyor"})
 
-        public_files = {"/discovery.js", "/discovery-map.js", "/style.css", "/index.html", "/brand-logo-light.png", "/brand-logo-dark.png", "/saved-store.js", "/account.js", "/lists.js", "/feedback.js", "/business.js", "/app.css", "/icons.js", "/ui.css"}
-        spa_routes = {"/", "/auth", "/categories", "/campaigns", "/business-detail", "/profile", "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns", "/menu", "/lists", "/shared", "/privacy", "/panel", "/panel/edit", "/panel/campaigns", "/panel/menu"}
+        public_files = {"/discovery.js", "/discovery-map.js", "/style.css", "/index.html", "/brand-logo-light.png", "/brand-logo-dark.png", "/saved-store.js", "/account.js", "/feedback.js", "/business.js", "/app.css", "/icons.js", "/ui.css"}
+        spa_routes = {"/", "/auth", "/categories", "/campaigns", "/business-detail", "/profile", "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns", "/menu", "/privacy", "/panel", "/panel/edit", "/panel/campaigns", "/panel/menu"}
         if path in public_files:
             file_path = ROOT / path.lstrip("/")
         elif path in spa_routes:
