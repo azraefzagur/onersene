@@ -185,6 +185,11 @@ Demo işletme verileri `data/demo.json` dosyasında kurgusaldır. MapLibre, Open
 
 **Adres-konum arama (Geocoding):** İşletme panelindeki "Haritada bul" özelliği sunucu üzerinden ücretsiz OpenStreetMap **Nominatim** servisini (`geocoder.py`) kullanır. Nominatim kullanım koşulları gereği sunucu istekleri `User-Agent` başlığıyla (`ONERSENE_GEOCODE_USER_AGENT` ile özelleştirilebilir), saniyede en fazla 1 istek sınırı, kullanıcı başına saatlik 30 istek sınırı (`GEOCODE_REQUESTS_PER_HOUR`) ve bellek içi önbellekle gönderilir. Harici servis anahtarı gerektirmez ve varsa sunucuda kalır (`ONERSENE_GEOCODE_URL`). Servis yanıt vermezse veya adres bulunamazsa mevcut haritaya tıklayarak/işaretçi sürükleyerek konum seçme akışı kesintisiz çalışmaya devam eder.
 
+**Puanı olmayan yeni işletmeler:** Panelden yeni eklenen ve henüz puanı (`rating: null`) olmayan işletmelere uygulamanın her yerinde tek kural uygulanır:
+- **Puan filtresi:** "En düşük puan" seçiliyken "Yeni işletmeleri de göster" seçeneği varsayılan olarak açıktır (`includeNew=0` ile kapatılabilir), böylece yeni işletmeler haksız yere gizlenmez.
+- **Puana göre sıralama:** Puanlı işletmeler yüksekten düşüğe listelenir; puanı olmayan yeni işletmeler onların altında ayrı bir **"Yeni işletmeler (henüz puanlanmamış)"** grubunda gösterilir.
+- **Öneri asistanı:** Kural tabanlı sıralamada tek sabit nötr değer (`recommend.UNRATED_NEUTRAL_RATING = 3.5`) kullanılır; Claude'a ise `puan: null` ve `yeniIsletme: true` bilgisi açıkça iletilir.
+
 E-posta doğrulama ve şifre sıfırlama yok. Yalnızca Google ile açılan hesaplarda şifre olmadığı için Profil’den hesap silme henüz çalışmaz. Arayüz Türkçedir. Gizlilik metni demo amaçlıdır ve hukuki inceleme gerektirir. SQL Server taslakları `database/` klasöründe korunuyor. ASP.NET Core, SQL Server, Dapper, JWT ve Gemini bu demonun kurulumunda kullanılmıyor.
 
 ## Yol haritası
