@@ -2,7 +2,8 @@
 (() => {
     const store = window.OnerseneStore;
     const { shell, escapeHtml, navigate } = window.OnerseneDiscovery;
-    const ISTANBUL = [29.001, 41.045];
+    const icon = window.OnerseneIcons.icon;
+    const ANKARA = [32.8458, 39.924];
     const MAP_STYLE = "https://tiles.openfreemap.org/styles/positron";
     const state = { request: 0, chat: [], location: readLocation(), categories: null, amenities: null, map: null, panelCampaigns: [] };
 
@@ -30,6 +31,9 @@
                 } catch {
                     // Private mode: keep the location for this page only.
                 }
+                const status = document.getElementById("os-location-status");
+                if (status) status.innerHTML = locationStatus();
+                window.dispatchEvent(new CustomEvent("onersene:location", { detail: state.location }));
                 resolve(state.location);
             }, () => reject(new Error("Konum izni verilmedi.")), { timeout: 8000, maximumAge: 300000 });
         });
@@ -128,17 +132,43 @@
     // ---------- campaigns shown to visitors ----------
     const savedPath = "/api/me/saved-campaigns";
 
+    function daysLeft(endsOn) {
+        if (!endsOn) return null;
+        const end = new Date(endsOn + "T23:59:59");
+        return Math.max(0, Math.ceil((end - Date.now()) / 86400000) - 1);
+    }
+
+    function deadline(campaign) {
+        const left = daysLeft(campaign.endsOn);
+        if (left === null) return { text: "Süresiz", urgent: false };
+        if (left === 0) return { text: "Bugün son gün", urgent: true };
+        if (left <= 7) return { text: `Son ${left + 1} gün`, urgent: true };
+        return { text: `${formatDate(campaign.endsOn)} tarihine kadar`, urgent: false };
+    }
+
+    function campaignSaveLabel(saved) {
+        return `${icon(saved ? "check" : "bookmark", { size: 16 })}${saved ? "Kaydı kaldır" : "Kaydet"}`;
+    }
+
+    // Kupon görünümlü kampanya kartı: üstte indirim, altta başlık, işletme, açıklama ve bitiş.
     function campaignCard(campaign, business, saved = false) {
-        return `<article class="os-campaign-card">
-            ${campaign.discountText ? `<span class="os-discount">${escapeHtml(campaign.discountText)}</span>` : ""}
-            <div>
+        const category = business && (state.categories || []).find(item => item.id === business.categoryId);
+        const until = deadline(campaign);
+        return `<article class="os-campaign-card os-coupon">
+            <div class="os-coupon-top">
+                <span class="os-coupon-value">${escapeHtml(campaign.discountText || "Fırsat")}</span>
+                ${business ? `<span class="os-coupon-category">${window.OnerseneDiscovery.categoryIcon(category, { size: 18 })}${escapeHtml(business.categoryName)}</span>` : ""}
+            </div>
+            <div class="os-coupon-body">
                 <h3>${escapeHtml(campaign.title)}</h3>
-                ${business ? `<a href="/business-detail?id=${business.id}" data-nav class="os-campaign-business">${escapeHtml(business.name)} · ${escapeHtml(business.categoryName)}</a>` : ""}
+                ${business ? `<a href="/business-detail?id=${business.id}" data-nav class="os-campaign-business">${escapeHtml(business.name)}${icon("arrow-right", { size: 14 })}</a>` : ""}
                 ${campaign.description ? `<p>${escapeHtml(campaign.description)}</p>` : ""}
-                <small>${campaign.endsOn ? `${formatDate(campaign.endsOn)} tarihine kadar` : "Süresiz"}</small>
+            </div>
+            <div class="os-coupon-foot">
+                <span class="os-coupon-deadline${until.urgent ? " is-urgent" : ""}">${icon(until.urgent ? "hourglass" : "clock", { size: 15 })}${until.text}</span>
                 <button type="button" class="saved-control os-save-campaign"
                     data-save-campaign="${campaign.id}" aria-pressed="${saved}"
-                    ${store.currentUser() && !saved ? "disabled" : ""}>${saved ? "Kaydı kaldır" : "Kaydet"}</button>
+                    ${store.currentUser() && !saved ? "disabled" : ""}>${campaignSaveLabel(saved)}</button>
             </div>
         </article>`;
     }
@@ -148,6 +178,7 @@
         if (!user || (!profile && !root.querySelector("[data-save-campaign]"))) return;
         try {
             const items = await api(savedPath);
+            if (profile) await referenceData().catch(() => {}); // kategori simgeleri için
             if (!root.isConnected || user !== store.currentUser()) return;
             if (profile) {
                 root.innerHTML = items.length
@@ -169,7 +200,7 @@
 
     function setCampaignButton(button, saved) {
         button.setAttribute("aria-pressed", String(saved));
-        button.textContent = saved ? "Kaydı kaldır" : "Kaydet";
+        button.innerHTML = campaignSaveLabel(saved);
     }
 
     async function toggleCampaign(button) {
@@ -212,13 +243,31 @@
     function renderCampaigns() {
         const request = begin();
         loading("campaigns", "Kampanyalar yükleniyor…");
-        api("/api/campaigns").then(campaigns => {
+        Promise.all([api("/api/campaigns"), referenceData()]).then(([campaigns]) => {
             if (request !== state.request) return;
-            page(`<header class="os-page-head"><span class="discovery-eyebrow">Şu an geçerli</span><h1>Kampanyalar</h1>
-                <p>İşletmelerin yayındaki kampanyaları. Haritada <span class="os-legend-dot os-inline-dot"></span> turuncu işaretle görünürler.</p>
-                <a class="outline-button" href="/?campaign=1" data-nav>Kampanyalı işletmeleri haritada gör</a></header>
-                ${campaigns.length ? `<div class="os-campaign-grid">${campaigns.map(c => campaignCard(c, c.business)).join("")}</div>`
-                    : `<p class="discovery-status">Şu anda aktif kampanya yok.</p>`}`, "campaigns");
+            const selected = new URLSearchParams(location.search).get("categoryId") || "";
+            const categoryIds = new Set(campaigns.map(c => String(c.business.categoryId)));
+            const categories = state.categories.filter(item => categoryIds.has(String(item.id)));
+            const shown = campaigns
+                .filter(c => !selected || String(c.business.categoryId) === selected)
+                .sort((a, b) => (a.endsOn || "9999").localeCompare(b.endsOn || "9999"));
+            const businessCount = new Set(campaigns.map(c => c.businessId)).size;
+            page(`<header class="os-page-head os-campaigns-head">
+                    <div><span class="discovery-eyebrow">Şu an geçerli</span><h1>Kampanyalar</h1>
+                        <p class="os-muted">${businessCount} işletmede ${campaigns.length} kampanya. Bitişi yakın olanlar önce.</p></div>
+                    <div class="os-row">
+                        <a class="outline-button" href="/" data-nav>${icon("pin", { size: 16 })}Haritada gör</a>
+                        <a class="outline-button" href="/categories?campaign=1" data-nav>${icon("grid", { size: 16 })}İşletmeleri listele</a>
+                    </div>
+                </header>
+                ${categories.length > 1 ? `<div class="discovery-categories os-campaign-filters" aria-label="Kategoriye göre süz">
+                    <a class="discovery-category ${selected ? "" : "active"}" href="/campaigns" data-nav ${selected ? "" : 'aria-current="true"'}>Tümü</a>
+                    ${categories.map(item => `<a class="discovery-category ${String(item.id) === selected ? "active" : ""}" href="/campaigns?categoryId=${item.id}" data-nav
+                        ${String(item.id) === selected ? 'aria-current="true"' : ""}>${window.OnerseneDiscovery.categoryIcon(item)}${escapeHtml(item.name)}</a>`).join("")}
+                </div>` : ""}
+                ${shown.length ? `<div class="os-campaign-grid">${shown.map(c => campaignCard(c, c.business)).join("")}</div>`
+                    : (selected ? `<div class="panel discovery-status"><p>Bu kategoride şu anda kampanya yok.</p><a class="outline-button" href="/campaigns" data-nav>Tüm kampanyalar</a></div>`
+                        : `<div class="panel discovery-status"><p>Şu anda aktif kampanya yok.</p></div>`)}`, "campaigns", "os-campaigns-page");
             loadSavedCampaigns(document.querySelector(".os-wrap"));
         }).catch(() => {
             if (request === state.request) errorPage("campaigns", "Kampanyalar yüklenemedi.");
@@ -258,7 +307,7 @@
     const SUGGESTIONS = [
         "Yakınımda kampanyalı bir market",
         "Laptopla çalışabileceğim sessiz bir kafe",
-        "Deniz manzaralı, açık alanı olan restoran",
+        "Manzaralı, açık alanı olan restoran",
         "Gece açık eczane"
     ];
 
@@ -268,15 +317,15 @@
             <span class="os-rec-rank" aria-hidden="true">${index + 1}</span>
             <div>
                 <h3>${escapeHtml(business.name)}</h3>
-                <p class="os-rec-meta">${escapeHtml(business.categoryName)} · ${formatDistance(item.distanceKm)}${business.rating ? ` · ★ ${escapeHtml(business.rating)}` : ""}</p>
-                ${item.campaigns.map(c => `<span class="os-campaign-chip">% ${escapeHtml(c.title)}</span>`).join("")}
+                <p class="os-rec-meta">${escapeHtml(business.categoryName)} · ${formatDistance(item.distanceKm)}${business.rating ? ` · ${icon("star", { size: 14 })} ${escapeHtml(business.rating)}` : ""}</p>
+                ${item.campaigns.map(c => `<span class="os-campaign-chip">${icon("percent", { size: 14 })}${escapeHtml(c.title)}</span>`).join("")}
                 <p>${escapeHtml(item.reason)}</p>
                 ${chips(item.matchedAmenities, "os-chips-small")}
                 <div class="os-rec-actions">
                     <button class="saved-control" type="button" data-save-recommendation="${business.id}"
                         aria-pressed="${Boolean(store.getSaved(business.id))}">${store.getSaved(business.id) ? "Kaydı kaldır" : "Kaydet"}</button>
                     <a href="/business-detail?id=${business.id}" data-nav class="outline-button">Detay</a>
-                    <a href="/?focus=${business.id}" data-nav class="outline-button">Haritada gör</a>
+                    <button type="button" class="outline-button" data-rec-focus="${business.id}">${icon("pin", { size: 16 })}Haritada gör</button>
                 </div>
             </div>
         </article>`;
@@ -290,7 +339,7 @@
         return `<div class="os-msg os-msg-bot">
             <p>${escapeHtml(result.intro)}</p>
             ${result.recommendations.length ? `<div class="os-rec-list">${result.recommendations.map(recommendationCard).join("")}</div>` : ""}
-            <small class="os-source">${result.source === "ai" ? "Claude ile seçildi" : "Yakınlık, kampanya ve fiziki şartlara göre sıralandı"}${result.locationUsed ? "" : " · Konum paylaşılmadı, İstanbul merkezi kullanıldı"}</small>
+            <small class="os-source">${result.source === "ai" ? "Claude ile seçildi" : "Yakınlık, kampanya ve fiziki şartlara göre sıralandı"}${result.locationUsed ? "" : " · Konum paylaşılmadı, Ankara Bilim Üniversitesi çevresi kullanıldı"}</small>
         </div>`;
     }
 
@@ -298,7 +347,7 @@
         const log = document.getElementById("os-chat-log");
         if (!log) return;
         log.innerHTML = state.chat.length ? state.chat.map(chatEntry).join("") : `<div class="os-chat-empty">
-            <p>Ne arıyorsun? Kategori ve ihtiyacını yaz; yakınlığa, kampanyalara ve fiziki şartlara bakıp 3 öneri vereyim.</p>
+            <p>Örneğin şunlardan birini deneyebilirsin:</p>
             <div class="os-suggestions">${SUGGESTIONS.map(text => `<button type="button" class="outline-button" data-suggest="${escapeHtml(text)}">${escapeHtml(text)}</button>`).join("")}</div>
         </div>`;
         log.scrollTop = log.scrollHeight;
@@ -306,15 +355,18 @@
 
     function locationStatus() {
         return state.location
-            ? "<span>⌖ Konumun kullanılıyor</span>"
-            : `<span>Konum paylaşılmadı; İstanbul merkezi kullanılır.</span> <button type="button" class="outline-button os-small" data-share-location>Konumumu paylaş</button>`;
+            ? `<span>${icon("locate", { size: 14 })} Konumun kullanılıyor</span>`
+            : `<span>Konum paylaşılmadı; Ankara Bilim Üniversitesi çevresi kullanılır.</span> <button type="button" class="outline-button os-small" data-share-location>Konumumu paylaş</button>`;
     }
 
-    function renderChat() {
-        begin();
-        page(`<section class="panel os-chat">
+    // Ana sayfanın sol panelinde gösterilir. hooks.onResults öneriler gelince, hooks.onFocus "Haritada gör"e basılınca çağrılır.
+    let chatHooks = {};
+
+    function chatPanel() {
+        return `<section class="os-chat os-chat-home" aria-labelledby="os-chat-title">
                 <header class="os-chat-head">
-                    <div><span class="discovery-eyebrow">Öneri asistanı</span><h1>Sana ne önereyim?</h1></div>
+                    <div><span class="discovery-eyebrow">Öneri asistanı</span><h1 id="os-chat-title">Sana ne önereyim?</h1>
+                        <p class="os-chat-lead">Ne aradığını yaz; yakınlığa, kampanyalara ve fiziki şartlara bakıp 3 yer önereyim.</p></div>
                     <p class="os-location-status" id="os-location-status">${locationStatus()}</p>
                 </header>
                 <div class="os-chat-log" id="os-chat-log" aria-live="polite"></div>
@@ -323,9 +375,23 @@
                     <input id="os-chat-input" name="message" maxlength="500" autocomplete="off" placeholder="Örn. Yakında kampanyalı bir kafe" required>
                     <button class="primary-button" type="submit">Gönder</button>
                 </form>
-            </section>`, "ai", "os-chat-page");
+            </section>`;
+    }
+
+    function lastRecommendations() {
+        const last = [...state.chat].reverse().find(entry => entry.role === "bot");
+        return last ? last.result.recommendations : [];
+    }
+
+    function mountChat(container, hooks = {}) {
+        chatHooks = hooks;
+        container.innerHTML = chatPanel();
         renderChatLog();
-        return leave;
+        const previous = lastRecommendations();
+        if (previous.length) hooks.onResults?.(previous);
+        return () => {
+            if (chatHooks === hooks) chatHooks = {};
+        };
     }
 
     async function sendChat(message) {
@@ -342,6 +408,7 @@
         state.chat = state.chat.filter(item => item.role !== "pending");
         state.chat.push(entry);
         renderChatLog();
+        if (entry.role === "bot") chatHooks.onResults?.(entry.result.recommendations);
     }
 
     // ---------- business panel ----------
@@ -371,7 +438,7 @@
                 </select></label>
             </div>
             <label>Açıklama<textarea name="description" maxlength="500" rows="3">${escapeHtml(b.description)}</textarea></label>
-            <label>Adres<input name="address" value="${escapeHtml(b.address)}" required maxlength="200" placeholder="Mahalle, ilçe, İstanbul"></label>
+            <label>Adres<input name="address" value="${escapeHtml(b.address)}" required maxlength="200" placeholder="Mahalle, ilçe, Ankara"></label>
             <div class="os-grid-2">
                 <label>Telefon<input name="phone" value="${escapeHtml(b.phone)}" maxlength="30" inputmode="tel"></label>
                 <label>Çalışma saatleri<input name="openingHours" value="${escapeHtml(b.openingHours)}" maxlength="100" placeholder="Örn. 08.00–22.00"></label>
@@ -403,7 +470,7 @@
         const lat = form.elements.latitude;
         const lng = form.elements.longitude;
         const known = Number(lat.value) && Number(lng.value);
-        const start = known ? [Number(lng.value), Number(lat.value)] : ISTANBUL;
+        const start = known ? [Number(lng.value), Number(lat.value)] : ANKARA;
         try {
             state.map = new maplibregl.Map({ container: "os-picker-map", style: MAP_STYLE, center: start, zoom: known ? 15 : 11.5 });
             state.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
@@ -450,14 +517,15 @@
         const diff = stat.last7 - stat.previous7;
         if (!stat.last7 && !stat.previous7) return "Henüz veri yok";
         if (diff === 0) return "Önceki 7 günle aynı";
-        return `${diff > 0 ? "↑" : "↓"} ${Math.abs(diff)} · önceki 7 güne göre`;
+        return `${icon(diff > 0 ? "trend-up" : "trend-down", { size: 14 })} ${Math.abs(diff)} · önceki 7 güne göre`;
     }
 
+    // note güvenilir HTML'dir (sayılar, sabit metin ve simgeler); kullanıcı verisi buraya girmez.
     function statTile(label, value, note, help = "") {
         return `<div class="os-stat" title="${escapeHtml(help)}">
             <span class="os-stat-label">${escapeHtml(label)}</span>
             <strong class="os-stat-value">${escapeHtml(value)}</strong>
-            <span class="os-stat-note">${escapeHtml(note)}</span>
+            <span class="os-stat-note">${note}</span>
         </div>`;
     }
 
@@ -467,7 +535,7 @@
         return `<li>
             <div><strong>${escapeHtml(c.title)}</strong> ${c.discountText ? `<span class="os-discount os-small">${escapeHtml(c.discountText)}</span>` : ""}
                 <small>${c.endsOn ? formatDate(c.endsOn) + " tarihine kadar" : "Bitiş tarihi yok"}</small></div>
-            <span class="os-status ${soon ? "os-status-planned" : "os-status-live"}">${soon ? "⏳ " : ""}${left}</span>
+            <span class="os-status ${soon ? "os-status-planned" : "os-status-live"}">${soon ? icon("hourglass", { size: 14 }) : ""}${left}</span>
         </li>`;
     }
 
@@ -504,16 +572,16 @@
                     <div class="os-section-head"><h2>Profil doluluğu</h2><span class="os-meter-figure">%${percent}</span></div>
                     <div class="os-meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-label="Profil doluluğu"><span style="width:${percent}%"></span></div>
                     ${missing.length ? `<p class="os-muted">Eksiksiz profiller öneri asistanında daha iyi eşleşir.</p>
-                        <ul class="os-todo">${missing.map(item => `<li><a href="${item.href}" data-nav>${escapeHtml(item.label)} →</a></li>`).join("")}</ul>`
-                        : `<p class="os-muted">Profilin eksiksiz. ✓</p>`}
+                        <ul class="os-todo">${missing.map(item => `<li><a href="${item.href}" data-nav>${escapeHtml(item.label)} ${icon("arrow-right", { size: 14 })}</a></li>`).join("")}</ul>`
+                        : `<p class="os-muted">${icon("check", { size: 16 })} Profilin eksiksiz.</p>`}
                 </section>
             </div>
             <section class="panel os-section">
                 <h2>Hızlı işlemler</h2>
                 <div class="os-quick">
-                    <a href="/panel/campaigns" data-nav><span aria-hidden="true">%</span>Yeni kampanya</a>
-                    <a href="/panel/menu" data-nav><span aria-hidden="true">☰</span>Menüye ürün ekle</a>
-                    <a href="/panel/edit" data-nav><span aria-hidden="true">✎</span>Bilgileri düzenle</a>
+                    <a href="/panel/campaigns" data-nav><span>${icon("percent")}</span>Yeni kampanya</a>
+                    <a href="/panel/menu" data-nav><span>${icon("book")}</span>Menüye ürün ekle</a>
+                    <a href="/panel/edit" data-nav><span>${icon("pencil")}</span>Bilgileri düzenle</a>
                 </div>
             </section>`;
     }
@@ -545,7 +613,7 @@
         Promise.all([referenceData(), api("/api/my/business")]).then(([, data]) => {
             if (request !== state.request) return;
             if (!data.business) return navigate("/panel");
-            page(`<a href="/panel" data-nav class="outline-button">← Özete dön</a>
+            page(`<a href="/panel" data-nav class="outline-button">${icon("arrow-left", { size: 18 })}Özete dön</a>
                 <header class="os-page-head"><span class="discovery-eyebrow">İşletme paneli</span><h1>Bilgileri düzenle</h1></header>
                 <section class="panel os-section">${businessForm(data.business)}</section>`, "summary");
             initPicker(document.querySelector("[data-business-form=business]"));
@@ -743,10 +811,9 @@
         if ("saveCampaign" in data) return toggleCampaign(target);
         if ("saveRecommendation" in data) return toggleRecommendation(target);
         if ("suggest" in data) return sendChat(data.suggest);
+        if ("recFocus" in data) return chatHooks.onFocus?.(Number(data.recFocus));
         if ("shareLocation" in data) {
-            requestLocation().then(() => {
-                document.getElementById("os-location-status").innerHTML = locationStatus();
-            }).catch(error => toast(error.message, "error"));
+            requestLocation().catch(error => toast(error.message, "error"));
             return;
         }
         if ("cancelEdit" in data) return location.pathname === "/panel/menu" ? renderPanelMenu() : renderPanelCampaigns();
@@ -786,10 +853,11 @@
     });
 
     window.OnerseneBusiness = {
-        renderCampaigns, renderChat, mountExtras, loadSavedCampaigns,
+        renderCampaigns, mountChat, mountExtras, loadSavedCampaigns, requestLocation,
+        currentLocation: () => state.location,
         renderPanel, renderPanelEdit, renderPanelCampaigns, renderPanelMenu,
         routes: {
-            "/campaigns": renderCampaigns, "/ai-chat": renderChat, "/panel": renderPanel,
+            "/campaigns": renderCampaigns, "/panel": renderPanel,
             "/panel/edit": renderPanelEdit, "/panel/campaigns": renderPanelCampaigns, "/panel/menu": renderPanelMenu
         }
     };

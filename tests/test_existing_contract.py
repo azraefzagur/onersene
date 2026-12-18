@@ -28,9 +28,9 @@ NO_SESSION = {"message": "Oturum açılmadı"}
 GET_API_CASES = (
     ("/api/categories", 200, DEMO["categories"]),
     ("/api/businesses", 200, BUSINESSES),
-    ("/api/businesses?categoryId=2&q=sahil", 200, [BUSINESS_BY_ID[5]]),
+    ("/api/businesses?categoryId=2&q=teras", 200, [BUSINESS_BY_ID[5]]),
     ("/api/businesses?categoryId=1&q=kafe", 200, []),
-    ("/api/businesses?q=besiktas", 200, [BUSINESS_BY_ID[i] for i in (1, 6, 11)]),
+    ("/api/businesses?q=maltepe", 200, [BUSINESS_BY_ID[i] for i in (5, 6, 10, 11)]),
     ("/api/businesses/search", 200, {"items": BUSINESSES[:12], "total": len(BUSINESSES)}),
     ("/api/businesses/search?q=market&page=2&pageSize=2", 200,
      {"items": [BUSINESS_BY_ID[10]], "total": 3}),
@@ -51,12 +51,12 @@ GET_API_CASES = (
     }),
     ("/api/locations/cities", 200, DEMO["cities"]),
     ("/api/locations/cities/1/districts", 200, [
-        {"id": 1, "name": "Beşiktaş"},
-        {"id": 2, "name": "Beyoğlu"},
-        {"id": 3, "name": "Üsküdar"},
+        {"id": 1, "name": "Çankaya"},
+        {"id": 2, "name": "Yenimahalle"},
+        {"id": 3, "name": "Keçiören"},
     ]),
     ("/api/locations/districts/1/neighborhoods", 200, [{"id": 1, "name": "Çarşı"}]),
-    ("/api/locations/cities/1/tax-offices", 200, [{"id": 1, "name": "Beşiktaş Vergi Dairesi"}]),
+    ("/api/locations/cities/1/tax-offices", 200, [{"id": 1, "name": "Maltepe Vergi Dairesi"}]),
     ("/api/visits/frequent", 200, []),
     ("/api/yeri/status", 200, {"status": "unavailable", "errorCode": "DEMO_ONLY"}),
     ("/api/auth/me", 401, NO_SESSION),
@@ -78,15 +78,16 @@ PUBLIC_FILES = {
     "/brand-logo-dark.png": "image/png",
     "/saved-store.js": "application/javascript; charset=utf-8",
     "/account.js": "application/javascript; charset=utf-8",
-    "/lists.js": "application/javascript; charset=utf-8",
     "/feedback.js": "application/javascript; charset=utf-8",
     "/business.js": "application/javascript; charset=utf-8",
     "/app.css": "text/css; charset=utf-8",
+    "/icons.js": "application/javascript; charset=utf-8",
+    "/ui.css": "text/css; charset=utf-8",
 }
 
 SPA_ROUTES = (
     "/", "/auth", "/categories", "/campaigns", "/business-detail", "/profile",
-    "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns", "/menu", "/lists", "/shared", "/privacy",
+    "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns", "/menu", "/privacy",
     "/panel", "/panel/edit", "/panel/campaigns", "/panel/menu",
 )
 

@@ -117,10 +117,10 @@ class ListsApiTests(ListApiCase):
         suggestion = path + "/suggest"
         log = io.StringIO()
         with redirect_stderr(log):
-            status, nearest, _ = self.request("GET", suggestion + "?lat=41.0351&lng=28.9842", cookie=owner)
+            status, nearest, _ = self.request("GET", suggestion + "?lat=39.921&lng=32.8324", cookie=owner)
         self.assertEqual((status, nearest["business"]["id"]), (200, 2))
         self.assertEqual(nearest["reason"], "Listende sana en yakın yer (0 m)")
-        self.assertNotIn("41.0351", log.getvalue())
+        self.assertNotIn("39.921", log.getvalue())
         top = self.request("GET", suggestion + "?lat=nan&lng=200", cookie=owner)[1]
         self.assertEqual((top["business"]["id"], top["reason"]), (1, "Listendeki en yüksek puanlı yer"))
         self.assertEqual(self.request("GET", suggestion + "?exclude=1", cookie=owner)[1]["business"]["id"], 2)

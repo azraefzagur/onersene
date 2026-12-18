@@ -6,9 +6,9 @@
     const expiredMessage = "Oturumun sona erdi, tekrar giriş yap";
     const importError = "Kayıtların aktarılamadı, daha sonra tekrar denenecek";
     const statuses = Object.freeze({
-        want: Object.freeze({ label: "Gitmek istiyorum", icon: "🔖" }),
-        visited: Object.freeze({ label: "Gittim", icon: "✓" }),
-        favorite: Object.freeze({ label: "Favorim", icon: "❤" })
+        want: Object.freeze({ label: "Gitmek istiyorum", icon: "bookmark" }),
+        visited: Object.freeze({ label: "Gittim", icon: "check" }),
+        favorite: Object.freeze({ label: "Favorim", icon: "heart" })
     });
     const noteLimit = 500;
     const unavailableMessage = "Kaydetme bu tarayıcıda kullanılamıyor";
