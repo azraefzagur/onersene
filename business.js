@@ -380,12 +380,19 @@
 
     function recommendationCard(item, index) {
         const business = item.business;
+        const metaParts = [
+            `<span>${escapeHtml(business.categoryName)}</span>`,
+            `<span>${formatDistance(item.distanceKm)}</span>`,
+        ];
+        if (business.rating != null) {
+            metaParts.push(`<span class="os-rec-rating" aria-label="Puan ${escapeHtml(business.rating)}">${icon("star", { size: 14 })} ${escapeHtml(business.rating)}</span>`);
+        }
         return `<article class="os-rec-card">
             <span class="os-rec-rank" aria-hidden="true">${index + 1}</span>
-            <div>
+            <div class="os-rec-body">
                 ${business.coverPhoto ? `<img class="os-rec-photo" src="${escapeHtml(business.coverPhoto)}" alt="${escapeHtml(business.name)}" loading="lazy">` : ""}
                 <h3>${escapeHtml(business.name)}</h3>
-                <p class="os-rec-meta">${escapeHtml(business.categoryName)} · ${formatDistance(item.distanceKm)}${business.rating ? ` · ${icon("star", { size: 14 })} ${escapeHtml(business.rating)}` : ""}</p>
+                <p class="os-rec-meta">${metaParts.join('<span aria-hidden="true">·</span>')}</p>
                 ${item.campaigns.map(c => `<span class="os-campaign-chip">${icon("percent", { size: 14 })}${escapeHtml(c.title)}</span>`).join("")}
                 <p>${escapeHtml(item.reason)}</p>
                 ${chips(item.matchedAmenities, "os-chips-small")}
