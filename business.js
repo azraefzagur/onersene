@@ -129,17 +129,43 @@
     // ---------- campaigns shown to visitors ----------
     const savedPath = "/api/me/saved-campaigns";
 
+    function daysLeft(endsOn) {
+        if (!endsOn) return null;
+        const end = new Date(endsOn + "T23:59:59");
+        return Math.max(0, Math.ceil((end - Date.now()) / 86400000) - 1);
+    }
+
+    function deadline(campaign) {
+        const left = daysLeft(campaign.endsOn);
+        if (left === null) return { text: "Süresiz", urgent: false };
+        if (left === 0) return { text: "Bugün son gün", urgent: true };
+        if (left <= 7) return { text: `Son ${left + 1} gün`, urgent: true };
+        return { text: `${formatDate(campaign.endsOn)} tarihine kadar`, urgent: false };
+    }
+
+    function campaignSaveLabel(saved) {
+        return `${icon(saved ? "check" : "bookmark", { size: 16 })}${saved ? "Kaydı kaldır" : "Kaydet"}`;
+    }
+
+    // Kupon görünümlü kampanya kartı: üstte indirim, altta başlık, işletme, açıklama ve bitiş.
     function campaignCard(campaign, business, saved = false) {
-        return `<article class="os-campaign-card">
-            ${campaign.discountText ? `<span class="os-discount">${escapeHtml(campaign.discountText)}</span>` : ""}
-            <div>
+        const category = business && (state.categories || []).find(item => item.id === business.categoryId);
+        const until = deadline(campaign);
+        return `<article class="os-campaign-card os-coupon">
+            <div class="os-coupon-top">
+                <span class="os-coupon-value">${escapeHtml(campaign.discountText || "Fırsat")}</span>
+                ${business ? `<span class="os-coupon-category">${window.OnerseneDiscovery.categoryIcon(category, { size: 18 })}${escapeHtml(business.categoryName)}</span>` : ""}
+            </div>
+            <div class="os-coupon-body">
                 <h3>${escapeHtml(campaign.title)}</h3>
-                ${business ? `<a href="/business-detail?id=${business.id}" data-nav class="os-campaign-business">${escapeHtml(business.name)} · ${escapeHtml(business.categoryName)}</a>` : ""}
+                ${business ? `<a href="/business-detail?id=${business.id}" data-nav class="os-campaign-business">${escapeHtml(business.name)}${icon("arrow-right", { size: 14 })}</a>` : ""}
                 ${campaign.description ? `<p>${escapeHtml(campaign.description)}</p>` : ""}
-                <small>${campaign.endsOn ? `${formatDate(campaign.endsOn)} tarihine kadar` : "Süresiz"}</small>
+            </div>
+            <div class="os-coupon-foot">
+                <span class="os-coupon-deadline${until.urgent ? " is-urgent" : ""}">${icon(until.urgent ? "hourglass" : "clock", { size: 15 })}${until.text}</span>
                 <button type="button" class="saved-control os-save-campaign"
                     data-save-campaign="${campaign.id}" aria-pressed="${saved}"
-                    ${store.currentUser() && !saved ? "disabled" : ""}>${saved ? "Kaydı kaldır" : "Kaydet"}</button>
+                    ${store.currentUser() && !saved ? "disabled" : ""}>${campaignSaveLabel(saved)}</button>
             </div>
         </article>`;
     }
@@ -170,7 +196,7 @@
 
     function setCampaignButton(button, saved) {
         button.setAttribute("aria-pressed", String(saved));
-        button.textContent = saved ? "Kaydı kaldır" : "Kaydet";
+        button.innerHTML = campaignSaveLabel(saved);
     }
 
     async function toggleCampaign(button) {
@@ -213,13 +239,31 @@
     function renderCampaigns() {
         const request = begin();
         loading("campaigns", "Kampanyalar yükleniyor…");
-        api("/api/campaigns").then(campaigns => {
+        Promise.all([api("/api/campaigns"), referenceData()]).then(([campaigns]) => {
             if (request !== state.request) return;
-            page(`<header class="os-page-head"><span class="discovery-eyebrow">Şu an geçerli</span><h1>Kampanyalar</h1>
-                <p>İşletmelerin yayındaki kampanyaları. Haritada <span class="os-legend-dot os-inline-dot"></span> turuncu işaretle görünürler.</p>
-                <a class="outline-button" href="/categories?campaign=1" data-nav>Kampanyalı işletmeleri listele</a></header>
-                ${campaigns.length ? `<div class="os-campaign-grid">${campaigns.map(c => campaignCard(c, c.business)).join("")}</div>`
-                    : `<p class="discovery-status">Şu anda aktif kampanya yok.</p>`}`, "campaigns");
+            const selected = new URLSearchParams(location.search).get("categoryId") || "";
+            const categoryIds = new Set(campaigns.map(c => String(c.business.categoryId)));
+            const categories = state.categories.filter(item => categoryIds.has(String(item.id)));
+            const shown = campaigns
+                .filter(c => !selected || String(c.business.categoryId) === selected)
+                .sort((a, b) => (a.endsOn || "9999").localeCompare(b.endsOn || "9999"));
+            const businessCount = new Set(campaigns.map(c => c.businessId)).size;
+            page(`<header class="os-page-head os-campaigns-head">
+                    <div><span class="discovery-eyebrow">Şu an geçerli</span><h1>Kampanyalar</h1>
+                        <p class="os-muted">${businessCount} işletmede ${campaigns.length} kampanya. Bitişi yakın olanlar önce.</p></div>
+                    <div class="os-row">
+                        <a class="outline-button" href="/" data-nav>${icon("pin", { size: 16 })}Haritada gör</a>
+                        <a class="outline-button" href="/categories?campaign=1" data-nav>${icon("grid", { size: 16 })}İşletmeleri listele</a>
+                    </div>
+                </header>
+                ${categories.length > 1 ? `<div class="discovery-categories os-campaign-filters" aria-label="Kategoriye göre süz">
+                    <a class="discovery-category ${selected ? "" : "active"}" href="/campaigns" data-nav ${selected ? "" : 'aria-current="true"'}>Tümü</a>
+                    ${categories.map(item => `<a class="discovery-category ${String(item.id) === selected ? "active" : ""}" href="/campaigns?categoryId=${item.id}" data-nav
+                        ${String(item.id) === selected ? 'aria-current="true"' : ""}>${window.OnerseneDiscovery.categoryIcon(item)}${escapeHtml(item.name)}</a>`).join("")}
+                </div>` : ""}
+                ${shown.length ? `<div class="os-campaign-grid">${shown.map(c => campaignCard(c, c.business)).join("")}</div>`
+                    : (selected ? `<div class="panel discovery-status"><p>Bu kategoride şu anda kampanya yok.</p><a class="outline-button" href="/campaigns" data-nav>Tüm kampanyalar</a></div>`
+                        : `<div class="panel discovery-status"><p>Şu anda aktif kampanya yok.</p></div>`)}`, "campaigns", "os-campaigns-page");
             loadSavedCampaigns(document.querySelector(".os-wrap"));
         }).catch(() => {
             if (request === state.request) errorPage("campaigns", "Kampanyalar yüklenemedi.");

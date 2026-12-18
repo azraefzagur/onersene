@@ -1027,3 +1027,166 @@ a.discovery-card-select:hover strong {
 .discovery-card-main strong {
     font-size: 16px;
 }
+
+/* ---------- Kampanyalar: kupon kartları ---------- */
+.os-campaigns-page .os-wrap {
+    max-width: 1120px;
+}
+
+.os-campaigns-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px 24px;
+}
+
+.os-campaigns-head .os-row .outline-button {
+    min-height: 40px;
+    padding-block: 8px;
+    font-size: 14px;
+}
+
+.os-campaign-filters {
+    margin-top: 0;
+}
+
+a.discovery-category {
+    text-decoration: none;
+}
+
+.os-campaign-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 16px;
+}
+
+.os-campaign-card.os-coupon {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-border);
+    box-shadow: none;
+    transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+
+.os-campaign-card.os-coupon:hover {
+    border-color: color-mix(in srgb, var(--ui-campaign) 45%, var(--ui-border));
+    box-shadow: var(--ui-shadow-md);
+    transform: translateY(-2px);
+}
+
+.os-coupon-top {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 20px;
+    background: var(--ui-campaign-bg);
+    border-bottom: 2px dashed color-mix(in srgb, var(--ui-campaign) 40%, transparent);
+}
+
+/* Kupon kenarındaki yarım daire kesikler */
+.os-coupon-top::before,
+.os-coupon-top::after {
+    content: "";
+    position: absolute;
+    bottom: -9px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--ui-bg);
+    border: 1px solid var(--ui-border);
+}
+
+.os-coupon-top::before {
+    left: -9px;
+}
+
+.os-coupon-top::after {
+    right: -9px;
+}
+
+.os-coupon-value {
+    color: var(--ui-campaign-text);
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -.01em;
+    font-variant-numeric: tabular-nums;
+}
+
+.os-coupon-category {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    color: var(--ui-text-2);
+    background: var(--ui-surface);
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 650;
+}
+
+.os-coupon-body {
+    display: grid;
+    gap: 6px;
+    padding: 16px 20px 4px;
+}
+
+.os-coupon-body h3 {
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.3;
+}
+
+.os-coupon-body .os-campaign-business {
+    justify-self: start;
+    color: var(--ui-text-2);
+    font-size: 14px;
+}
+
+.os-coupon-body p {
+    display: -webkit-box;
+    margin: 2px 0 0;
+    overflow: hidden;
+    color: var(--ui-text-muted);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.os-coupon-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: auto;
+    padding: 14px 20px 16px;
+}
+
+.os-coupon-deadline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ui-text-muted);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.os-coupon-deadline.is-urgent {
+    color: var(--danger-text);
+}
+
+.os-coupon .os-save-campaign {
+    display: inline-flex;
+    flex: none;
+    white-space: nowrap;
+    margin: 0;
+    min-height: 36px;
+}
