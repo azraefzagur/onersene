@@ -14,6 +14,7 @@ from storage import timestamp, utc_now
 
 COOKIE_NAME = "onersene_session"
 SESSION_SECONDS = 2592000
+PASSWORD_RESET_SECONDS = 3600
 SCRYPT_COST = (2**14, 8, 1)
 PBKDF2_ITERATIONS = 600000
 TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
@@ -178,8 +179,10 @@ class RateLimit:
 
 registrations = RateLimit(10, 3600)
 logins = RateLimit(5, 900)
+password_resets = RateLimit(5, 900)
 
 
 def reset_rate_limits():
     registrations.clear()
     logins.clear()
+    password_resets.clear()

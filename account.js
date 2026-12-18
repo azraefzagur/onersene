@@ -247,6 +247,59 @@
             return panel ? "/profile" : destination;
         }
 
+        function showForgotPassword() {
+            panel.innerHTML = `<h1>Şifremi unuttum</h1>
+                <p class="account-info">Hesabına kayıtlı e-posta adresini gir; tek kullanımlık şifre sıfırlama bağlantısı gönderelim.</p>
+                <form class="account-auth-form" data-forgot-form>
+                    ${authField("email", "E-posta", "email", "username", 'maxlength="254"')}
+                    <p class="saved-message" data-forgot-error role="alert"></p>
+                    <p class="account-status-ok" data-forgot-status role="status"></p>
+                    <div class="saved-actions">
+                        <button class="primary-button" type="submit">Sıfırlama bağlantısı gönder</button>
+                        <button class="outline-button" type="button" data-back-login>Girişe dön</button>
+                    </div>
+                </form>`;
+            const form = panel.querySelector("[data-forgot-form]");
+            const errorBox = form.querySelector("[data-forgot-error]");
+            const statusBox = form.querySelector("[data-forgot-status]");
+            panel.querySelector("[data-back-login]").addEventListener("click", () => showForm(true));
+            form.elements.email.focus({ preventScroll: true });
+            form.addEventListener("input", () => {
+                errorBox.textContent = "";
+                form.querySelector("#account-error-email").textContent = "";
+                form.elements.email.removeAttribute("aria-invalid");
+            });
+            form.addEventListener("submit", async event => {
+                event.preventDefault();
+                errorBox.textContent = statusBox.textContent = "";
+                const controls = Array.from(form.elements);
+                for (const control of controls) control.disabled = true;
+                try {
+                    const response = await fetch("/api/auth/forgot-password", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", "X-Onersene-Request": "1" },
+                        body: JSON.stringify({ email: form.elements.email.value })
+                    });
+                    const payload = await response.json().catch(() => ({}));
+                    if (!form.isConnected) return;
+                    if (!response.ok) {
+                        if (payload.field === "email") {
+                            form.elements.email.setAttribute("aria-invalid", "true");
+                            form.querySelector("#account-error-email").textContent = payload.message || "Geçerli bir e-posta adresi gir";
+                        } else {
+                            errorBox.textContent = payload.message || "İstek tamamlanamadı";
+                        }
+                        return;
+                    }
+                    statusBox.textContent = payload.message || "Şifre sıfırlama bağlantısı gönderildi.";
+                } catch {
+                    if (form.isConnected) errorBox.textContent = "Sunucuya ulaşılamadı. Lütfen tekrar dene.";
+                } finally {
+                    for (const control of controls) control.disabled = false;
+                }
+            });
+        }
+
         function showOnboarding() {
             panel.innerHTML = `<h1>Tercihlerini seç</h1>
                 ${preferenceForm({ budget: null, ambience: null, diet: [] }, true)}`;
@@ -276,6 +329,7 @@
                     ${authField("email", "E-posta", "email", "username", 'maxlength="254"')}
                     ${authField("password", "Şifre", "password", registering ? "new-password" : "current-password",
                         registering ? 'minlength="8" maxlength="128"' : "")}
+                    ${!registering ? '<div class="account-forgot-row"><button type="button" class="link-button" data-auth-forgot>Şifremi unuttum</button></div>' : ""}
                     ${registering ? '<p class="account-password-rules" id="account-password-rules" aria-live="polite"></p>' : ""}
                     ${registering ? '<p class="privacy-notice">Hesap oluşturarak <a href="/privacy" data-nav>Gizlilik bilgilendirmesini</a> okuduğunu kabul edersin.</p>' : ""}
                     <p class="saved-message" data-auth-error role="alert"></p>
@@ -296,6 +350,10 @@
                     showForm();
                     panel.querySelector(`[data-auth-role="${role}"]`).focus({ preventScroll: true });
                 });
+            }
+            const forgotButton = panel.querySelector("[data-auth-forgot]");
+            if (forgotButton) {
+                forgotButton.addEventListener("click", () => showForgotPassword());
             }
             mountGoogle(panel.querySelector("[data-google-button]"), async credential => {
                 await store.googleLogin(credential, role);
@@ -841,5 +899,89 @@
         };
     }
 
-    window.OnerseneAccount = { authLink, mountDetail, renderProfile, renderAuth, renderPrivacy, topControl, topNotices, preferenceChoices };
+    function renderResetPassword() {
+        const token = new URLSearchParams(location.search).get("token") || "";
+        shell(`<main class="content-page account-page"><div class="account-wrap account-auth" data-reset-password></div></main>`, "profile");
+        const panel = document.querySelector("[data-reset-password]");
+        if (!token) {
+            panel.innerHTML = `<h1>Şifre sıfırlama</h1>
+                <p class="saved-message" role="alert">Şifre sıfırlama bağlantısı eksik veya geçersiz.</p>
+                <div class="saved-actions"><a class="primary-button" href="/auth" data-nav>Giriş ekranına dön</a></div>`;
+            return;
+        }
+        panel.innerHTML = `<h1>Yeni şifre belirle</h1>
+            <p class="account-info">Hesabın için yeni bir şifre belirle. İşlem tamamlandığında tüm açık oturumların kapatılır.</p>
+            <form class="account-auth-form" data-reset-form>
+                ${authField("password", "Yeni şifre", "password", "new-password", 'minlength="8" maxlength="128"')}
+                <p class="account-password-rules" id="account-password-rules" aria-live="polite"></p>
+                ${authField("passwordConfirm", "Yeni şifre (tekrar)", "password", "new-password", 'minlength="8" maxlength="128"')}
+                <p class="saved-message" data-reset-error role="alert"></p>
+                <p class="account-status-ok" data-reset-status role="status"></p>
+                <button class="primary-button" type="submit">Şifreyi güncelle</button>
+            </form>`;
+        const form = panel.querySelector("[data-reset-form]");
+        const password = form.elements.password;
+        const confirm = form.elements.passwordConfirm;
+        const rules = panel.querySelector("#account-password-rules");
+        const errorBox = form.querySelector("[data-reset-error]");
+        const statusBox = form.querySelector("[data-reset-status]");
+        const updateRules = () => {
+            const size = Array.from(password.value).length;
+            const checks = [
+                [size >= 8 && size <= 128, "8–128 karakter"],
+                [/\p{L}/u.test(password.value), "en az bir harf"],
+                [/\p{Nd}/u.test(password.value), "en az bir rakam"]
+            ];
+            rules.innerHTML = checks.map(([met, label]) => `<span class="account-rule${met ? " met" : ""}">${met ? window.OnerseneIcons.icon("check", { size: 14 }) : ""}${label}</span>`).join(" · ");
+        };
+        password.addEventListener("input", updateRules);
+        updateRules();
+        password.focus({ preventScroll: true });
+        form.addEventListener("input", event => {
+            const field = event.target.name;
+            event.target.removeAttribute("aria-invalid");
+            const fieldErr = form.querySelector("#account-error-" + field);
+            if (fieldErr) fieldErr.textContent = "";
+            errorBox.textContent = "";
+        });
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            errorBox.textContent = statusBox.textContent = "";
+            if (password.value !== confirm.value) {
+                confirm.setAttribute("aria-invalid", "true");
+                form.querySelector("#account-error-passwordConfirm").textContent = "Şifreler eşleşmiyor";
+                confirm.focus({ preventScroll: true });
+                return;
+            }
+            const controls = Array.from(form.elements);
+            for (const control of controls) control.disabled = true;
+            try {
+                const response = await fetch("/api/auth/reset-password", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "X-Onersene-Request": "1" },
+                    body: JSON.stringify({ token, password: password.value })
+                });
+                const payload = await response.json().catch(() => ({}));
+                if (!form.isConnected) return;
+                if (!response.ok) {
+                    if (payload.field === "password") {
+                        password.setAttribute("aria-invalid", "true");
+                        form.querySelector("#account-error-password").textContent = payload.message || "Geçersiz şifre";
+                    } else {
+                        errorBox.textContent = payload.message || "Şifre sıfırlama başarısız oldu";
+                    }
+                    return;
+                }
+                panel.innerHTML = `<h1>Şifren güncellendi</h1>
+                    <p class="account-status-ok" role="status">${escapeHtml(payload.message || "Şifren güncellendi. Yeni şifrenle giriş yapabilirsin.")}</p>
+                    <div class="saved-actions"><a class="primary-button" href="/auth" data-nav>Giriş yap</a></div>`;
+            } catch {
+                if (form.isConnected) errorBox.textContent = "Sunucuya ulaşılamadı. Lütfen tekrar dene.";
+            } finally {
+                for (const control of controls) control.disabled = false;
+            }
+        });
+    }
+
+    window.OnerseneAccount = { authLink, mountDetail, renderProfile, renderAuth, renderResetPassword, renderPrivacy, topControl, topNotices, preferenceChoices };
 })();

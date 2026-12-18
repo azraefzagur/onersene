@@ -207,6 +207,17 @@ MIGRATIONS = (
         )""",
         "CREATE INDEX business_reviews_by_business ON business_reviews (business_id, updated_at DESC, id DESC)",
     )),
+    (9, (
+        """CREATE TABLE password_reset_tokens (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            token_hash TEXT NOT NULL UNIQUE,
+            created_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            used_at TEXT
+        )""",
+        "CREATE INDEX password_reset_tokens_by_user ON password_reset_tokens (user_id, created_at)",
+    )),
 )
 
 

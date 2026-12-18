@@ -1774,3 +1774,37 @@ a.discovery-category {
     align-items: center;
     gap: 6px;
 }
+
+.account-forgot-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: -6px;
+}
+
+.link-button {
+    background: none;
+    border: 0;
+    padding: 4px 2px;
+    color: var(--ui-accent);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.link-button:hover {
+    color: var(--ui-accent-hover, var(--ui-accent));
+}
+
+.account-status-ok {
+    margin: 0;
+    color: var(--ui-success, #15803d);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.account-status-ok:empty {
+    display: none;
+}
