@@ -9,7 +9,7 @@
     const inviteUrl = token => sharedUrl(token) + "&join=1";
     const authUrl = () => "/auth?" + new URLSearchParams({ returnTo: location.pathname + location.search });
     const icon = window.OnerseneIcons.icon;
-    const backLink = () => `<a href="/profile" data-nav>${icon("arrow-left", { size: 16 })} Listelerim</a>`;
+    const backLink = () => `<a href="/profile?tab=lists" data-nav>${icon("arrow-left", { size: 16 })} Listelerim</a>`;
     const errorText = "Bu liste bulunamadı veya paylaşımı kapatıldı.";
     const visibilityLabels = { private: "Gizli", link: "Bağlantıya sahip olanlar" };
 
@@ -449,7 +449,7 @@
                 if (confirm("Bu listeden ayrılmak istiyor musun?")) {
                     edit(async () => {
                         await api("DELETE", endpoint + "/members/me");
-                        if (active) replaceRoute("/profile");
+                        if (active) replaceRoute("/profile?tab=lists");
                     });
                 }
                 return;

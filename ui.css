@@ -1190,3 +1190,345 @@ a.discovery-category {
     margin: 0;
     min-height: 36px;
 }
+
+/* ---------- Profil: solda menü, sağda tek bölüm ---------- */
+.profile-page {
+    padding-top: 28px;
+}
+
+.profile-layout {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 28px;
+    width: min(1120px, 100%);
+    margin: 0 auto;
+    align-items: start;
+}
+
+.profile-side {
+    position: sticky;
+    top: calc(var(--ui-topbar) + 20px);
+    display: grid;
+    gap: 14px;
+    padding: 16px;
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-lg);
+}
+
+.profile-identity {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 4px 14px;
+    border-bottom: 1px solid var(--ui-border-subtle);
+}
+
+.profile-avatar {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    color: var(--ui-on-ink);
+    background: var(--ui-ink);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.profile-identity-text {
+    display: grid;
+    min-width: 0;
+}
+
+.profile-identity-text strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.profile-identity-text span,
+.profile-identity-text a {
+    overflow: hidden;
+    color: var(--ui-text-muted);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.profile-identity-text a {
+    color: var(--ui-text);
+    font-weight: 650;
+}
+
+.profile-menu {
+    display: grid;
+    gap: 2px;
+}
+
+.profile-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 12px;
+    color: var(--ui-text-2);
+    background: none;
+    border: 0;
+    border-radius: 10px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: left;
+}
+
+.profile-menu-item:hover {
+    color: var(--ui-text);
+    background: var(--ui-surface-2);
+}
+
+.profile-menu-item[aria-current="page"] {
+    color: var(--ui-text);
+    background: var(--ui-ink-soft);
+}
+
+.profile-menu-item[aria-current="page"] .ui-icon {
+    color: var(--ui-text);
+}
+
+.profile-menu-count {
+    margin-left: auto;
+    padding: 1px 8px;
+    color: var(--ui-text-muted);
+    background: var(--ui-surface-2);
+    border-radius: 999px;
+    font-size: 12px;
+}
+
+.profile-menu-count:empty {
+    display: none;
+}
+
+.profile-content {
+    min-width: 0;
+    scroll-margin-top: calc(var(--ui-topbar) + 12px);
+}
+
+.profile-pane {
+    display: grid;
+    gap: 16px;
+}
+
+.profile-pane[hidden] {
+    display: none;
+}
+
+.profile-pane-head h1 {
+    margin: 0 0 4px;
+    font-size: clamp(24px, 3vw, 30px);
+    line-height: 1.2;
+}
+
+.profile-pane-head p {
+    margin: 0;
+    color: var(--ui-text-muted);
+    font-size: 14px;
+}
+
+.profile-card {
+    margin: 0;
+    padding: 20px;
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-lg);
+}
+
+.profile-card[hidden] {
+    display: none;
+}
+
+.profile-card > h2:first-child,
+.profile-card > section:first-child > h2:first-child {
+    margin-top: 0;
+    font-size: 18px;
+}
+
+/* Bölüm başlığıyla aynı olan ilk alt başlıkları gizle (Listelerim, Geçmiş). */
+.profile-pane[data-profile-pane="lists"] .list-profile > h2:first-child,
+.profile-pane[data-profile-pane="history"] .feedback-profile:first-child > h2:first-child {
+    display: none;
+}
+
+.profile-card .feedback-profile + .feedback-profile {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid var(--ui-border-subtle);
+}
+
+.profile-card.account-profile-panel {
+    display: grid;
+    gap: 12px;
+    justify-items: start;
+}
+
+.profile-facts {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+}
+
+.profile-facts div {
+    display: grid;
+    gap: 2px;
+}
+
+.profile-facts dt {
+    color: var(--ui-text-muted);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.profile-facts dd {
+    margin: 0;
+    font-weight: 600;
+}
+
+@media (max-width: 900px) {
+    .profile-page {
+        padding-top: 16px;
+    }
+
+    .profile-layout {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .profile-side {
+        position: static;
+        padding: 12px;
+    }
+
+    .profile-identity {
+        padding-bottom: 10px;
+    }
+
+    /* Telefonda menü yatay kaydırılan sekmelere dönüşür. */
+    .profile-menu {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .profile-menu-item {
+        flex: none;
+        width: auto;
+        min-height: 38px;
+        padding: 6px 12px;
+        border: 1px solid var(--ui-border);
+        white-space: nowrap;
+    }
+
+    .profile-menu-item[aria-current="page"] {
+        color: var(--ui-on-ink);
+        background: var(--ui-ink);
+        border-color: var(--ui-ink);
+    }
+
+    .profile-menu-item[aria-current="page"] .ui-icon {
+        color: inherit;
+    }
+
+    .profile-card {
+        padding: 16px;
+    }
+}
+
+/* Profil: kayıtlı mekân satırları */
+.account-items {
+    display: grid;
+    gap: 10px;
+}
+
+.profile-item.account-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+}
+
+.profile-item-main {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    flex: 1 1 260px;
+}
+
+.profile-item-name {
+    color: var(--ui-text);
+    font-size: 16px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.profile-item-name:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.profile-item-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    color: var(--ui-text-muted);
+    font-size: 13px;
+}
+
+.profile-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    color: var(--ui-text);
+    background: var(--ui-surface-2);
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.profile-item .account-note {
+    margin: 4px 0 0;
+}
+
+.profile-item-actions {
+    display: flex;
+    gap: 8px;
+}
+
+/* Profil: geçmiş bölümleri birer kart */
+.profile-history {
+    display: grid;
+    gap: 16px;
+}
+
+.profile-history .feedback-profile {
+    margin: 0;
+    padding: 20px;
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-lg);
+}
+
+.profile-history .feedback-profile h2,
+.profile-history .feedback-profile h3 {
+    margin-top: 0;
+    font-size: 17px;
+}
