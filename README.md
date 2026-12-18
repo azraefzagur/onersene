@@ -195,3 +195,23 @@ E-posta doğrulama ve şifre sıfırlama yok. Yalnızca Google ile açılan hesa
 ## Yol haritası
 
 Gerçek işletme verileri, doğrulanmış hesaplar ve işletme fotoğrafları sonraki çalışmalar için değerlendirilebilir.
+
+### Kasada kupon kullanımı
+
+İşletme panelinden bir kampanya yayınlayın. Örnek verilerde kasiyer hesabı olmadığı için
+kupon işlemleri yalnızca işletmelerin oluşturduğu kampanyalarda görünür.
+İkinci bir tarayıcı oturumunda müşteri hesabıyla kampanyada **Kullan** seçin.
+Kod 15 dakika geçerlidir. Tekrar açınca aynı geçerli kod gösterilir.
+
+Panel → Özet → **Kupon doğrula** ekranında kodu yazın veya desteklenen HTTPS/localhost
+tarayıcılarında QR okutun. Müşteri kendi ekranında onayladıktan sonra işletme
+**Kullanıldı olarak işaretle** ile işlemi tamamlar. Ekran görüntüsü tek başına yeterli olmaz.
+Kodlar sunucuya yalnızca uygulamanın kendi API'si üzerinden iletilir.
+Kullanım URL'leri kod içerdiğinden erişim günlüklerini paylaşmadan önce maskeleyin.
+
+Görüntülenme, kampanya kartının kullanım düğmesinin ekrana gelme sayısıdır.
+Kayıt sayısı mevcut kayıtları gösterir. Kod ve kullanım sayaçları ayrı tutulur.
+Son hak kod alındığında ayrılmaz, kullanım anında kesinleşir. Kişi başı sınır
+varsayılan olarak 1'dir. Toplam sınır boş bırakılabilir. Doğrulama ve kullanım
+işlemleri ayrı ayrı işletme hesabı başına dakikada 20 denemeyle sınırlıdır.
+QR üretimi için qrcode-generator 1.4.4 (MIT) yerel olarak sunulur.
