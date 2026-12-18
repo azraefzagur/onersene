@@ -466,6 +466,95 @@ textarea:focus-visible,
     background: var(--ui-surface-2);
 }
 
+.discovery-card-photo-wrap {
+    padding: 0;
+    overflow: hidden;
+}
+
+.discovery-card-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.discovery-detail-symbol.has-photo {
+    padding: 0;
+    overflow: hidden;
+}
+
+.discovery-detail-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.os-rec-photo {
+    width: 100%;
+    height: 132px;
+    object-fit: cover;
+    border-radius: 10px;
+    margin-bottom: 8px;
+    display: block;
+}
+
+.os-photo-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 10px;
+}
+
+.os-photo-gallery img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: 10px;
+    border: 1px solid var(--ui-border);
+    display: block;
+}
+
+.os-photo-controls {
+    margin-bottom: 12px;
+}
+
+.os-file-button {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.os-photo-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.os-photo-card {
+    margin: 0;
+    border: 1px solid var(--ui-border);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--ui-surface);
+}
+
+.os-photo-card img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    display: block;
+}
+
+.os-photo-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+}
+
 /* ---------- Kampanya: turuncu yalnızca burada ---------- */
 .os-campaign-chip {
     display: inline-flex;

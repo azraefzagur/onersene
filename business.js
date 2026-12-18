@@ -294,6 +294,7 @@
                 ${extras.openingHours ? `<p><strong>Çalışma saatleri:</strong> ${escapeHtml(extras.openingHours)}</p>` : ""}
                 ${extras.phone ? `<p><strong>Telefon:</strong> <a href="tel:${escapeHtml(extras.phone.replace(/\s/g, ""))}">${escapeHtml(extras.phone)}</a></p>` : ""}
                 ${chips(extras.amenityLabels)}
+                ${(extras.photos || []).length > 1 ? `<section class="os-detail-block"><h2>Fotoğraflar</h2><div class="os-photo-gallery">${extras.photos.map(photo => `<img src="${escapeHtml(photo.url)}" alt="İşletme fotoğrafı" loading="lazy">`).join("")}</div></section>` : ""}
                 ${extras.campaigns.length ? `<section class="os-detail-block"><h2>Kampanyalar</h2><div class="os-campaign-grid">${extras.campaigns.map(c => campaignCard(c)).join("")}</div></section>` : ""}
                 ${menuHtml(extras.menu)}`;
             loadSavedCampaigns(container);
@@ -316,6 +317,7 @@
         return `<article class="os-rec-card">
             <span class="os-rec-rank" aria-hidden="true">${index + 1}</span>
             <div>
+                ${business.coverPhoto ? `<img class="os-rec-photo" src="${escapeHtml(business.coverPhoto)}" alt="${escapeHtml(business.name)}" loading="lazy">` : ""}
                 <h3>${escapeHtml(business.name)}</h3>
                 <p class="os-rec-meta">${escapeHtml(business.categoryName)} · ${formatDistance(item.distanceKm)}${business.rating ? ` · ${icon("star", { size: 14 })} ${escapeHtml(business.rating)}` : ""}</p>
                 ${item.campaigns.map(c => `<span class="os-campaign-chip">${icon("percent", { size: 14 })}${escapeHtml(c.title)}</span>`).join("")}
@@ -606,15 +608,91 @@
         return leave;
     }
 
+    const ALLOWED_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+    const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+
+    function photosSection(photos) {
+        const hasCover = photos.some(photo => photo.isCover);
+        const full = photos.length >= 5;
+        return `<section class="panel os-section os-photo-manager" data-photo-manager>
+            <div class="os-section-head">
+                <h2>Fotoğraflar</h2>
+                <span class="os-muted">${photos.length}/5</span>
+            </div>
+            <p class="os-muted">Kapak fotoğrafın keşif listesinde, işletme detayında ve öneri kartlarında görünür. JPEG, PNG veya WebP · en fazla 2 MB.</p>
+            <div class="os-row os-photo-controls">
+                <label class="primary-button os-file-button${full && !hasCover ? " is-disabled" : ""}">
+                    <span>${hasCover ? "Kapak fotoğrafını değiştir" : "Kapak fotoğrafı yükle"}</span>
+                    <input type="file" accept="image/jpeg,image/png,image/webp" data-photo-upload="${hasCover ? "replaceCover" : "cover"}" hidden>
+                </label>
+                ${photos.length > 0 && !full ? `<label class="outline-button os-file-button">
+                    <span>Ek fotoğraf ekle</span>
+                    <input type="file" accept="image/jpeg,image/png,image/webp" data-photo-upload="extra" hidden>
+                </label>` : ""}
+            </div>
+            <p class="os-form-error" data-photo-error role="alert" hidden></p>
+            ${photos.length ? `<div class="os-photo-grid">${photos.map(photo => `
+                <figure class="os-photo-card">
+                    <img src="${escapeHtml(photo.url)}" alt="${photo.isCover ? "Kapak fotoğrafı" : "İşletme fotoğrafı"}" loading="lazy">
+                    <figcaption class="os-photo-actions">
+                        ${photo.isCover ? `<span class="os-status os-status-live">Kapak</span>`
+                            : `<button type="button" class="outline-button os-small" data-set-cover-photo="${photo.id}">Kapak yap</button>`}
+                        <button type="button" class="outline-button os-small os-danger" data-delete-photo="${photo.id}">Sil</button>
+                    </figcaption>
+                </figure>`).join("")}</div>` : `<p class="os-muted">Henüz fotoğraf yüklemedin. Fotoğraf yokken kategori simgesi gösterilir.</p>`}
+        </section>`;
+    }
+
+    async function uploadPhoto(input) {
+        const file = input.files?.[0];
+        if (!file) return;
+        const mode = input.dataset.photoUpload;
+        const errorBox = document.querySelector("[data-photo-error]");
+        const setError = message => {
+            if (!errorBox) return;
+            errorBox.textContent = message || "";
+            errorBox.hidden = !message;
+        };
+        setError("");
+        if (!ALLOWED_PHOTO_TYPES.has(file.type)) {
+            input.value = "";
+            return setError("Yalnızca JPEG, PNG veya WebP fotoğraf yüklenebilir.");
+        }
+        if (file.size > MAX_PHOTO_BYTES) {
+            input.value = "";
+            return setError("Fotoğraf en fazla 2 MB olabilir.");
+        }
+        const query = mode === "replaceCover" ? "?replaceCover=1" : mode === "cover" ? "?cover=1" : "";
+        input.disabled = true;
+        try {
+            const response = await fetch("/api/my/photos" + query, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": file.type, "X-Onersene-Request": "1" },
+                body: file
+            });
+            const payload = await response.json().catch(() => null);
+            if (!response.ok) throw new Error(payload?.message || "Fotoğraf yüklenemedi.");
+            toast(mode === "extra" ? "Fotoğraf eklendi." : "Kapak fotoğrafı kaydedildi.", "success");
+            renderPanelEdit();
+        } catch (error) {
+            setError(error.message);
+        } finally {
+            input.disabled = false;
+            input.value = "";
+        }
+    }
+
     function renderPanelEdit() {
         const request = begin();
         if (!requireOwner("summary")) return leave;
         loading("summary");
-        Promise.all([referenceData(), api("/api/my/business")]).then(([, data]) => {
+        Promise.all([referenceData(), api("/api/my/business"), api("/api/my/photos").catch(() => [])]).then(([, data, photos]) => {
             if (request !== state.request) return;
             if (!data.business) return navigate("/panel");
             page(`<a href="/panel" data-nav class="outline-button">${icon("arrow-left", { size: 18 })}Özete dön</a>
                 <header class="os-page-head"><span class="discovery-eyebrow">İşletme paneli</span><h1>Bilgileri düzenle</h1></header>
+                ${photosSection(Array.isArray(photos) ? photos : [])}
                 <section class="panel os-section">${businessForm(data.business)}</section>`, "summary");
             initPicker(document.querySelector("[data-business-form=business]"));
         }).catch(error => {
@@ -850,6 +928,26 @@
                 renderPanelMenu();
             });
         }
+        if ("setCoverPhoto" in data) {
+            api(`/api/my/photos/${data.setCoverPhoto}`, "PUT", { isCover: true })
+                .then(() => {
+                    toast("Kapak fotoğrafı güncellendi.", "success");
+                    renderPanelEdit();
+                })
+                .catch(error => toast(error.message, "error"));
+            return;
+        }
+        if ("deletePhoto" in data) {
+            return confirmAndRun("Bu fotoğraf silinsin mi?", async () => {
+                await api(`/api/my/photos/${data.deletePhoto}`, "DELETE");
+                toast("Fotoğraf silindi.");
+                renderPanelEdit();
+            });
+        }
+    });
+
+    document.addEventListener("change", event => {
+        if (event.target.matches("[data-photo-upload]")) uploadPhoto(event.target);
     });
 
     window.OnerseneBusiness = {

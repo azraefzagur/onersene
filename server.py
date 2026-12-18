@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -10,9 +11,12 @@ from urllib.parse import parse_qs, urlparse
 import account_api
 import business_api
 import catalog
+import storage
 
 ROOT = Path(__file__).resolve().parent
 PORT = int(os.environ.get("PORT", "5050"))
+UPLOAD_PATH = re.compile(r"/uploads/([A-Za-z0-9_-]{16,64}\.(?:jpg|png|webp))")
+UPLOAD_TYPES = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
 
 CATEGORIES = catalog.CATEGORIES
 CITIES = catalog.CITIES
@@ -115,6 +119,21 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/auth/me"):
                 return self.send_json(401, {"message": "Oturum açılmadı"})
             return self.send_json(404, {"message": "Bu API demo sunucusunda bulunmuyor"})
+
+        upload_match = UPLOAD_PATH.fullmatch(path)
+        if upload_match:
+            file_path = storage.uploads_dir() / upload_match[1]
+            if not file_path.is_file():
+                return self.send_json(404, {"message": "Dosya bulunamadı"})
+            body = file_path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", UPLOAD_TYPES[file_path.suffix])
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body)
+            return
 
         public_files = {"/discovery.js", "/discovery-map.js", "/style.css", "/index.html", "/brand-logo-light.png", "/brand-logo-dark.png", "/saved-store.js", "/account.js", "/feedback.js", "/business.js", "/app.css", "/icons.js", "/ui.css"}
         spa_routes = {"/", "/auth", "/categories", "/campaigns", "/business-detail", "/profile", "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns", "/menu", "/privacy", "/panel", "/panel/edit", "/panel/campaigns", "/panel/menu"}

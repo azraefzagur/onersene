@@ -50,7 +50,18 @@ def is_owned(business_id):
 
 # ---------- rows ----------
 
-def business_from_row(row):
+def photo_from_row(row):
+    return {
+        "id": row["id"],
+        "businessId": row["business_id"],
+        "url": f"/uploads/{row['filename']}",
+        "mimeType": row["mime_type"],
+        "isCover": bool(row["is_cover"]),
+        "createdAt": row["created_at"],
+    }
+
+
+def business_from_row(row, cover_photo=None):
     return {
         "id": row["id"],
         "name": row["name"],
@@ -64,6 +75,7 @@ def business_from_row(row):
         "amenities": json.loads(row["amenities"]),
         "phone": row["phone"],
         "openingHours": row["opening_hours"],
+        "coverPhoto": cover_photo,
     }
 
 
@@ -110,11 +122,38 @@ def demo_campaigns(today=None):
     ]
 
 
+def cover_photo_for(db, business_id):
+    row = db.execute(
+        "SELECT filename FROM business_photos WHERE business_id = ? ORDER BY is_cover DESC, id ASC LIMIT 1",
+        (business_id,),
+    ).fetchone()
+    return f"/uploads/{row['filename']}" if row else None
+
+
+def photos_for(business_id):
+    if not is_owned(business_id) or not database_exists():
+        return []
+    with connect() as db:
+        rows = db.execute(
+            "SELECT * FROM business_photos WHERE business_id = ? ORDER BY is_cover DESC, id ASC",
+            (business_id,),
+        )
+        return [photo_from_row(row) for row in rows]
+
+
 def owner_businesses():
     if not database_exists():
         return []
     with connect() as db:
-        return [business_from_row(row) for row in db.execute("SELECT * FROM businesses ORDER BY id")]
+        covers = {}
+        for row in db.execute(
+            "SELECT business_id, filename FROM business_photos ORDER BY is_cover DESC, id ASC"
+        ):
+            covers.setdefault(row["business_id"], f"/uploads/{row['filename']}")
+        return [
+            business_from_row(row, covers.get(row["id"]))
+            for row in db.execute("SELECT * FROM businesses ORDER BY id")
+        ]
 
 
 def all_businesses():

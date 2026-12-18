@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import secrets
 import traceback
 from datetime import date
 
@@ -11,11 +12,19 @@ import catalog
 import google_auth
 from account_api import ApiError, NO_SESSION, read_body, send
 from recommend import ClaudeRecommender, recommend
-from storage import connect, timestamp, utc_now
+from storage import connect, timestamp, uploads_dir, utc_now
 
 EXTRAS = re.compile(r"/api/businesses/([1-9][0-9]{0,18})/extras")
 SAVED_CAMPAIGN = re.compile(r"/api/me/saved-campaigns/(-?[1-9][0-9]{0,17})")
 MY_ITEM = re.compile(r"/api/my/(campaigns|menu)/([1-9][0-9]{0,18})")
+MY_PHOTO = re.compile(r"/api/my/photos/([1-9][0-9]{0,18})")
+MAX_PHOTO_BYTES = 2 * 1024 * 1024
+MAX_PHOTOS_PER_BUSINESS = 5
+PHOTO_TYPES = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+}
 claude = ClaudeRecommender()
 ai_requests = auth.RateLimit(int(os.environ.get("AI_REQUESTS_PER_HOUR", "30")), 3600)
 
@@ -25,6 +34,7 @@ ROUTES = {
     ("GET", "/api/my/dashboard"), ("GET", "/api/my/business"), ("POST", "/api/my/business"),
     ("PUT", "/api/my/business"), ("GET", "/api/my/campaigns"), ("POST", "/api/my/campaigns"),
     ("GET", "/api/my/menu"), ("POST", "/api/my/menu"), ("POST", "/api/ai/recommend"),
+    ("GET", "/api/my/photos"), ("POST", "/api/my/photos"),
 }
 
 
@@ -157,6 +167,7 @@ def extras(handler, business_id, query):
         "openingHours": business.get("openingHours", ""),
         "campaigns": catalog.active_campaigns(business_id),
         "menu": catalog.menu_for(business_id),
+        "photos": catalog.photos_for(business_id),
     }
 
 
@@ -204,7 +215,7 @@ def owned_business(db, user, required=True):
 
 
 def dashboard(db, row):
-    business = catalog.business_from_row(row)
+    business = catalog.business_from_row(row, catalog.cover_photo_for(db, row["id"]))
     today = date.today()
     campaigns = [catalog.campaign_from_row(item) for item in db.execute(
         "SELECT * FROM campaigns WHERE business_id = ? ORDER BY starts_on DESC, id DESC", (row["id"],))]
@@ -246,7 +257,7 @@ def my_business(handler, method):
             db.execute("BEGIN IMMEDIATE")
         row = owned_business(db, user, required=False)
         if method == "GET":
-            return 200, {"business": catalog.business_from_row(row) if row else None}
+            return 200, {"business": catalog.business_from_row(row, catalog.cover_photo_for(db, row["id"])) if row else None}
         fields = business_fields(body)
         if method == "POST":
             if row:
@@ -265,7 +276,119 @@ def my_business(handler, method):
                        (*fields.values(), business_id))
             status = 200
         saved = db.execute("SELECT * FROM businesses WHERE id = ?", (business_id,)).fetchone()
-        return status, {"business": catalog.business_from_row(saved)}
+        return status, {"business": catalog.business_from_row(saved, catalog.cover_photo_for(db, business_id))}
+
+
+def detect_image_mime(raw):
+    if raw.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def read_photo_bytes(handler):
+    length_text = handler.headers.get("Content-Length", "0")
+    if not re.fullmatch(r"[0-9]+", length_text):
+        raise ApiError(400, "Geçersiz istek uzunluğu", "photo")
+    length = int(length_text)
+    if length == 0:
+        raise ApiError(400, "Fotoğraf dosyası boş olamaz", "photo")
+    if length > MAX_PHOTO_BYTES:
+        raise ApiError(413, "Fotoğraf en fazla 2 MB olabilir", "photo")
+    return handler.rfile.read(length)
+
+
+def my_photos(handler, method, query, photo_id=None):
+    raw = read_photo_bytes(handler) if method == "POST" else None
+    body = read_body(handler, required=True) if method == "PUT" else None
+    user = owner(handler)
+    if method == "POST":
+        declared = handler.headers.get_content_type()
+        if declared not in PHOTO_TYPES:
+            raise ApiError(415, "Yalnızca JPEG, PNG veya WebP fotoğraf yüklenebilir", "photo")
+        detected = detect_image_mime(raw)
+        if detected != declared:
+            raise ApiError(400, "Geçersiz veya bozuk görsel dosyası", "photo")
+        make_cover = (query.get("cover") or ["0"])[0] == "1"
+        replace_cover = (query.get("replaceCover") or ["0"])[0] == "1"
+        ext = PHOTO_TYPES[detected]
+        filename = f"{secrets.token_urlsafe(24)}{ext}"
+        target_dir = uploads_dir()
+        with connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            business_id = owned_business(db, user)["id"]
+            existing = db.execute(
+                "SELECT id, filename, is_cover FROM business_photos WHERE business_id = ? ORDER BY is_cover DESC, id ASC",
+                (business_id,),
+            ).fetchall()
+            old_cover_filename = None
+            if replace_cover and existing:
+                old_cover = next((r for r in existing if r["is_cover"]), existing[0])
+                old_cover_filename = old_cover["filename"]
+                make_cover = True
+            elif len(existing) >= MAX_PHOTOS_PER_BUSINESS:
+                raise ApiError(400, f"En fazla {MAX_PHOTOS_PER_BUSINESS} fotoğraf yükleyebilirsin", "photo")
+            if not existing:
+                make_cover = True
+            target_dir.mkdir(parents=True, exist_ok=True)
+            file_path = target_dir / filename
+            file_path.write_bytes(raw)
+            try:
+                if replace_cover and old_cover_filename:
+                    db.execute("DELETE FROM business_photos WHERE id = ?", (old_cover["id"],))
+                if make_cover:
+                    db.execute("UPDATE business_photos SET is_cover = 0 WHERE business_id = ?", (business_id,))
+                new_id = db.execute(
+                    """INSERT INTO business_photos (business_id, filename, mime_type, is_cover, created_at)
+                       VALUES (?, ?, ?, ?, ?)""",
+                    (business_id, filename, detected, 1 if make_cover else 0, timestamp(utc_now())),
+                ).lastrowid
+                row = db.execute("SELECT * FROM business_photos WHERE id = ?", (new_id,)).fetchone()
+            except Exception:
+                file_path.unlink(missing_ok=True)
+                raise
+        if old_cover_filename:
+            (target_dir / old_cover_filename).unlink(missing_ok=True)
+        return 201, catalog.photo_from_row(row)
+
+    with connect() as db:
+        if method != "GET":
+            db.execute("BEGIN IMMEDIATE")
+        business_id = owned_business(db, user)["id"]
+        if method == "GET":
+            rows = db.execute(
+                "SELECT * FROM business_photos WHERE business_id = ? ORDER BY is_cover DESC, id ASC",
+                (business_id,),
+            )
+            return 200, [catalog.photo_from_row(row) for row in rows]
+        row = db.execute(
+            "SELECT * FROM business_photos WHERE id = ? AND business_id = ?",
+            (photo_id, business_id),
+        ).fetchone()
+        if not row:
+            raise ApiError(404, "Fotoğraf bulunamadı")
+        if method == "PUT":
+            if body.get("isCover") is not True:
+                raise ApiError(400, "Geçersiz fotoğraf güncellemesi", "isCover")
+            db.execute("UPDATE business_photos SET is_cover = 0 WHERE business_id = ?", (business_id,))
+            db.execute("UPDATE business_photos SET is_cover = 1 WHERE id = ?", (photo_id,))
+            updated = db.execute("SELECT * FROM business_photos WHERE id = ?", (photo_id,)).fetchone()
+            return 200, catalog.photo_from_row(updated)
+        filename = row["filename"]
+        was_cover = bool(row["is_cover"])
+        db.execute("DELETE FROM business_photos WHERE id = ?", (photo_id,))
+        if was_cover:
+            next_row = db.execute(
+                "SELECT id FROM business_photos WHERE business_id = ? ORDER BY id ASC LIMIT 1",
+                (business_id,),
+            ).fetchone()
+            if next_row:
+                db.execute("UPDATE business_photos SET is_cover = 1 WHERE id = ?", (next_row["id"],))
+    (uploads_dir() / filename).unlink(missing_ok=True)
+    return 204, None
 
 
 def my_items(handler, method, resource, item_id=None):
@@ -355,19 +478,25 @@ def respond(handler, method, path, query):
         return my_business(handler, method)
     if path in ("/api/my/campaigns", "/api/my/menu"):
         return my_items(handler, method, path.rsplit("/", 1)[1])
+    if path == "/api/my/photos":
+        return my_photos(handler, method, query)
+    photo = MY_PHOTO.fullmatch(path)
+    if photo:
+        return my_photos(handler, method, query, int(photo[1]))
     item = MY_ITEM.fullmatch(path)
     return my_items(handler, method, item[1], int(item[2]))
 
 
 def dispatch(handler, path, query):
     method = handler.command
-    item = (MY_ITEM.fullmatch(path) or SAVED_CAMPAIGN.fullmatch(path)) if method in ("PUT", "DELETE") else None
+    item = (MY_ITEM.fullmatch(path) or MY_PHOTO.fullmatch(path) or SAVED_CAMPAIGN.fullmatch(path)) if method in ("PUT", "DELETE") else None
     extras_route = method == "GET" and EXTRAS.fullmatch(path)
     if (method, path) not in ROUTES and not item and not extras_route:
         return False
     try:
         if method != "GET" and handler.headers.get("X-Onersene-Request") != "1":
-            read_body(handler, required=False)
+            if path != "/api/my/photos":
+                read_body(handler, required=False)
             raise ApiError(403, "İstek doğrulanamadı")
         status, body = respond(handler, method, path, query)
         send(handler, status, body)
