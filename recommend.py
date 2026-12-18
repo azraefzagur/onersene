@@ -21,6 +21,7 @@ log = logging.getLogger("onersene.ai")
 ANKARA_CENTER = (39.924, 32.8458)
 MAX_CANDIDATES = 8
 RECOMMENDATION_COUNT = 3
+UNRATED_NEUTRAL_RATING = 3.5
 MAX_HISTORY_TURNS = 6
 MAX_HISTORY_MESSAGE = 300
 MODEL = "claude-opus-5-5"
@@ -335,7 +336,8 @@ def rank(businesses, campaigns_by_business, origin, amenities, campaign_bias,
         matched = [key for key in amenities if key in business.get("amenities", [])]
         amenity_score = len(matched) / len(amenities) if amenities else 0.5
         campaigns = campaigns_by_business.get(business["id"], [])
-        rating = (business["rating"] or 3.5) / 5
+        is_unrated = business.get("rating") is None
+        rating = (UNRATED_NEUTRAL_RATING if is_unrated else business["rating"]) / 5
         score = proximity_weight * proximity + 0.3 * amenity_score + campaign_weight * (1 if campaigns else 0) + rating_weight * rating
         if avoid_previous and business["id"] in previous:
             score -= 0.35
@@ -352,6 +354,7 @@ def rank(businesses, campaigns_by_business, origin, amenities, campaign_bias,
             "campaigns": campaigns,
             "preferenceReasons": pref_reasons,
             "historyReasons": hist_reasons,
+            "isNew": is_unrated,
             "score": round(score, 4),
         })
     ranked.sort(key=lambda item: (-item["score"], item["distanceKm"], item["business"]["id"]))
@@ -374,6 +377,8 @@ def rule_reason(candidate):
         parts.extend(candidate["preferenceReasons"])
     if candidate.get("historyReasons"):
         parts.append(candidate["historyReasons"][0])
+    if candidate["business"].get("rating") is None:
+        parts.append("yeni işletme (henüz puanlanmadı)")
     if not parts:
         description = (candidate["business"].get("description") or "").strip()
         if description:
@@ -388,6 +393,7 @@ Sana yalnızca uygun aday işletmeler JSON olarak veriliyor. Kurallar:
 - Yalnızca aday listesindeki işletmeleri öner; listede olmayan bir işletme, kampanya veya özellik uydurma.
 - Tam olarak 3 farklı işletme seç (aday 3'ten azsa hepsini). Sıralama en iyi öneriden başlasın.
 - Seçerken kullanıcının isteğine uygunluğu, yakınlığı (distanceKm), aktif kampanyaları ve fiziki şartları (amenities) birlikte değerlendir.
+- "yeniIsletme": true olan işletmelerin henüz puanı yoktur; bunları düşük puanlı gibi cezalandırma, yakınlık ve kampanya/olanaklara göre adil değerlendir.
 - Her öneri için 1-2 cümlelik, somut bir Türkçe gerekçe yaz: varsa kampanyayı ve isteğe uyan fiziki şartları an; kart üstünde zaten gösterilen mesafe ve puan sayılarını tekrarlama.
 - "konusmaGecmisi" verildiyse önceki soru ve önerileri dikkate alarak takip sorusunu tutarlı biçimde yanıtla.
 - Kullanıcı tercihleri verilmişse yumuşak bir yönlendirme olarak değerlendir; kullanıcının mesajındaki açık isteği her zaman öncelikli tut ve tercihine uyan yerlerde gerekçede bunu kısaca belirt.
@@ -457,6 +463,7 @@ class ClaudeRecommender:
                     "aciklama": c["business"]["description"],
                     "adres": c["business"]["address"],
                     "puan": c["business"]["rating"],
+                    "yeniIsletme": c["business"]["rating"] is None,
                     "distanceKm": c["distanceKm"],
                     "amenities": [catalog.AMENITIES[key] for key in c["business"].get("amenities", []) if key in catalog.AMENITIES],
                     "istekleUyanOzellikler": [catalog.AMENITIES[key] for key in c["matchedAmenities"]],

@@ -662,6 +662,20 @@ textarea:focus-visible,
     gap: 8px;
 }
 
+.discovery-include-new {
+    margin-top: 8px;
+    font-size: 0.88rem;
+}
+
+.discovery-group-heading {
+    grid-column: 1 / -1;
+    margin: 12px 0 4px;
+    padding-top: 12px;
+    border-top: 1px solid var(--ui-border);
+    font-size: 0.95rem;
+    color: var(--ui-muted);
+}
+
 /* ---------- Kampanya: turuncu yalnızca burada ---------- */
 .os-campaign-chip {
     display: inline-flex;
