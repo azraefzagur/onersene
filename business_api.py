@@ -10,6 +10,7 @@ from flask import Blueprint, request
 
 import auth
 import catalog
+import feedback_api
 import geocoder
 import google_auth
 from account_api import ApiError, NO_SESSION, empty_response, get_preferences, json_response, read_body
@@ -434,10 +435,15 @@ def ai_recommend():
         latitude = longitude = None
     history = body.get("history")
     preferences = None
+    user_history = None
     if user and catalog.database_exists():
         with connect() as db:
             preferences = get_preferences(db, user["id"])
-    result = recommend(message, latitude, longitude, claude, history=history, preferences=preferences)
+            user_history = feedback_api.recommendation_history(db, user["id"])
+    result = recommend(
+        message, latitude, longitude, claude,
+        history=history, preferences=preferences, user_history=user_history,
+    )
     catalog.record([item["business"]["id"] for item in result["recommendations"]], "recommended")
     return json_response(result)
 

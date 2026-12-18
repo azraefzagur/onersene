@@ -71,6 +71,18 @@ BUDGET_LABELS = {"low": "düşük", "mid": "orta", "high": "yüksek"}
 AMBIENCE_LABELS = {"quiet": "sessiz ortam", "lively": "canlı ortam"}
 DIET_LABELS = {"vegan": "vegan", "vegetarian": "vejetaryen", "gluten_free": "glutensiz"}
 
+# Testable history ranking weights for feedback & hidden places (#44).
+LIKE_BONUS = 0.08
+DISLIKE_PENALTY = 0.28
+REASON_SIMILARITY_BONUS = 0.06
+EXPENSIVE_PRICE_PENALTY = 0.08
+NON_TASTE_DISLIKE_REASONS = frozenset({"closed", "wrong_info"})
+POSITIVE_REASON_AMENITIES = {
+    "quiet": (frozenset({"quiet"}), "daha önce beğendiğin sessiz mekânlara benziyor"),
+    "work_friendly": (frozenset({"wifi", "outlets"}), "daha önce beğendiğin çalışmaya uygun mekânlara benziyor"),
+    "view": (frozenset({"sea_view"}), "daha önce beğendiğin manzaralı mekânlara benziyor"),
+}
+
 
 def fold(text):
     folded = unicodedata.normalize("NFKD", str(text).casefold().replace("ı", "i"))
@@ -270,9 +282,47 @@ def distance_km(lat1, lng1, lat2, lng2):
     return 2 * radius * math.asin(math.sqrt(a))
 
 
+def history_adjustment(business, user_history, price_level=None):
+    """Compute ranking delta and reason hints from a user's feedback history."""
+    if not user_history:
+        return 0.0, []
+    delta = 0.0
+    reasons = []
+    bid = business["id"]
+    feedback_map = user_history.get("feedback") or {}
+    entry = feedback_map.get(bid)
+    if entry:
+        value = entry.get("value")
+        entry_reasons = set(entry.get("reasons") or [])
+        if value == 1:
+            delta += LIKE_BONUS
+            reasons.append("daha önce beğendiğin bir mekân")
+        elif value == -1:
+            # Factual issues ('closed', 'wrong_info') do not reflect taste; skip extra penalty.
+            if not (entry_reasons and entry_reasons <= NON_TASTE_DISLIKE_REASONS):
+                delta -= DISLIKE_PENALTY
+
+    # Reflect positive feedback reasons onto similar businesses.
+    pos_reasons = set(user_history.get("positiveReasons") or [])
+    biz_amenities = set(business.get("amenities") or [])
+    for code, (matching_amenities, label) in POSITIVE_REASON_AMENITIES.items():
+        if code in pos_reasons and (biz_amenities & matching_amenities):
+            delta += REASON_SIMILARITY_BONUS
+            if not (entry and entry.get("value") == -1):
+                reasons.append(label)
+
+    # Penalize expensive venues slightly if user previously complained about high prices.
+    neg_reasons = set(user_history.get("negativeReasons") or [])
+    if "expensive" in neg_reasons and price_level == "high":
+        delta -= EXPENSIVE_PRICE_PENALTY
+
+    return delta, reasons
+
+
 def rank(businesses, campaigns_by_business, origin, amenities, campaign_bias,
          closer_bias=False, rating_bias=False, previous_ids=None, avoid_previous=False,
-         preferences=None, price_levels=None, budget_override=None, ambience_override=None):
+         preferences=None, price_levels=None, budget_override=None, ambience_override=None,
+         user_history=None):
     ranked = []
     proximity_weight = 0.65 if closer_bias else 0.4
     campaign_weight = 0.45 if campaign_bias else 0.2
@@ -293,12 +343,15 @@ def rank(businesses, campaigns_by_business, origin, amenities, campaign_bias,
             business, preferences, levels.get(business["id"]), budget_override, ambience_override
         )
         score += pref_delta
+        hist_delta, hist_reasons = history_adjustment(business, user_history, levels.get(business["id"]))
+        score += hist_delta
         ranked.append({
             "business": business,
             "distanceKm": round(km, 2),
             "matchedAmenities": matched,
             "campaigns": campaigns,
             "preferenceReasons": pref_reasons,
+            "historyReasons": hist_reasons,
             "score": round(score, 4),
         })
     ranked.sort(key=lambda item: (-item["score"], item["distanceKm"], item["business"]["id"]))
@@ -319,6 +372,8 @@ def rule_reason(candidate):
         parts.append(f"aktif kampanya ({discount})" if discount else "aktif kampanyası var")
     if candidate.get("preferenceReasons"):
         parts.extend(candidate["preferenceReasons"])
+    if candidate.get("historyReasons"):
+        parts.append(candidate["historyReasons"][0])
     if not parts:
         description = (candidate["business"].get("description") or "").strip()
         if description:
@@ -409,6 +464,7 @@ class ClaudeRecommender:
                         {"baslik": k["title"], "aciklama": k["description"], "indirim": k["discountText"], "bitis": k["endsOn"]}
                         for k in c["campaigns"]
                     ],
+                    **({"gecmisUyumu": c["historyReasons"]} if c.get("historyReasons") else {}),
                 }
                 for c in candidates
             ],
@@ -452,7 +508,9 @@ class ClaudeRecommender:
             return None
 
 
-def recommend(message, latitude=None, longitude=None, claude=None, history=None, preferences=None):
+def recommend(message, latitude=None, longitude=None, claude=None, history=None, preferences=None, user_history=None):
+    if user_history is None and isinstance(history, dict):
+        user_history, history = history, None
     clean_history = sanitize_history(history)
     category, amenities, is_followup = resolve_context(message, clean_history, catalog.CATEGORIES)
     campaign_bias = wants_campaign(message)
@@ -471,11 +529,18 @@ def recommend(message, latitude=None, longitude=None, claude=None, history=None,
     businesses = catalog.all_businesses()
     if category:
         businesses = [b for b in businesses if b["categoryId"] == category["id"]]
+    hidden_ids = set(user_history.get("hidden") or ()) if user_history else set()
+    if hidden_ids:
+        businesses = [b for b in businesses if b["id"] not in hidden_ids]
     campaigns_by_business = {}
     for campaign in catalog.active_campaigns():
         campaigns_by_business.setdefault(campaign["businessId"], []).append(campaign)
 
-    needs_prices = bool((preferences and preferences.get("budget")) or budget_override)
+    needs_prices = bool(
+        (preferences and preferences.get("budget"))
+        or budget_override
+        or (user_history and "expensive" in (user_history.get("negativeReasons") or ()))
+    )
     price_levels = catalog.price_levels_for([b["id"] for b in businesses]) if needs_prices else {}
 
     candidates = rank(
@@ -484,6 +549,7 @@ def recommend(message, latitude=None, longitude=None, claude=None, history=None,
         previous_ids=previous_ids, avoid_previous=avoid_previous,
         preferences=preferences, price_levels=price_levels,
         budget_override=budget_override, ambience_override=ambience_override,
+        user_history=user_history,
     )[:MAX_CANDIDATES]
     by_id = {c["business"]["id"]: c for c in candidates}
 
