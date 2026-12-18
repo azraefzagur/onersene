@@ -175,6 +175,7 @@
         if (!user || (!profile && !root.querySelector("[data-save-campaign]"))) return;
         try {
             const items = await api(savedPath);
+            if (profile) await referenceData().catch(() => {}); // kategori simgeleri için
             if (!root.isConnected || user !== store.currentUser()) return;
             if (profile) {
                 root.innerHTML = items.length
