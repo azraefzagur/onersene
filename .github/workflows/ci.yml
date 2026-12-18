@@ -5,8 +5,10 @@
 #   node --check discovery.js
 #   node --check discovery-map.js
 #   node --check business.js
-#   node --check app.js
-#   node --check i18n.js
+#   node --check saved-store.js
+#   node --check account.js
+#   node --check lists.js
+#   node --check feedback.js
 
 name: CI
 
@@ -52,10 +54,12 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Check active and preserved JavaScript syntax
+      - name: Check JavaScript syntax
         run: |
           node --check discovery.js
           node --check discovery-map.js
           node --check business.js
-          node --check app.js
-          node --check i18n.js
+          node --check saved-store.js
+          node --check account.js
+          node --check lists.js
+          node --check feedback.js

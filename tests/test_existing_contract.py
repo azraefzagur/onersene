@@ -70,10 +70,8 @@ GET_API_CASES = (
 BUSINESS_GET_PATHS = ("/api/campaigns", "/api/config", "/api/amenities", "/api/businesses/1/extras")
 
 PUBLIC_FILES = {
-    "/app.js": "application/javascript; charset=utf-8",
     "/discovery.js": "application/javascript; charset=utf-8",
     "/discovery-map.js": "application/javascript; charset=utf-8",
-    "/i18n.js": "application/javascript; charset=utf-8",
     "/style.css": "text/css; charset=utf-8",
     "/index.html": "text/html; charset=utf-8",
     "/brand-logo-light.png": "image/png",
@@ -176,6 +174,11 @@ class ExistingContractTests(unittest.TestCase):
 
     def test_unknown_static_path(self):
         self.assert_json_response("/unknown-static-file.txt", 404, {"message": "Dosya bulunamadı"})
+
+    def test_removed_legacy_files_are_not_served(self):
+        for path in ("/app.js", "/i18n.js"):
+            with self.subTest(path=path):
+                self.assert_json_response(path, 404, {"message": "Dosya bulunamadı"})
 
     def test_import_and_get_requests_create_no_files(self):
         # Run a fresh import and use the default database path inside an isolated project.

@@ -1,4 +1,4 @@
-/* First-stage discovery UI. The later-stage screens remain in app.js for future work. */
+/* Discovery UI: map, search, detail page and routing. Business screens live in business.js. */
 (() => {
     const app = document.getElementById("app");
     const store = window.OnerseneStore;
