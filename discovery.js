@@ -345,6 +345,7 @@
     store.subscribe(refreshSavedCards);
 
     async function toggleSavedCard(button) {
+        if (!store.currentUser()) return navigate(window.OnerseneAccount.authLink());
         const id = Number(button.dataset.saveId);
         const entry = store.getSaved(id);
         if (entry && entry.status !== "want") {

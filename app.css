@@ -107,6 +107,10 @@
     display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-radius: 16px;
     background: var(--surface-primary); border: 1px solid var(--border-primary); box-shadow: var(--card-shadow);
 }
+.os-save-campaign { display: block; margin-top: 12px; }
+.os-campaign-card > div { min-width: 0; overflow-wrap: anywhere; }
+[data-profile-campaigns] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.os-rec-actions { flex-wrap: wrap; }
 .os-campaign-card h3 { margin: 0 0 4px; font-size: 1.02rem; }
 .os-campaign-card p { margin: 6px 0; color: var(--text-secondary); font-size: .92rem; }
 .os-campaign-card small { color: var(--text-muted); }
