@@ -12,7 +12,7 @@ import auth
 import catalog
 import geocoder
 import google_auth
-from account_api import ApiError, NO_SESSION, empty_response, json_response, read_body
+from account_api import ApiError, NO_SESSION, empty_response, get_preferences, json_response, read_body
 from recommend import ClaudeRecommender, recommend
 from storage import connect, timestamp, uploads_dir, utc_now
 
@@ -433,7 +433,11 @@ def ai_recommend():
     if latitude is None or longitude is None:
         latitude = longitude = None
     history = body.get("history")
-    result = recommend(message, latitude, longitude, claude, history=history)
+    preferences = None
+    if user and catalog.database_exists():
+        with connect() as db:
+            preferences = get_preferences(db, user["id"])
+    result = recommend(message, latitude, longitude, claude, history=history, preferences=preferences)
     catalog.record([item["business"]["id"] for item in result["recommendations"]], "recommended")
     return json_response(result)
 
