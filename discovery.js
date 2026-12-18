@@ -203,6 +203,7 @@
     }
 
     function amenityControls(selected) {
+        if (!state.amenities.length) return `<p class="os-muted">Bu kategoride kayıtlı olanak yok.</p>`;
         return state.amenities.map(item => `<button type="button" class="discovery-category discovery-amenity" data-amenity="${escapeHtml(item.key)}"
             aria-pressed="${selected.includes(item.key)}">${escapeHtml(item.label)}</button>`).join("");
     }
@@ -448,11 +449,13 @@
         const params = new URLSearchParams();
         if (filters.categoryId) params.set("categoryId", filters.categoryId);
         if (filters.q) params.set("q", filters.q);
+        const amenityParams = new URLSearchParams();
+        if (filters.categoryId) amenityParams.set("categoryId", filters.categoryId);
         const [categoriesResponse, businessesResponse, campaigns, amenities] = await Promise.all([
             fetch("/api/categories", { cache: "no-store" }),
             fetch("/api/businesses" + (params.size ? "?" + params : ""), { cache: "no-store" }),
             fetch("/api/campaigns", { cache: "no-store" }).then(response => response.ok ? response.json() : []).catch(() => []),
-            fetch("/api/amenities").then(response => response.ok ? response.json() : []).catch(() => [])
+            fetch("/api/amenities" + (amenityParams.size ? "?" + amenityParams : ""), { cache: "no-store" }).then(response => response.ok ? response.json() : []).catch(() => [])
         ]);
         if (!categoriesResponse.ok || !businessesResponse.ok) throw new Error("API yanıtı başarısız");
         const [categories, businesses] = await Promise.all([categoriesResponse.json(), businessesResponse.json()]);
@@ -564,6 +567,20 @@
             if (request !== state.request) return;
             applyCatalog(data);
             discoveryItems = data.businesses;
+            // Kategori değişince artık bu kategoride bulunmayan olanak seçimlerini temizle ve URL'yi güncelle.
+            const validAmenityKeys = new Set(state.amenities.map(item => item.key));
+            const prunedAmenities = filters.amenities.filter(key => validAmenityKeys.has(key));
+            if (prunedAmenities.length !== filters.amenities.length) {
+                filters.amenities = prunedAmenities;
+                history.replaceState(history.state, "", discoveryUrl({ amenities: prunedAmenities }));
+                const count = prunedAmenities.length + (filters.minRating ? 1 : 0) + (filters.sort ? 1 : 0);
+                const summary = document.querySelector(".discovery-more-filters > summary");
+                if (summary) {
+                    summary.innerHTML = `${icon("plus", { size: 16 })}Daha fazla filtre${count ? ` <span class="discovery-filter-count">${count}</span>` : ""}`;
+                }
+                const clearButton = document.querySelector("[data-clear-filters]");
+                if (clearButton) clearButton.hidden = !hasActiveFilters(filters);
+            }
             const filtered = filteredBusinesses();
             hiddenKey = filtered.filter(item => store.isHidden(item.id)).map(item => item.id).join(",");
             state.businesses = visibleBusinesses(filtered);
