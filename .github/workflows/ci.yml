@@ -67,3 +67,23 @@ jobs:
           node --check account.js
           node --check feedback.js
           node --check icons.js
+
+  e2e-tests:
+    name: Browser E2E tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies and Playwright Chromium
+        run: |
+          pip install -r requirements.txt playwright
+          playwright install --with-deps chromium
+
+      - name: Run browser E2E tests
+        run: python -m unittest discover -s tests/e2e -v
