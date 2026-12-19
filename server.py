@@ -12,6 +12,7 @@ from werkzeug.routing import BaseConverter
 from werkzeug.serving import WSGIRequestHandler, make_server as _make_wsgi_server
 
 import account_api
+import admin_api
 import business_api
 import coupons
 import catalog
@@ -34,6 +35,7 @@ PUBLIC_FILES = {
     "/brand-logo-dark.png": "image/png",
     "/saved-store.js": "application/javascript; charset=utf-8",
     "/account.js": "application/javascript; charset=utf-8",
+    "/admin.js": "application/javascript; charset=utf-8",
     "/feedback.js": "application/javascript; charset=utf-8",
     "/qrcode.js": "application/javascript; charset=utf-8",
     "/coupons.js": "application/javascript; charset=utf-8",
@@ -43,7 +45,7 @@ PUBLIC_FILES = {
     "/ui.css": "text/css; charset=utf-8",
 }
 SPA_ROUTES = {
-    "/", "/auth", "/reset-password", "/categories", "/campaigns", "/business-detail", "/profile",
+    "/", "/auth", "/reset-password", "/admin", "/categories", "/campaigns", "/business-detail", "/profile",
     "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns",
     "/menu", "/privacy", "/panel", "/panel/edit", "/panel/campaigns", "/panel/menu",
 }
@@ -135,6 +137,7 @@ def create_app():
     flask_app.register_blueprint(coupons.bp)
     flask_app.register_blueprint(business_api.bp)
     flask_app.register_blueprint(account_api.bp)
+    flask_app.register_blueprint(admin_api.bp)
     flask_app.register_blueprint(feedback_api.bp)
     flask_app.register_blueprint(privacy_api.bp)
 
@@ -317,6 +320,12 @@ def make_server(host="127.0.0.1", port=PORT, application=None):
 
 
 if __name__ == "__main__":
+    import sys
+
+    if len(sys.argv) == 3 and sys.argv[1] == "--make-admin":
+        admin_api.make_admin(sys.argv[2])
+        print(f"Yönetici yetkisi verildi: {sys.argv[2]}", flush=True)
+        sys.exit(0)
     server = make_server("127.0.0.1", PORT, app)
     print(f"Önersene yerel demo: http://127.0.0.1:{PORT}", flush=True)
     server.serve_forever()
