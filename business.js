@@ -78,7 +78,12 @@
     }
 
     function loading(active, text = "Yükleniyor…") {
-        page(`<p class="discovery-status">${escapeHtml(text)}</p>`, active);
+        page(`<div class="ui-skeleton-grid" aria-busy="true">
+            <span class="sr-only">${escapeHtml(text)}</span>
+            <div class="ui-skeleton-card" aria-hidden="true"><div class="ui-skeleton ui-skeleton-title"></div><div class="ui-skeleton ui-skeleton-text"></div><div class="ui-skeleton ui-skeleton-text short"></div></div>
+            <div class="ui-skeleton-card" aria-hidden="true"><div class="ui-skeleton ui-skeleton-title"></div><div class="ui-skeleton ui-skeleton-text"></div><div class="ui-skeleton ui-skeleton-text short"></div></div>
+            <div class="ui-skeleton-card" aria-hidden="true"><div class="ui-skeleton ui-skeleton-title"></div><div class="ui-skeleton ui-skeleton-text"></div><div class="ui-skeleton ui-skeleton-text short"></div></div>
+        </div>`, active);
     }
 
     function errorPage(active, message) {
@@ -132,17 +137,20 @@
     // ---------- campaigns shown to visitors ----------
     const savedPath = "/api/me/saved-campaigns";
 
-    function daysLeft(endsOn) {
+    function daysLeft(endsOn, now = new Date()) {
         if (!endsOn) return null;
-        const end = new Date(endsOn + "T23:59:59");
-        return Math.max(0, Math.ceil((end - Date.now()) / 86400000) - 1);
+        const today = new Intl.DateTimeFormat("sv-SE", {
+            timeZone: "Europe/Istanbul"
+        }).format(now);
+        return Math.max(0, (Date.parse(endsOn) - Date.parse(today)) / 86400000);
     }
 
     function deadline(campaign) {
         const left = daysLeft(campaign.endsOn);
         if (left === null) return { text: "Süresiz", urgent: false };
         if (left === 0) return { text: "Bugün son gün", urgent: true };
-        if (left <= 7) return { text: `Son ${left + 1} gün`, urgent: true };
+        if (left === 1) return { text: "Yarın bitiyor", urgent: true };
+        if (left <= 7) return { text: `${left} gün kaldı`, urgent: true };
         return { text: `${formatDate(campaign.endsOn)} tarihine kadar`, urgent: false };
     }
 
@@ -266,8 +274,8 @@
                         ${String(item.id) === selected ? 'aria-current="true"' : ""}>${window.OnerseneDiscovery.categoryIcon(item)}${escapeHtml(item.name)}</a>`).join("")}
                 </div>` : ""}
                 ${shown.length ? `<div class="os-campaign-grid">${shown.map(c => campaignCard(c, c.business)).join("")}</div>`
-                    : (selected ? `<div class="panel discovery-status"><p>Bu kategoride şu anda kampanya yok.</p><a class="outline-button" href="/campaigns" data-nav>Tüm kampanyalar</a></div>`
-                        : `<div class="panel discovery-status"><p>Şu anda aktif kampanya yok.</p></div>`)}`, "campaigns", "os-campaigns-page");
+                    : (selected ? `<div class="ui-empty-state"><span class="ui-empty-icon">${icon("percent", { size: 22 })}</span><strong>Bu kategoride kampanya yok</strong><p>Diğer kategorilerdeki geçerli kampanyalara göz atabilirsin.</p><a class="outline-button" href="/campaigns" data-nav>Tüm kampanyaları gör</a></div>`
+                        : `<div class="ui-empty-state"><span class="ui-empty-icon">${icon("percent", { size: 22 })}</span><strong>Şu anda aktif kampanya yok</strong><p>Yeni kampanyalar eklendiğinde burada listelenir.</p><a class="outline-button" href="/categories" data-nav>İşletmeleri keşfet</a></div>`)}`, "campaigns", "os-campaigns-page");
             loadSavedCampaigns(document.querySelector(".os-wrap"));
         }).catch(() => {
             if (request === state.request) errorPage("campaigns", "Kampanyalar yüklenemedi.");
@@ -545,40 +553,49 @@
     function businessForm(business) {
         const b = business || { name: "", categoryId: "", description: "", address: "", phone: "", openingHours: "", amenities: [], latitude: "", longitude: "" };
         return `<form data-business-form="business" class="os-form os-business-form" data-mode="${business ? "update" : "create"}">
-            <div class="os-grid-2">
-                <label>İşletme adı<input name="name" value="${escapeHtml(b.name)}" required maxlength="80"></label>
-                <label>Kategori<select name="categoryId" required>
-                    <option value="">Seç</option>
-                    ${state.categories.map(c => `<option value="${c.id}" ${c.id === b.categoryId ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}
-                </select></label>
-            </div>
-            <label>Açıklama<textarea name="description" maxlength="500" rows="3">${escapeHtml(b.description)}</textarea></label>
-            <div class="os-address-row">
-                <label>Adres<input name="address" value="${escapeHtml(b.address)}" required maxlength="200" placeholder="Mahalle, ilçe, şehir"></label>
-                <button type="button" class="outline-button os-geocode-btn" data-geocode-address>${icon("search", { size: 16 })}Haritada bul</button>
-            </div>
-            <p class="os-muted os-geocode-status" data-geocode-status aria-live="polite" hidden></p>
-            <div class="os-grid-2">
-                <label>Telefon<input name="phone" value="${escapeHtml(b.phone)}" maxlength="30" inputmode="tel"></label>
-                <label>Çalışma saatleri<input name="openingHours" value="${escapeHtml(b.openingHours)}" maxlength="100" placeholder="Örn. 08.00–22.00"></label>
-            </div>
-            <fieldset class="os-fieldset">
-                <legend>Fiziki şartlar</legend>
-                <p class="os-muted">Öneri asistanı kullanıcı isteklerini bu özelliklerle eşleştirir.</p>
-                <div class="os-checks">${state.amenities.map(a => `<label class="os-check"><input type="checkbox" name="amenities" data-list value="${a.key}" ${b.amenities.includes(a.key) ? "checked" : ""}> ${escapeHtml(a.label)}</label>`).join("")}</div>
-            </fieldset>
-            <fieldset class="os-fieldset">
-                <legend>Haritadaki konum</legend>
-                <p class="os-muted">Haritaya tıklayarak işaretçiyi işletmenin yerine koy.</p>
-                <div class="os-picker-map" id="os-picker-map"></div>
-                <div class="os-grid-2 os-coords">
-                    <label>Enlem<input name="latitude" value="${escapeHtml(b.latitude)}" inputmode="decimal" required></label>
-                    <label>Boylam<input name="longitude" value="${escapeHtml(b.longitude)}" inputmode="decimal" required></label>
+            <div class="os-business-form-grid">
+                <div class="os-form-column">
+                    <div class="os-form-card">
+                        <h2>Temel bilgiler ve iletişim</h2>
+                        <div class="os-grid-2">
+                            <label>İşletme adı<input name="name" value="${escapeHtml(b.name)}" required maxlength="80"></label>
+                            <label>Kategori<select name="categoryId" required>
+                                <option value="">Seç</option>
+                                ${state.categories.map(c => `<option value="${c.id}" ${c.id === b.categoryId ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}
+                            </select></label>
+                        </div>
+                        <label>Açıklama<textarea name="description" maxlength="500" rows="3">${escapeHtml(b.description)}</textarea></label>
+                        <div class="os-grid-2">
+                            <label>Telefon<input name="phone" value="${escapeHtml(b.phone)}" maxlength="30" inputmode="tel"></label>
+                            <label>Çalışma saatleri<input name="openingHours" value="${escapeHtml(b.openingHours)}" maxlength="100" placeholder="Örn. 08.00–22.00"></label>
+                        </div>
+                    </div>
+                    <fieldset class="os-fieldset os-form-card">
+                        <legend>Fiziki şartlar</legend>
+                        <p class="os-muted">Öneri asistanı kullanıcı isteklerini bu özelliklerle eşleştirir.</p>
+                        <div class="os-checks">${state.amenities.map(a => `<label class="os-check"><input type="checkbox" name="amenities" data-list value="${a.key}" ${b.amenities.includes(a.key) ? "checked" : ""}> ${escapeHtml(a.label)}</label>`).join("")}</div>
+                    </fieldset>
                 </div>
-                <button type="button" class="outline-button os-small" data-picker-locate>Konumumu kullan</button>
-            </fieldset>
+                <fieldset class="os-fieldset os-form-card">
+                    <legend>Adres ve haritadaki konum</legend>
+                    <div class="os-address-row">
+                        <label>Adres<input name="address" value="${escapeHtml(b.address)}" required maxlength="200" placeholder="Mahalle, ilçe, şehir"></label>
+                        <button type="button" class="outline-button os-geocode-btn" data-geocode-address>${icon("search", { size: 16 })}Haritada bul</button>
+                    </div>
+                    <p class="os-muted os-geocode-status" data-geocode-status aria-live="polite" hidden></p>
+                    <p class="os-muted">Haritaya tıklayarak işaretçiyi işletmenin yerine koy.</p>
+                    <div class="os-picker-map" id="os-picker-map"></div>
+                    <div class="os-grid-2 os-coords">
+                        <label>Enlem<input name="latitude" value="${escapeHtml(b.latitude)}" inputmode="decimal" required></label>
+                        <label>Boylam<input name="longitude" value="${escapeHtml(b.longitude)}" inputmode="decimal" required></label>
+                    </div>
+                    <button type="button" class="outline-button os-small" data-picker-locate>${icon("locate", { size: 15 })}Konumumu kullan</button>
+                </fieldset>
+            </div>
             <p class="os-form-error" role="alert" hidden></p>
-            <button class="primary-button" type="submit">${business ? "Değişiklikleri kaydet" : "İşletmeyi oluştur"}</button>
+            <div class="os-form-submit">
+                <button class="primary-button" type="submit">${business ? "Değişiklikleri kaydet" : "İşletmeyi oluştur"}</button>
+            </div>
         </form>`;
     }
 
@@ -931,7 +948,7 @@
                                 <button type="button" class="outline-button os-small" data-toggle-campaign="${c.id}">${c.isActive ? "Durdur" : "Yayına al"}</button>
                                 <button type="button" class="outline-button os-small os-danger" data-delete-campaign="${c.id}">Sil</button>
                             </div></li>`;
-                    }).join("")}</ul>` : `<p class="os-muted">Henüz kampanya yok. Yayındaki kampanyalar kullanıcıların haritasında turuncu işaretle görünür ve öneri asistanında öne çıkar.</p>`}
+                    }).join("")}</ul>` : `<div class="ui-empty-state ui-empty-compact"><span class="ui-empty-icon">${icon("percent", { size: 20 })}</span><strong>Henüz kampanya yok</strong><p>Yayındaki kampanyalar haritada turuncu işaretle görünür ve öneri asistanında öne çıkar.</p></div>`}
                 </section>`, "pcampaigns");
         }).catch(error => {
             if (request === state.request) errorPage("pcampaigns", error.message);
@@ -980,7 +997,7 @@
                                 <button type="button" class="outline-button os-small" data-edit-menu="${item.id}">Düzenle</button>
                                 <button type="button" class="outline-button os-small os-danger" data-delete-menu="${item.id}">Sil</button>
                             </div></li>`).join("")}</ul>`).join("")
-                    : `<p class="os-muted">Menün boş. Eklediğin ürünler işletme detay sayfasında görünür.</p>`}
+                    : `<div class="ui-empty-state ui-empty-compact"><span class="ui-empty-icon">${icon("book", { size: 20 })}</span><strong>Menün henüz boş</strong><p>Yukarıdaki formdan eklediğin ürünler işletme detay sayfasında görünür.</p></div>`}
                 </section>`, "pmenu");
         }).catch(error => {
             if (request === state.request) errorPage("pmenu", error.message);
