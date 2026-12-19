@@ -10,6 +10,8 @@ from flask import Blueprint, request
 
 import auth
 import catalog
+import campaign_reminders
+import feedback_api
 import geocoder
 import google_auth
 from account_api import ApiError, NO_SESSION, empty_response, get_preferences, json_response, read_body
@@ -98,8 +100,16 @@ def business_fields(body):
     }
 
 
+def coupon_limit(value):
+    if isinstance(value, str) and value.isascii() and value.isdecimal() and len(value) <= 9:
+        value = int(value)
+    if type(value) is not int or not 1 <= value <= 999999999:
+        raise ApiError(400, "Kullanım sınırı pozitif bir tam sayı olmalı")
+    return value
+
+
 def campaign_fields(body):
-    starts_on = day(body, "startsOn", "Başlangıç tarihi") or date.today().isoformat()
+    starts_on = day(body, "startsOn", "Başlangıç tarihi") or catalog.campaign_day().isoformat()
     ends_on = day(body, "endsOn", "Bitiş tarihi")
     if ends_on and ends_on < starts_on:
         raise ApiError(400, "Bitiş tarihi başlangıçtan önce olamaz", "endsOn")
@@ -107,6 +117,9 @@ def campaign_fields(body):
         "title": text(body, "title", "Kampanya başlığı", 80, required=True),
         "description": text(body, "description", "Açıklama", 500),
         "discount_text": text(body, "discountText", "İndirim etiketi", 30),
+        **({"per_user_limit": coupon_limit(body["perUserLimit"])} if "perUserLimit" in body else {}),
+        **({"total_limit": None if body["totalLimit"] in ("", None) else coupon_limit(body["totalLimit"])}
+           if "totalLimit" in body else {}),
         "starts_on": starts_on,
         "ends_on": ends_on,
         "is_active": 0 if body.get("isActive") is False else 1,
@@ -168,7 +181,7 @@ def public_campaigns():
 
 def dashboard(db, row):
     business = catalog.business_from_row(row, catalog.cover_photo_for(db, row["id"]))
-    today = date.today()
+    today = catalog.campaign_day()
     campaigns = [catalog.campaign_from_row(item) for item in db.execute(
         "SELECT * FROM campaigns WHERE business_id = ? ORDER BY starts_on DESC, id DESC", (row["id"],))]
     live = [item for item in campaigns if item["isActive"] and item["startsOn"] <= today.isoformat()
@@ -434,15 +447,27 @@ def ai_recommend():
         latitude = longitude = None
     history = body.get("history")
     preferences = None
+    user_history = None
     if user and catalog.database_exists():
         with connect() as db:
             preferences = get_preferences(db, user["id"])
-    result = recommend(message, latitude, longitude, claude, history=history, preferences=preferences)
+            user_history = feedback_api.recommendation_history(db, user["id"])
+    result = recommend(
+        message, latitude, longitude, claude,
+        history=history, preferences=preferences, user_history=user_history,
+    )
     catalog.record([item["business"]["id"] for item in result["recommendations"]], "recommended")
     return json_response(result)
 
 
 # ---------- saved campaigns routes ----------
+
+@bp.route("/me/campaign-reminders", methods=["GET", "PUT"])
+def saved_campaign_reminders():
+    uid = current_user()["id"]
+    body = read_body(required=True) if request.method == "PUT" else None
+    return json_response(campaign_reminders.handle(uid, body))
+
 
 @bp.get("/me/saved-campaigns")
 def list_saved_campaigns():

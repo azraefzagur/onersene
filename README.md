@@ -156,7 +156,25 @@ Durum değiştiren yeni uç noktalar `X-Onersene-Request: 1` başlığını ve g
 
 SQLite dosyası ihtiyaç duyulduğunda `var/onersene.db` konumunda oluşturulur. `ONERSENE_DB` farklı bir dosya seçer. Örneğin `ONERSENE_DB=/tmp/onersene-deneme.db PORT=5099 python3 server.py` ayrı bir demo veritabanı kullanır.
 
-Migrasyon 1 hesap, oturum, kayıt ve tercih tablolarını kurar. Migrasyon 2 listeleri, 3 üyelikleri ve oyları, 4 ziyaretleri, değerlendirmeleri ve gizlemeyi ekler. Migrasyon 5 hesap türünü ve Google bağlantısını (`user_accounts`), işletme sahiplerinin işletmelerini, kampanyalarını, menülerini ve günlük sayaçlarını ekler. Migrasyon 6 kayıtlı kampanyaları, Migrasyon 7 işletme fotoğraflarını (`business_photos`), Migrasyon 8 kullanıcı puan ve yorumlarını (`business_reviews`), Migrasyon 9 ise tek kullanımlık şifre sıfırlama jetonlarını (`password_reset_tokens`) ekler; değerlendirmeler 500 karakter uzunluk ve saatlik hız sınırına (`REVIEW_WRITES_PER_HOUR`, varsayılan 20) tabidir. Şifre sıfırlama e-postaları için SMTP ayarları `ONERSENE_SMTP_HOST`, `ONERSENE_SMTP_PORT` (varsayılan 587), `ONERSENE_SMTP_USER`, `ONERSENE_SMTP_PASSWORD`, `ONERSENE_SMTP_FROM`, `ONERSENE_SMTP_TLS` ve `ONERSENE_BASE_URL` ortam değişkenlerinden okunur. İşletme fotoğrafları tahmin edilemez dosya adlarıyla yerel `var/uploads` klasöründe (`ONERSENE_UPLOAD_DIR` ile değiştirilebilir) saklanır; ek paket gerektirmemek için sunucu tarafında yeniden boyutlandırma yerine katı tür (JPEG/PNG/WebP sihirli bayt kontrolü) ve 2 MB boyut sınırı uygulanır. Sahiplerin işletmeleri 1000’den başlayan kimlikler alır; örnek işletmeler, kampanyaları ve menüleri `data/demo.json` dosyasından gelir. Hesap verilerini sıfırlamak için sunucuyu durdur, gerekiyorsa veritabanını yedekle, ardından seçilen veritabanı dosyasını ve varsa yanındaki `-wal` ile `-shm` dosyalarını sil. İlk hesap isteğinde şema yeniden oluşturulur. Tarayıcı verileri Profil’den ayrıca temizlenir.
+### Yedekleme ve geri yükleme
+
+SQLite'ın çevrimiçi yedekleme API'si (`backup.py`) ile WAL kipindeyken bile tutarlı ve bütünlüğü (`PRAGMA integrity_check`) doğrulanmış yedek alınabilir:
+
+```sh
+# Yedek al (isteğe bağlı: sunucu dışı klasör veya bulut mount yolu)
+python3 backup.py backup --remote-dir /mnt/backups/onersene --keep-days 14
+
+# Mevcut yedekleri listele veya doğrula
+python3 backup.py list
+python3 backup.py verify var/backups/onersene-20261218T030000Z.db
+
+# Geri yükle (önce sunucuyu durdur; işlem öncesi otomatik emniyet yedeği alınır)
+python3 backup.py restore var/backups/onersene-20261218T030000Z.db
+```
+
+Günlük otomatik yedekleme için Linux sunucularda cron (`0 3 * * * cd /srv/onersene && ONERSENE_BACKUP_REMOTE_DIR=/mnt/backups python3 backup.py backup`), Windows'ta Görev Zamanlayıcı kullanılabilir. Şema değişiklikleri `storage.py` içindeki sürümlü `MIGRATIONS` tablosuyla ileriye dönük ve tek seferlik işlem (transaction) olarak uygulanır.
+
+Migrasyon 1 hesap, oturum, kayıt ve tercih tablolarını kurar. Migrasyon 2 listeleri, 3 üyelikleri ve oyları, 4 ziyaretleri, değerlendirmeleri ve gizlemeyi ekler. Migrasyon 5 hesap türünü ve Google bağlantısını (`user_accounts`), işletme sahiplerinin işletmelerini, kampanyalarını, menülerini ve günlük sayaçlarını ekler. Migrasyon 6 kayıtlı kampanyaları, Migrasyon 7 işletme fotoğraflarını (`business_photos`), Migrasyon 8 kullanıcı puan ve yorumlarını (`business_reviews`), Migrasyon 9 kampanya hatırlatmalarını, Migrasyon 10 kupon kullanım tablolarını (`campaign_redemptions`), Migrasyon 11 ise tek kullanımlık şifre sıfırlama jetonlarını (`password_reset_tokens`) ekler; değerlendirmeler 500 karakter uzunluk ve saatlik hız sınırına (`REVIEW_WRITES_PER_HOUR`, varsayılan 20) tabidir. Şifre sıfırlama e-postaları için SMTP ayarları `ONERSENE_SMTP_HOST`, `ONERSENE_SMTP_PORT` (varsayılan 587), `ONERSENE_SMTP_USER`, `ONERSENE_SMTP_PASSWORD`, `ONERSENE_SMTP_FROM`, `ONERSENE_SMTP_TLS` ve `ONERSENE_BASE_URL` ortam değişkenlerinden okunur. İşletme fotoğrafları tahmin edilemez dosya adlarıyla yerel `var/uploads` klasöründe (`ONERSENE_UPLOAD_DIR` ile değiştirilebilir) saklanır; ek paket gerektirmemek için sunucu tarafında yeniden boyutlandırma yerine katı tür (JPEG/PNG/WebP sihirli bayt kontrolü) ve 2 MB boyut sınırı uygulanır. Sahiplerin işletmeleri 1000’den başlayan kimlikler alır; örnek işletmeler, kampanyaları ve menüleri `data/demo.json` dosyasından gelir. Hesap verilerini sıfırlamak için sunucuyu durdur, gerekiyorsa veritabanını yedekle, ardından seçilen veritabanı dosyasını ve varsa yanındaki `-wal` ile `-shm` dosyalarını sil. İlk hesap isteğinde şema yeniden oluşturulur. Tarayıcı verileri Profil’den ayrıca temizlenir.
 
 ## Güvenlik ve gizlilik
 
@@ -186,8 +204,43 @@ Demo işletme verileri `data/demo.json` dosyasında kurgusaldır. MapLibre, Open
 
 **Adres-konum arama (Geocoding):** İşletme panelindeki "Haritada bul" özelliği sunucu üzerinden ücretsiz OpenStreetMap **Nominatim** servisini (`geocoder.py`) kullanır. Nominatim kullanım koşulları gereği sunucu istekleri `User-Agent` başlığıyla (`ONERSENE_GEOCODE_USER_AGENT` ile özelleştirilebilir), saniyede en fazla 1 istek sınırı, kullanıcı başına saatlik 30 istek sınırı (`GEOCODE_REQUESTS_PER_HOUR`) ve bellek içi önbellekle gönderilir. Harici servis anahtarı gerektirmez ve varsa sunucuda kalır (`ONERSENE_GEOCODE_URL`). Servis yanıt vermezse veya adres bulunamazsa mevcut haritaya tıklayarak/işaretçi sürükleyerek konum seçme akışı kesintisiz çalışmaya devam eder.
 
-E-posta doğrulama yok. Yalnızca Google ile açılan hesaplarda şifre olmadığı için Profil’den hesap silme henüz çalışmaz. Arayüz Türkçedir. Gizlilik metni demo amaçlıdır ve hukuki inceleme gerektirir. SQL Server taslakları `database/` klasöründe korunuyor. ASP.NET Core, SQL Server, Dapper, JWT ve Gemini bu demonun kurulumunda kullanılmıyor.
+**Puanı olmayan yeni işletmeler:** Panelden yeni eklenen ve henüz puanı (`rating: null`) olmayan işletmelere uygulamanın her yerinde tek kural uygulanır:
+- **Puan filtresi:** "En düşük puan" seçiliyken "Yeni işletmeleri de göster" seçeneği varsayılan olarak açıktır (`includeNew=0` ile kapatılabilir), böylece yeni işletmeler haksız yere gizlenmez.
+- **Puana göre sıralama:** Puanlı işletmeler yüksekten düşüğe listelenir; puanı olmayan yeni işletmeler onların altında ayrı bir **"Yeni işletmeler (henüz puanlanmamış)"** grubunda gösterilir.
+- **Öneri asistanı:** Kural tabanlı sıralamada tek sabit nötr değer (`recommend.UNRATED_NEUTRAL_RATING = 3.5`) kullanılır; Claude'a ise `puan: null` ve `yeniIsletme: true` bilgisi açıkça iletilir.
+
+E-posta doğrulama yok. Yalnızca Google ile açılan hesaplarda şifre olmadığı için Profil’den hesap silme henüz çalışmaz. Arayüz Türkçedir. Gizlilik metni demo amaçlıdır ve hukuki inceleme gerektirir. ASP.NET Core, SQL Server, Dapper, JWT ve Gemini bu demonun kurulumunda kullanılmıyor.
 
 ## Yol haritası
 
 Gerçek işletme verileri, doğrulanmış hesaplar ve işletme fotoğrafları sonraki çalışmalar için değerlendirilebilir.
+
+## Kampanya hatırlatmaları
+
+Profil → Tercihler içindeki Kampanya hatırlatmaları varsayılan olarak açıktır.
+Türkiye saatine göre son üç günde bildirim bandı görünür. Kapatılan uyarı ertesi gün tekrar gösterilebilir.
+Süresi geçen veya durdurulan kampanyanın bildirimi görüntülendiğinde işaretlenir.
+GET /api/me/campaign-reminders oturum sahibinin tercih ve bildirimlerini döndürür.
+PUT aynı adreste `{"enabled":false}` veya `{"dismiss":[1]}` kabul eder.
+Tercihler ve kapatmalar SQLite içinde kullanıcıya bağlıdır. Böylece farklı cihazlarda aynı seçim geçerlidir.
+Bu sürüm yalnızca uygulama içinde çalışır. Tarayıcı izni veya e-posta gerektirmez.
+
+### Kasada kupon kullanımı
+
+İşletme panelinden bir kampanya yayınlayın. Örnek verilerde kasiyer hesabı olmadığı için
+kupon işlemleri yalnızca işletmelerin oluşturduğu kampanyalarda görünür.
+İkinci bir tarayıcı oturumunda müşteri hesabıyla kampanyada **Kullan** seçin.
+Kod 15 dakika geçerlidir. Tekrar açınca aynı geçerli kod gösterilir.
+
+Panel → Özet → **Kupon doğrula** ekranında kodu yazın veya desteklenen HTTPS/localhost
+tarayıcılarında QR okutun. Müşteri kendi ekranında onayladıktan sonra işletme
+**Kullanıldı olarak işaretle** ile işlemi tamamlar. Ekran görüntüsü tek başına yeterli olmaz.
+Kodlar sunucuya yalnızca uygulamanın kendi API'si üzerinden iletilir.
+Kullanım URL'leri kod içerdiğinden erişim günlüklerini paylaşmadan önce maskeleyin.
+
+Görüntülenme, kampanya kartının kullanım düğmesinin ekrana gelme sayısıdır.
+Kayıt sayısı mevcut kayıtları gösterir. Kod ve kullanım sayaçları ayrı tutulur.
+Son hak kod alındığında ayrılmaz, kullanım anında kesinleşir. Kişi başı sınır
+varsayılan olarak 1'dir. Toplam sınır boş bırakılabilir. Doğrulama ve kullanım
+işlemleri ayrı ayrı işletme hesabı başına dakikada 20 denemeyle sınırlıdır.
+QR üretimi için qrcode-generator 1.4.4 (MIT) yerel olarak sunulur.
