@@ -256,6 +256,38 @@ MIGRATIONS = (
         "CREATE INDEX password_reset_tokens_by_user ON password_reset_tokens (user_id, created_at)",
     )),
     (12, (
+        """CREATE TABLE user_accounts_new (
+            user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            role TEXT NOT NULL CHECK (role IN ('user', 'business', 'admin')),
+            google_sub TEXT UNIQUE,
+            suspended_at TEXT
+        )""",
+        "INSERT INTO user_accounts_new (user_id, role, google_sub) SELECT user_id, role, google_sub FROM user_accounts",
+        "DROP TABLE user_accounts",
+        "ALTER TABLE user_accounts_new RENAME TO user_accounts",
+        "ALTER TABLE businesses ADD COLUMN removed_at TEXT",
+        "ALTER TABLE businesses ADD COLUMN removal_reason TEXT",
+        "ALTER TABLE campaigns ADD COLUMN removed_at TEXT",
+        "ALTER TABLE campaigns ADD COLUMN removal_reason TEXT",
+        """CREATE TABLE admin_actions (
+            id INTEGER PRIMARY KEY,
+            admin_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            action TEXT NOT NULL,
+            target_type TEXT NOT NULL,
+            target_id INTEGER NOT NULL,
+            reason TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX admin_actions_by_time ON admin_actions (created_at DESC, id DESC)",
+    )),
+    (13, (
+        "ALTER TABLE businesses ADD COLUMN status TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('draft', 'pending', 'approved', 'rejected'))",
+        "ALTER TABLE businesses ADD COLUMN status_note TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE businesses ADD COLUMN submitted_at TEXT",
+        "ALTER TABLE businesses ADD COLUMN reviewed_at TEXT",
+        "ALTER TABLE businesses ADD COLUMN reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL",
+    )),
+    (14, (
         "ALTER TABLE campaigns ADD COLUMN image_filename TEXT",
         """CREATE TABLE campaign_stats (
             campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
