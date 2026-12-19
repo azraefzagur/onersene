@@ -163,6 +163,7 @@
         const category = business && (state.categories || []).find(item => item.id === business.categoryId);
         const until = deadline(campaign);
         return `<article class="os-campaign-card os-coupon">
+            ${campaign.imageUrl ? `<img class="os-campaign-img" src="${escapeHtml(campaign.imageUrl)}" alt="${escapeHtml(campaign.title)}" loading="lazy">` : ""}
             <div class="os-coupon-top">
                 <span class="os-coupon-value">${escapeHtml(campaign.discountText || "Fırsat")}</span>
                 ${business ? `<span class="os-coupon-category">${window.OnerseneDiscovery.categoryIcon(category, { size: 18 })}${escapeHtml(business.categoryName)}</span>` : ""}
@@ -945,11 +946,24 @@
                 <section class="panel os-section"><h2>Kampanyaların</h2>
                     ${campaigns.length ? `<ul class="os-manage-list">${campaigns.map(c => {
                         const [label, kind] = campaignStatus(c);
+                        const views = c.stats?.views || { last7: 0, total: 0 };
+                        const recs = c.stats?.recommended || { last7: 0, total: 0 };
                         return `<li>
-                            <div><strong>${escapeHtml(c.title)}</strong> ${c.discountText ? `<span class="os-discount os-small">${escapeHtml(c.discountText)}</span>` : ""}
-                                <small>${formatDate(c.startsOn)} – ${c.endsOn ? formatDate(c.endsOn) : "süresiz"}</small></div>
+                            <div class="os-campaign-manage-info">
+                                ${c.imageUrl ? `<img class="os-campaign-thumb" src="${escapeHtml(c.imageUrl)}" alt="${escapeHtml(c.title)}" loading="lazy">` : ""}
+                                <div>
+                                    <strong>${escapeHtml(c.title)}</strong> ${c.discountText ? `<span class="os-discount os-small">${escapeHtml(c.discountText)}</span>` : ""}
+                                    <small>${formatDate(c.startsOn)} – ${c.endsOn ? formatDate(c.endsOn) : "süresiz"}</small>
+                                    <small class="os-campaign-stats-line">Görüntülenme: 7g <strong>${views.last7}</strong> / Toplam <strong>${views.total}</strong> · Öneri: 7g <strong>${recs.last7}</strong> / Toplam <strong>${recs.total}</strong></small>
+                                </div>
+                            </div>
                             <span class="os-status os-status-${kind}">${label}</span>
                             <div class="os-row">
+                                <label class="outline-button os-small os-file-button">
+                                    <span>${c.imageUrl ? "Görseli değiştir" : "Görsel yükle"}</span>
+                                    <input type="file" accept="image/jpeg,image/png,image/webp" data-campaign-image="${c.id}" hidden>
+                                </label>
+                                ${c.imageUrl ? `<button type="button" class="outline-button os-small" data-delete-campaign-image="${c.id}">Görseli sil</button>` : ""}
                                 <button type="button" class="outline-button os-small" data-edit-campaign="${c.id}">Düzenle</button>
                                 <button type="button" class="outline-button os-small" data-toggle-campaign="${c.id}">${c.isActive ? "Durdur" : "Yayına al"}</button>
                                 <button type="button" class="outline-button os-small os-danger" data-delete-campaign="${c.id}">Sil</button>
@@ -1114,6 +1128,13 @@
                 .catch(error => toast(error.message, "error"));
             return;
         }
+        if ("deleteCampaignImage" in data) {
+            return confirmAndRun("Kampanya görseli kaldırılsın mı?", async () => {
+                await api(`/api/my/campaigns/${data.deleteCampaignImage}/image`, "DELETE");
+                toast("Kampanya görseli kaldırıldı.");
+                renderPanelCampaigns();
+            });
+        }
         if ("deleteCampaign" in data) {
             return confirmAndRun("Bu kampanya silinsin mi?", async () => {
                 await api(`/api/my/campaigns/${data.deleteCampaign}`, "DELETE");
@@ -1154,8 +1175,41 @@
         }
     });
 
+    async function uploadCampaignImage(input) {
+        const file = input.files?.[0];
+        if (!file) return;
+        const id = input.dataset.campaignImage;
+        if (!ALLOWED_PHOTO_TYPES.has(file.type)) {
+            input.value = "";
+            return toast("Yalnızca JPEG, PNG veya WebP görsel yüklenebilir.", "error");
+        }
+        if (file.size > MAX_PHOTO_BYTES) {
+            input.value = "";
+            return toast("Görsel en fazla 2 MB olabilir.", "error");
+        }
+        input.disabled = true;
+        try {
+            const response = await fetch(`/api/my/campaigns/${id}/image`, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": file.type, "X-Onersene-Request": "1" },
+                body: file
+            });
+            const payload = await response.json().catch(() => null);
+            if (!response.ok) throw new Error(payload?.message || "Görsel yüklenemedi.");
+            toast("Kampanya görseli kaydedildi.", "success");
+            renderPanelCampaigns();
+        } catch (error) {
+            toast(error.message, "error");
+        } finally {
+            input.disabled = false;
+            input.value = "";
+        }
+    }
+
     document.addEventListener("change", event => {
         if (event.target.matches("[data-photo-upload]")) uploadPhoto(event.target);
+        if (event.target.matches("[data-campaign-image]")) uploadCampaignImage(event.target);
     });
 
     window.OnerseneBusiness = {

@@ -267,8 +267,16 @@ def _my_items(method, resource, item_id=None):
             db.execute("BEGIN IMMEDIATE")
         business_id = owned_business(db, user)["id"]
         if item_id is None and method == "GET":
-            rows = db.execute(f"SELECT * FROM {table} WHERE business_id = ? ORDER BY {order}", (business_id,))
-            return json_response([to_dict(row) for row in rows])
+            rows = db.execute(f"SELECT * FROM {table} WHERE business_id = ? ORDER BY {order}", (business_id,)).fetchall()
+            items = [to_dict(row) for row in rows]
+            if table == "campaigns":
+                stats = catalog.campaign_stats_for(db, [item["id"] for item in items])
+                for item in items:
+                    item["stats"] = stats.get(
+                        item["id"],
+                        {"views": {"last7": 0, "total": 0}, "recommended": {"last7": 0, "total": 0}},
+                    )
+            return json_response(items)
         if item_id is None:
             fields = fields_for(body)
             if table == "campaigns":
@@ -281,7 +289,13 @@ def _my_items(method, resource, item_id=None):
         if not db.execute(f"SELECT 1 FROM {table} WHERE id = ? AND business_id = ?", (item_id, business_id)).fetchone():
             raise ApiError(404, "Kayıt bulunamadı")
         if method == "DELETE":
+            old_image = None
+            if table == "campaigns":
+                img_row = db.execute("SELECT image_filename FROM campaigns WHERE id = ?", (item_id,)).fetchone()
+                old_image = img_row["image_filename"] if img_row else None
             db.execute(f"DELETE FROM {table} WHERE id = ?", (item_id,))
+            if old_image:
+                (uploads_dir() / old_image).unlink(missing_ok=True)
             return empty_response(204)
         fields = fields_for(body)
         db.execute(f"UPDATE {table} SET {', '.join(f'{k} = ?' for k in fields)} WHERE id = ?", (*fields.values(), item_id))
@@ -325,6 +339,7 @@ def business_extras(business_id):
     business = catalog.get_business(business_id)
     if not business:
         raise ApiError(404, "İşletme bulunamadı")
+    active_camps = catalog.active_campaigns(business_id)
     if catalog.is_owned(business_id) and request.args.get("track", "1") != "0":
         user = current_user(required=False)
         owner_id = None
@@ -333,12 +348,13 @@ def business_extras(business_id):
             owner_id = row["owner_id"] if row else None
         if not user or user["id"] != owner_id:
             catalog.record([business_id], "view")
+            catalog.record_campaign([c["id"] for c in active_camps], "view")
     return json_response({
         "amenities": business.get("amenities", []),
         "amenityLabels": catalog.amenity_labels(business.get("amenities", [])),
         "phone": business.get("phone", ""),
         "openingHours": business.get("openingHours", ""),
-        "campaigns": catalog.active_campaigns(business_id),
+        "campaigns": active_camps,
         "menu": catalog.menu_for(business_id),
         "photos": catalog.photos_for(business_id),
     })
@@ -457,6 +473,10 @@ def ai_recommend():
         history=history, preferences=preferences, user_history=user_history,
     )
     catalog.record([item["business"]["id"] for item in result["recommendations"]], "recommended")
+    catalog.record_campaign(
+        [c["id"] for item in result["recommendations"] for c in item.get("campaigns", [])],
+        "recommended",
+    )
     return json_response(result)
 
 
@@ -619,6 +639,61 @@ def my_campaigns():
 @bp.route("/my/campaigns/<pos_int:item_id>", methods=["PUT", "DELETE"])
 def my_campaign_item(item_id):
     return _my_items(request.method, "campaigns", item_id)
+
+
+@bp.post("/my/campaigns/<pos_int:item_id>/image")
+def upload_campaign_image(item_id):
+    raw = read_photo_bytes()
+    user = owner()
+    declared = request.mimetype
+    if declared not in PHOTO_TYPES:
+        raise ApiError(415, "Yalnızca JPEG, PNG veya WebP görsel yüklenebilir", "photo")
+    detected = detect_image_mime(raw)
+    if detected != declared:
+        raise ApiError(400, "Geçersiz veya bozuk görsel dosyası", "photo")
+    filename = f"{secrets.token_urlsafe(24)}{PHOTO_TYPES[detected]}"
+    target_dir = uploads_dir()
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        business_id = owned_business(db, user)["id"]
+        row = db.execute(
+            "SELECT id, image_filename FROM campaigns WHERE id = ? AND business_id = ?",
+            (item_id, business_id),
+        ).fetchone()
+        if not row:
+            raise ApiError(404, "Kayıt bulunamadı")
+        old_filename = row["image_filename"]
+        target_dir.mkdir(parents=True, exist_ok=True)
+        file_path = target_dir / filename
+        file_path.write_bytes(raw)
+        try:
+            db.execute("UPDATE campaigns SET image_filename = ? WHERE id = ?", (filename, item_id))
+            updated = db.execute("SELECT * FROM campaigns WHERE id = ?", (item_id,)).fetchone()
+        except Exception:
+            file_path.unlink(missing_ok=True)
+            raise
+    if old_filename:
+        (target_dir / old_filename).unlink(missing_ok=True)
+    return json_response(catalog.campaign_from_row(updated), 200)
+
+
+@bp.delete("/my/campaigns/<pos_int:item_id>/image")
+def delete_campaign_image(item_id):
+    user = owner()
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        business_id = owned_business(db, user)["id"]
+        row = db.execute(
+            "SELECT id, image_filename FROM campaigns WHERE id = ? AND business_id = ?",
+            (item_id, business_id),
+        ).fetchone()
+        if not row:
+            raise ApiError(404, "Kayıt bulunamadı")
+        old_filename = row["image_filename"]
+        db.execute("UPDATE campaigns SET image_filename = NULL WHERE id = ?", (item_id,))
+    if old_filename:
+        (uploads_dir() / old_filename).unlink(missing_ok=True)
+    return empty_response(204)
 
 
 @bp.route("/my/menu", methods=["GET", "POST"])
