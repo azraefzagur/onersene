@@ -176,6 +176,10 @@ def create_app():
 
     # ---------- public discovery & demo API ----------
 
+    @flask_app.get("/api/health")
+    def health_check():
+        return json_response({"status": "ok"})
+
     @flask_app.get("/api/categories")
     def list_categories():
         return json_response(CATEGORIES)
