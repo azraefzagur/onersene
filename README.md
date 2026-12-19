@@ -155,6 +155,24 @@ Durum değiştiren yeni uç noktalar `X-Onersene-Request: 1` başlığını ve g
 
 SQLite dosyası ihtiyaç duyulduğunda `var/onersene.db` konumunda oluşturulur. `ONERSENE_DB` farklı bir dosya seçer. Örneğin `ONERSENE_DB=/tmp/onersene-deneme.db PORT=5099 python3 server.py` ayrı bir demo veritabanı kullanır.
 
+### Yedekleme ve geri yükleme
+
+SQLite'ın çevrimiçi yedekleme API'si (`backup.py`) ile WAL kipindeyken bile tutarlı ve bütünlüğü (`PRAGMA integrity_check`) doğrulanmış yedek alınabilir:
+
+```sh
+# Yedek al (isteğe bağlı: sunucu dışı klasör veya bulut mount yolu)
+python3 backup.py backup --remote-dir /mnt/backups/onersene --keep-days 14
+
+# Mevcut yedekleri listele veya doğrula
+python3 backup.py list
+python3 backup.py verify var/backups/onersene-20261218T030000Z.db
+
+# Geri yükle (önce sunucuyu durdur; işlem öncesi otomatik emniyet yedeği alınır)
+python3 backup.py restore var/backups/onersene-20261218T030000Z.db
+```
+
+Günlük otomatik yedekleme için Linux sunucularda cron (`0 3 * * * cd /srv/onersene && ONERSENE_BACKUP_REMOTE_DIR=/mnt/backups python3 backup.py backup`), Windows'ta Görev Zamanlayıcı kullanılabilir. Şema değişiklikleri `storage.py` içindeki sürümlü `MIGRATIONS` tablosuyla ileriye dönük ve tek seferlik işlem (transaction) olarak uygulanır.
+
 Migrasyon 1 hesap, oturum, kayıt ve tercih tablolarını kurar. Migrasyon 2 listeleri, 3 üyelikleri ve oyları, 4 ziyaretleri, değerlendirmeleri ve gizlemeyi ekler. Migrasyon 5 hesap türünü ve Google bağlantısını (`user_accounts`), işletme sahiplerinin işletmelerini, kampanyalarını, menülerini ve günlük sayaçlarını ekler. Migrasyon 6 kayıtlı kampanyaları, Migrasyon 7 işletme fotoğraflarını (`business_photos`), Migrasyon 8 ise kullanıcı puan ve yorumlarını (`business_reviews`) ekler; değerlendirmeler 500 karakter uzunluk ve saatlik hız sınırına (`REVIEW_WRITES_PER_HOUR`, varsayılan 20) tabidir. İşletme fotoğrafları tahmin edilemez dosya adlarıyla yerel `var/uploads` klasöründe (`ONERSENE_UPLOAD_DIR` ile değiştirilebilir) saklanır; ek paket gerektirmemek için sunucu tarafında yeniden boyutlandırma yerine katı tür (JPEG/PNG/WebP sihirli bayt kontrolü) ve 2 MB boyut sınırı uygulanır. Sahiplerin işletmeleri 1000’den başlayan kimlikler alır; örnek işletmeler, kampanyaları ve menüleri `data/demo.json` dosyasından gelir. Hesap verilerini sıfırlamak için sunucuyu durdur, gerekiyorsa veritabanını yedekle, ardından seçilen veritabanı dosyasını ve varsa yanındaki `-wal` ile `-shm` dosyalarını sil. İlk hesap isteğinde şema yeniden oluşturulur. Tarayıcı verileri Profil’den ayrıca temizlenir.
 
 ## Güvenlik ve gizlilik
