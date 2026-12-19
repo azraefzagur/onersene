@@ -27,10 +27,94 @@
             aria-label="Profil: ${escapeHtml(user.displayName)}">${initial ? escapeHtml(initial) : window.OnerseneIcons.icon("user", { size: 18 })}</a>`;
     }
 
+    const reminderPath = "/api/me/campaign-reminders";
+    let reminderVersion = 0;
+
+    function reminderLabel(item) {
+        if (item.ended) return "Kaydettiğin kampanya sona erdi";
+        if (item.daysLeft === 0) return "Bugün son gün";
+        if (item.daysLeft === 1) return "Yarın bitiyor";
+        return item.daysLeft + " gün kaldı";
+    }
+
+    async function refreshReminders() {
+        const version = ++reminderVersion;
+        const user = store.currentUser();
+        const box = document.querySelector("[data-reminder-banner]");
+        if (!box) return;
+        box.hidden = true;
+        box.replaceChildren();
+        syncTopbar();
+        if (!user || user.role === "business") return;
+        try {
+            const {enabled, items} = await store.api("GET", reminderPath);
+            if (!box.isConnected || version !== reminderVersion || user !== store.currentUser()) return;
+            if (!enabled || !items.length) return;
+            const link = document.createElement("a");
+            link.href = "/profile?tab=saved";
+            link.dataset.nav = "";
+            link.textContent = items.map(i => i.business + " · " + i.title + " — " + reminderLabel(i)).join(" / ");
+            const close = document.createElement("button");
+            close.type = "button";
+            close.className = "saved-control";
+            close.textContent = "Kapat";
+            close.onclick = async () => {
+                close.disabled = true;
+                try {
+                    await store.api("PUT", reminderPath, {dismiss: items.map(i => i.id)});
+                    box.hidden = true;
+                    syncTopbar();
+                } catch {
+                    close.disabled = false;
+                    close.textContent = "Tekrar dene";
+                }
+            };
+            box.append(link, close);
+            box.hidden = false;
+            syncTopbar();
+            const ended = items.filter(i => i.ended).map(i => i.id);
+            if (ended.length) await store.api("PUT", reminderPath, {dismiss: ended});
+        } catch {
+            // A failed reminder request should never block navigation or authentication.
+        }
+    }
+
+    async function bindReminderPreference(container) {
+        const label = document.createElement("label");
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.disabled = true;
+        const status = document.createElement("small");
+        status.setAttribute("role", "status");
+        label.append(checkbox, " Kampanya hatırlatmaları", status);
+        container.before(label);
+        try {
+            checkbox.checked = (await store.api("GET", reminderPath)).enabled;
+            checkbox.disabled = false;
+        } catch {
+            status.textContent = " Tercih yüklenemedi.";
+        }
+        checkbox.onchange = async () => {
+            checkbox.disabled = true;
+            try {
+                await store.api("PUT", reminderPath, {enabled: checkbox.checked});
+                status.textContent = " Kaydedildi.";
+                refreshReminders();
+            } catch {
+                checkbox.checked = !checkbox.checked;
+                status.textContent = " Kaydedilemedi.";
+            } finally {
+                checkbox.disabled = false;
+            }
+        };
+    }
+
     function topNotices() {
+        queueMicrotask(refreshReminders);
         const notice = store.currentNotice();
         const hint = store.showSignupHint();
         return `<aside class="account-top-notices" aria-label="Hesap bildirimleri" ${notice || hint ? "" : "hidden"}>
+            <div class="account-banner account-banner-hint" data-reminder-banner aria-live="polite" hidden></div>
             <p class="account-banner" role="status" ${notice && !notice.error ? "" : "hidden"}>${notice && !notice.error ? escapeHtml(notice.text) : ""}</p>
             <p class="account-banner account-banner-error" role="alert" ${notice?.error ? "" : "hidden"}>${notice?.error ? escapeHtml(notice.text) : ""}</p>
             <div class="account-banner account-banner-hint" ${hint ? "" : "hidden"}>
@@ -53,7 +137,7 @@
         const notices = document.querySelector(".account-top-notices");
         if (!notices) return;
         const notice = store.currentNotice();
-        notices.hidden = !notice && !store.showSignupHint();
+        notices.hidden = !notice && !store.showSignupHint() && notices.querySelector("[data-reminder-banner]").hidden;
         for (const element of notices.querySelectorAll("[role]")) {
             const matches = notice && element.matches(notice.error ? '[role="alert"]' : '[role="status"]');
             element.hidden = !matches;
@@ -61,7 +145,7 @@
                 element.textContent = matches ? notice.text : "";
             }
         }
-        notices.querySelector(".account-banner-hint").hidden = !store.showSignupHint();
+        notices.querySelector(".account-banner-hint:not([data-reminder-banner])").hidden = !store.showSignupHint();
     }
 
     store.subscribe(syncTopbar);
@@ -723,6 +807,7 @@
             </section>`;
 
             const preferences = preferencesWrap.querySelector("[data-profile-preferences]");
+            bindReminderPreference(preferences);
             const logout = account.querySelector("[data-account-logout]");
             logout.addEventListener("click", async () => {
                 logout.disabled = true;

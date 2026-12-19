@@ -303,8 +303,11 @@
                     </aside>
                     <section class="catalog-results" aria-label="İşletmeler">
                         <section class="feedback-card" data-feedback-prompt role="region" aria-label="Gittin mi?" hidden></section>
-                        <div class="discovery-results catalog-grid" id="discovery-results" aria-live="polite">
-                            <p class="discovery-status">İşletmeler yükleniyor…</p>
+                        <div class="discovery-results catalog-grid" id="discovery-results" aria-live="polite" aria-busy="true">
+                            <span class="sr-only">İşletmeler yükleniyor…</span>
+                            <div class="ui-skeleton-card" aria-hidden="true"><div class="ui-skeleton ui-skeleton-media"></div><div class="ui-skeleton ui-skeleton-title"></div><div class="ui-skeleton ui-skeleton-text"></div></div>
+                            <div class="ui-skeleton-card" aria-hidden="true"><div class="ui-skeleton ui-skeleton-media"></div><div class="ui-skeleton ui-skeleton-title"></div><div class="ui-skeleton ui-skeleton-text"></div></div>
+                            <div class="ui-skeleton-card" aria-hidden="true"><div class="ui-skeleton ui-skeleton-media"></div><div class="ui-skeleton ui-skeleton-title"></div><div class="ui-skeleton ui-skeleton-text"></div></div>
                         </div>
                     </section>
                 </div>
@@ -315,12 +318,13 @@
     function setResults(items, error) {
         const container = document.getElementById("discovery-results");
         if (!container) return;
+        container.removeAttribute("aria-busy");
         if (error) {
-            container.innerHTML = `<div class="discovery-status discovery-error" role="alert"><strong>İşletmeler yüklenemedi.</strong><p>Bağlantıyı kontrol edip tekrar deneyin.</p><button type="button" class="outline-button" data-retry>Tekrar dene</button></div>`;
+            container.innerHTML = `<div class="ui-empty-state discovery-error" role="alert"><span class="ui-empty-icon">${icon("x", { size: 22 })}</span><strong>İşletmeler yüklenemedi</strong><p>Bağlantıyı kontrol edip tekrar deneyin.</p><button type="button" class="outline-button" data-retry>Tekrar dene</button></div>`;
         } else if (!items.length && queryState().savedOnly) {
-            container.innerHTML = `<p class="discovery-result-count">0 işletme · Örnek veriler</p><div class="discovery-status"><p>Henüz kaydettiğin bir yer yok. Kartlardaki ${icon("bookmark", { size: 16 })} düğmesiyle kaydedebilirsin.</p><button type="button" class="outline-button" data-clear-filters>Filtreleri temizle</button></div>`;
+            container.innerHTML = `<p class="discovery-result-count">0 işletme · Örnek veriler</p><div class="ui-empty-state"><span class="ui-empty-icon">${icon("bookmark", { size: 22 })}</span><strong>Henüz kaydettiğin bir yer yok</strong><p>Kartlardaki kaydet düğmesiyle beğendiğin mekânları listene ekleyebilirsin.</p><button type="button" class="outline-button" data-clear-filters>Filtreleri temizle</button></div>`;
         } else if (!items.length) {
-            container.innerHTML = `<div class="discovery-status"><strong>Sonuç bulunamadı.</strong><p>Başka bir kelime veya kategori deneyin.</p><button type="button" class="outline-button" data-clear-filters>Filtreleri temizle</button></div>`;
+            container.innerHTML = `<div class="ui-empty-state"><span class="ui-empty-icon">${icon("search", { size: 22 })}</span><strong>Sonuç bulunamadı</strong><p>Seçtiğin filtrelere uyan işletme yok. Başka bir kelime veya kategori deneyebilirsin.</p><button type="button" class="outline-button" data-clear-filters>Filtreleri temizle</button></div>`;
         } else {
             const filters = queryState();
             let cardsHtml;
@@ -704,7 +708,7 @@
         const returnTo = history.state?.returnTo || "/";
         const idText = new URLSearchParams(location.search).get("id");
         const id = Number(idText);
-        shell(`<main class="content-page discovery-detail-page"><div class="content-wrap discovery-detail-wrap"><a href="${escapeHtml(returnTo)}" data-back class="outline-button">${icon("arrow-left", { size: 18 })}Keşfe dön</a><p class="discovery-status">İşletme yükleniyor…</p></div></main>`);
+        shell(`<main class="content-page discovery-detail-page"><div class="content-wrap discovery-detail-wrap"><a href="${escapeHtml(returnTo)}" data-back class="outline-button">${icon("arrow-left", { size: 18 })}Keşfe dön</a><div class="panel ui-skeleton-detail" aria-busy="true"><span class="sr-only">İşletme yükleniyor…</span><div class="ui-skeleton ui-skeleton-banner" aria-hidden="true"></div><div class="ui-skeleton ui-skeleton-title" aria-hidden="true"></div><div class="ui-skeleton ui-skeleton-text" aria-hidden="true"></div><div class="ui-skeleton ui-skeleton-text short" aria-hidden="true"></div></div></div></main>`);
         if (!idText || !Number.isSafeInteger(id) || id <= 0) {
             return showDetailError("Geçerli bir işletme seçilmedi.", returnTo);
         }
