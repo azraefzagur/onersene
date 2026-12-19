@@ -137,17 +137,20 @@
     // ---------- campaigns shown to visitors ----------
     const savedPath = "/api/me/saved-campaigns";
 
-    function daysLeft(endsOn) {
+    function daysLeft(endsOn, now = new Date()) {
         if (!endsOn) return null;
-        const end = new Date(endsOn + "T23:59:59");
-        return Math.max(0, Math.ceil((end - Date.now()) / 86400000) - 1);
+        const today = new Intl.DateTimeFormat("sv-SE", {
+            timeZone: "Europe/Istanbul"
+        }).format(now);
+        return Math.max(0, (Date.parse(endsOn) - Date.parse(today)) / 86400000);
     }
 
     function deadline(campaign) {
         const left = daysLeft(campaign.endsOn);
         if (left === null) return { text: "Süresiz", urgent: false };
         if (left === 0) return { text: "Bugün son gün", urgent: true };
-        if (left <= 7) return { text: `Son ${left + 1} gün`, urgent: true };
+        if (left === 1) return { text: "Yarın bitiyor", urgent: true };
+        if (left <= 7) return { text: `${left} gün kaldı`, urgent: true };
         return { text: `${formatDate(campaign.endsOn)} tarihine kadar`, urgent: false };
     }
 
