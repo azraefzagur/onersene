@@ -213,3 +213,13 @@ E-posta doğrulama ve şifre sıfırlama yok. Yalnızca Google ile açılan hesa
 ## Yol haritası
 
 Gerçek işletme verileri, doğrulanmış hesaplar ve işletme fotoğrafları sonraki çalışmalar için değerlendirilebilir.
+
+## Kampanya hatırlatmaları
+
+Profil → Tercihler içindeki Kampanya hatırlatmaları varsayılan olarak açıktır.
+Türkiye saatine göre son üç günde bildirim bandı görünür. Kapatılan uyarı ertesi gün tekrar gösterilebilir.
+Süresi geçen veya durdurulan kampanyanın bildirimi görüntülendiğinde işaretlenir.
+GET /api/me/campaign-reminders oturum sahibinin tercih ve bildirimlerini döndürür.
+PUT aynı adreste `{"enabled":false}` veya `{"dismiss":[1]}` kabul eder.
+Tercihler ve kapatmalar SQLite içinde kullanıcıya bağlıdır. Böylece farklı cihazlarda aynı seçim geçerlidir.
+Bu sürüm yalnızca uygulama içinde çalışır. Tarayıcı izni veya e-posta gerektirmez.
