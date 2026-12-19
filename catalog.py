@@ -69,7 +69,8 @@ def photo_from_row(row):
 
 
 def business_from_row(row, cover_photo=None):
-    return {
+    keys = row.keys()
+    item = {
         "id": row["id"],
         "name": row["name"],
         "categoryId": row["category_id"],
@@ -84,10 +85,22 @@ def business_from_row(row, cover_photo=None):
         "openingHours": row["opening_hours"],
         "coverPhoto": cover_photo,
     }
+    if "status" in keys:
+        item["status"] = row["status"]
+        item["statusNote"] = row["status_note"] or ""
+        item["verified"] = row["status"] == "approved"
+        item["submittedAt"] = row["submitted_at"]
+        item["reviewedAt"] = row["reviewed_at"]
+    if "removed_at" in keys and row["removed_at"]:
+        item["removedAt"] = row["removed_at"]
+        item["removalReason"] = row["removal_reason"] or ""
+    return item
 
 
 def campaign_from_row(row):
-    return {
+    keys = row.keys()
+    image_filename = row["image_filename"] if "image_filename" in keys else None
+    item = {
         "id": row["id"],
         "businessId": row["business_id"],
         "title": row["title"],
@@ -95,11 +108,22 @@ def campaign_from_row(row):
         "discountText": row["discount_text"],
         "perUserLimit": row["per_user_limit"],
         "totalLimit": row["total_limit"],
-        "soldOut": bool(row["total_limit"] and "used" in row.keys() and row["used"] >= row["total_limit"]),
+        "soldOut": bool(row["total_limit"] and "used" in keys and row["used"] >= row["total_limit"]),
         "startsOn": row["starts_on"],
         "endsOn": row["ends_on"],
         "isActive": bool(row["is_active"]),
+        "imageUrl": f"/uploads/{image_filename}" if image_filename else None,
     }
+    if "status" in keys:
+        item["status"] = row["status"]
+        item["statusNote"] = row["status_note"] or ""
+        item["verified"] = row["status"] == "approved"
+        item["submittedAt"] = row["submitted_at"]
+        item["reviewedAt"] = row["reviewed_at"]
+    if "removed_at" in keys and row["removed_at"]:
+        item["removedAt"] = row["removed_at"]
+        item["removalReason"] = row["removal_reason"] or ""
+    return item
 
 
 def menu_from_row(row):
@@ -220,7 +244,7 @@ def owner_businesses():
         covers = _cover_photos_by_business(db)
         summaries = review_summaries(db)
         result = []
-        for row in db.execute("SELECT * FROM businesses ORDER BY id"):
+        for row in db.execute("SELECT * FROM businesses WHERE removed_at IS NULL AND status = 'approved' ORDER BY id"):
             item = business_from_row(row, covers.get(row["id"]))
             if item["id"] in summaries:
                 avg, count = summaries[item["id"]]
@@ -237,7 +261,7 @@ def all_businesses():
         covers = _cover_photos_by_business(db)
         summaries = review_summaries(db)
         owners = []
-        for row in db.execute("SELECT * FROM businesses ORDER BY id"):
+        for row in db.execute("SELECT * FROM businesses WHERE removed_at IS NULL AND status = 'approved' ORDER BY id"):
             item = business_from_row(row, covers.get(row["id"]))
             if item["id"] in summaries:
                 avg, count = summaries[item["id"]]
@@ -271,7 +295,11 @@ def active_campaigns(business_id=None):
         and (business_id is None or item["businessId"] == business_id)
     ]
     if database_exists() and (business_id is None or is_owned(business_id)):
-        sql = f"SELECT c.*, (SELECT count(redeemed_at) FROM campaign_redemptions WHERE campaign_id=c.id) AS used FROM campaigns AS c WHERE {ACTIVE_SQL}"
+        sql = (
+            f"SELECT c.*, (SELECT count(redeemed_at) FROM campaign_redemptions WHERE campaign_id=c.id) AS used "
+            f"FROM campaigns AS c JOIN businesses AS b ON b.id = c.business_id "
+            f"WHERE {ACTIVE_SQL} AND c.removed_at IS NULL AND b.removed_at IS NULL AND b.status = 'approved'"
+        )
         params = [today.isoformat(), today.isoformat()]
         if business_id is not None:
             sql += " AND c.business_id = ?"
@@ -337,6 +365,47 @@ def price_levels_for(business_ids):
 
 
 # ---------- counters for the owner dashboard ----------
+
+def record_campaign(campaign_ids, kind):
+    """Count a view or a recommendation for owner campaigns (positive IDs only)."""
+    owned = [cid for cid in set(campaign_ids) if isinstance(cid, int) and cid > 0]
+    if not owned or not database_exists():
+        return
+    with connect() as db:
+        for cid in owned:
+            db.execute(
+                """INSERT INTO campaign_stats (campaign_id, day, kind, count)
+                   SELECT id, ?, ?, 1 FROM campaigns WHERE id = ?
+                   ON CONFLICT (campaign_id, day, kind) DO UPDATE SET count = count + 1""",
+                (date.today().isoformat(), kind, cid),
+            )
+
+
+def campaign_stats_for(db, campaign_ids):
+    """Return last-7-day and all-time view/recommended counts per campaign."""
+    ids = [cid for cid in campaign_ids if isinstance(cid, int) and cid > 0]
+    result = {
+        cid: {"views": {"last7": 0, "total": 0}, "recommended": {"last7": 0, "total": 0}}
+        for cid in ids
+    }
+    if not ids:
+        return result
+    cutoff = (date.today() - timedelta(days=6)).isoformat()
+    placeholders = ",".join("?" for _ in ids)
+    rows = db.execute(
+        f"""SELECT campaign_id, kind,
+                   COALESCE(SUM(CASE WHEN day >= ? THEN count ELSE 0 END), 0) AS last7,
+                   COALESCE(SUM(count), 0) AS total
+            FROM campaign_stats
+            WHERE campaign_id IN ({placeholders})
+            GROUP BY campaign_id, kind""",
+        (cutoff, *ids),
+    )
+    for row in rows:
+        bucket = "views" if row["kind"] == "view" else "recommended"
+        result[row["campaign_id"]][bucket] = {"last7": row["last7"], "total": row["total"]}
+    return result
+
 
 def record(business_ids, kind):
     """Count a view or a recommendation. Only owner businesses have a dashboard."""
