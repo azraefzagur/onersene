@@ -13,6 +13,7 @@ from werkzeug.serving import WSGIRequestHandler, make_server as _make_wsgi_serve
 
 import account_api
 import business_api
+import coupons
 import catalog
 import feedback_api
 import privacy_api
@@ -33,6 +34,8 @@ PUBLIC_FILES = {
     "/saved-store.js": "application/javascript; charset=utf-8",
     "/account.js": "application/javascript; charset=utf-8",
     "/feedback.js": "application/javascript; charset=utf-8",
+    "/qrcode.js": "application/javascript; charset=utf-8",
+    "/coupons.js": "application/javascript; charset=utf-8",
     "/business.js": "application/javascript; charset=utf-8",
     "/app.css": "text/css; charset=utf-8",
     "/icons.js": "application/javascript; charset=utf-8",
@@ -128,6 +131,7 @@ def create_app():
     flask_app.url_map.converters["pos_int"] = PositiveIntConverter
     flask_app.url_map.converters["signed_int"] = SignedIntConverter
 
+    flask_app.register_blueprint(coupons.bp)
     flask_app.register_blueprint(business_api.bp)
     flask_app.register_blueprint(account_api.bp)
     flask_app.register_blueprint(feedback_api.bp)
