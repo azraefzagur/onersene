@@ -27,10 +27,94 @@
             aria-label="Profil: ${escapeHtml(user.displayName)}">${initial ? escapeHtml(initial) : window.OnerseneIcons.icon("user", { size: 18 })}</a>`;
     }
 
+    const reminderPath = "/api/me/campaign-reminders";
+    let reminderVersion = 0;
+
+    function reminderLabel(item) {
+        if (item.ended) return "Kaydettiğin kampanya sona erdi";
+        if (item.daysLeft === 0) return "Bugün son gün";
+        if (item.daysLeft === 1) return "Yarın bitiyor";
+        return item.daysLeft + " gün kaldı";
+    }
+
+    async function refreshReminders() {
+        const version = ++reminderVersion;
+        const user = store.currentUser();
+        const box = document.querySelector("[data-reminder-banner]");
+        if (!box) return;
+        box.hidden = true;
+        box.replaceChildren();
+        syncTopbar();
+        if (!user || user.role === "business") return;
+        try {
+            const {enabled, items} = await store.api("GET", reminderPath);
+            if (!box.isConnected || version !== reminderVersion || user !== store.currentUser()) return;
+            if (!enabled || !items.length) return;
+            const link = document.createElement("a");
+            link.href = "/profile?tab=saved";
+            link.dataset.nav = "";
+            link.textContent = items.map(i => i.business + " · " + i.title + " — " + reminderLabel(i)).join(" / ");
+            const close = document.createElement("button");
+            close.type = "button";
+            close.className = "saved-control";
+            close.textContent = "Kapat";
+            close.onclick = async () => {
+                close.disabled = true;
+                try {
+                    await store.api("PUT", reminderPath, {dismiss: items.map(i => i.id)});
+                    box.hidden = true;
+                    syncTopbar();
+                } catch {
+                    close.disabled = false;
+                    close.textContent = "Tekrar dene";
+                }
+            };
+            box.append(link, close);
+            box.hidden = false;
+            syncTopbar();
+            const ended = items.filter(i => i.ended).map(i => i.id);
+            if (ended.length) await store.api("PUT", reminderPath, {dismiss: ended});
+        } catch {
+            // A failed reminder request should never block navigation or authentication.
+        }
+    }
+
+    async function bindReminderPreference(container) {
+        const label = document.createElement("label");
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.disabled = true;
+        const status = document.createElement("small");
+        status.setAttribute("role", "status");
+        label.append(checkbox, " Kampanya hatırlatmaları", status);
+        container.before(label);
+        try {
+            checkbox.checked = (await store.api("GET", reminderPath)).enabled;
+            checkbox.disabled = false;
+        } catch {
+            status.textContent = " Tercih yüklenemedi.";
+        }
+        checkbox.onchange = async () => {
+            checkbox.disabled = true;
+            try {
+                await store.api("PUT", reminderPath, {enabled: checkbox.checked});
+                status.textContent = " Kaydedildi.";
+                refreshReminders();
+            } catch {
+                checkbox.checked = !checkbox.checked;
+                status.textContent = " Kaydedilemedi.";
+            } finally {
+                checkbox.disabled = false;
+            }
+        };
+    }
+
     function topNotices() {
+        queueMicrotask(refreshReminders);
         const notice = store.currentNotice();
         const hint = store.showSignupHint();
         return `<aside class="account-top-notices" aria-label="Hesap bildirimleri" ${notice || hint ? "" : "hidden"}>
+            <div class="account-banner account-banner-hint" data-reminder-banner aria-live="polite" hidden></div>
             <p class="account-banner" role="status" ${notice && !notice.error ? "" : "hidden"}>${notice && !notice.error ? escapeHtml(notice.text) : ""}</p>
             <p class="account-banner account-banner-error" role="alert" ${notice?.error ? "" : "hidden"}>${notice?.error ? escapeHtml(notice.text) : ""}</p>
             <div class="account-banner account-banner-hint" ${hint ? "" : "hidden"}>
@@ -53,7 +137,7 @@
         const notices = document.querySelector(".account-top-notices");
         if (!notices) return;
         const notice = store.currentNotice();
-        notices.hidden = !notice && !store.showSignupHint();
+        notices.hidden = !notice && !store.showSignupHint() && notices.querySelector("[data-reminder-banner]").hidden;
         for (const element of notices.querySelectorAll("[role]")) {
             const matches = notice && element.matches(notice.error ? '[role="alert"]' : '[role="status"]');
             element.hidden = !matches;
@@ -61,7 +145,7 @@
                 element.textContent = matches ? notice.text : "";
             }
         }
-        notices.querySelector(".account-banner-hint").hidden = !store.showSignupHint();
+        notices.querySelector(".account-banner-hint:not([data-reminder-banner])").hidden = !store.showSignupHint();
     }
 
     store.subscribe(syncTopbar);
@@ -247,6 +331,59 @@
             return panel ? "/profile" : destination;
         }
 
+        function showForgotPassword() {
+            panel.innerHTML = `<h1>Şifremi unuttum</h1>
+                <p class="account-info">Hesabına kayıtlı e-posta adresini gir; tek kullanımlık şifre sıfırlama bağlantısı gönderelim.</p>
+                <form class="account-auth-form" data-forgot-form>
+                    ${authField("email", "E-posta", "email", "username", 'maxlength="254"')}
+                    <p class="saved-message" data-forgot-error role="alert"></p>
+                    <p class="account-status-ok" data-forgot-status role="status"></p>
+                    <div class="saved-actions">
+                        <button class="primary-button" type="submit">Sıfırlama bağlantısı gönder</button>
+                        <button class="outline-button" type="button" data-back-login>Girişe dön</button>
+                    </div>
+                </form>`;
+            const form = panel.querySelector("[data-forgot-form]");
+            const errorBox = form.querySelector("[data-forgot-error]");
+            const statusBox = form.querySelector("[data-forgot-status]");
+            panel.querySelector("[data-back-login]").addEventListener("click", () => showForm(true));
+            form.elements.email.focus({ preventScroll: true });
+            form.addEventListener("input", () => {
+                errorBox.textContent = "";
+                form.querySelector("#account-error-email").textContent = "";
+                form.elements.email.removeAttribute("aria-invalid");
+            });
+            form.addEventListener("submit", async event => {
+                event.preventDefault();
+                errorBox.textContent = statusBox.textContent = "";
+                const controls = Array.from(form.elements);
+                for (const control of controls) control.disabled = true;
+                try {
+                    const response = await fetch("/api/auth/forgot-password", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", "X-Onersene-Request": "1" },
+                        body: JSON.stringify({ email: form.elements.email.value })
+                    });
+                    const payload = await response.json().catch(() => ({}));
+                    if (!form.isConnected) return;
+                    if (!response.ok) {
+                        if (payload.field === "email") {
+                            form.elements.email.setAttribute("aria-invalid", "true");
+                            form.querySelector("#account-error-email").textContent = payload.message || "Geçerli bir e-posta adresi gir";
+                        } else {
+                            errorBox.textContent = payload.message || "İstek tamamlanamadı";
+                        }
+                        return;
+                    }
+                    statusBox.textContent = payload.message || "Şifre sıfırlama bağlantısı gönderildi.";
+                } catch {
+                    if (form.isConnected) errorBox.textContent = "Sunucuya ulaşılamadı. Lütfen tekrar dene.";
+                } finally {
+                    for (const control of controls) control.disabled = false;
+                }
+            });
+        }
+
         function showOnboarding() {
             panel.innerHTML = `<h1>Tercihlerini seç</h1>
                 ${preferenceForm({ budget: null, ambience: null, diet: [] }, true)}`;
@@ -276,6 +413,7 @@
                     ${authField("email", "E-posta", "email", "username", 'maxlength="254"')}
                     ${authField("password", "Şifre", "password", registering ? "new-password" : "current-password",
                         registering ? 'minlength="8" maxlength="128"' : "")}
+                    ${!registering ? '<div class="account-forgot-row"><button type="button" class="link-button" data-auth-forgot>Şifremi unuttum</button></div>' : ""}
                     ${registering ? '<p class="account-password-rules" id="account-password-rules" aria-live="polite"></p>' : ""}
                     ${registering ? '<p class="privacy-notice">Hesap oluşturarak <a href="/privacy" data-nav>Gizlilik bilgilendirmesini</a> okuduğunu kabul edersin.</p>' : ""}
                     <p class="saved-message" data-auth-error role="alert"></p>
@@ -296,6 +434,10 @@
                     showForm();
                     panel.querySelector(`[data-auth-role="${role}"]`).focus({ preventScroll: true });
                 });
+            }
+            const forgotButton = panel.querySelector("[data-auth-forgot]");
+            if (forgotButton) {
+                forgotButton.addEventListener("click", () => showForgotPassword());
             }
             mountGoogle(panel.querySelector("[data-google-button]"), async credential => {
                 await store.googleLogin(credential, role);
@@ -649,6 +791,7 @@
                 </aside>
                 <div class="profile-content">
                     ${pane("saved", `
+                        <section class="profile-card" data-coupon-history hidden></section>
                         <section class="profile-card" data-campaign-section hidden>
                             <h2>Geçerli kampanyalar</h2>
                             <div class="os-campaign-grid" data-profile-campaigns aria-live="polite"></div>
@@ -693,6 +836,7 @@
             if (displayedUser === user) return;
             displayedUser = user;
             const campaigns = page.querySelector("[data-profile-campaigns]");
+            window.Coupons.history(page.querySelector("[data-coupon-history]"), user);
             page.querySelector("[data-campaign-section]").hidden = !user;
             campaigns.textContent = user ? "Kampanyalar yükleniyor…" : "";
             if (user) window.OnerseneBusiness.loadSavedCampaigns(campaigns, true);
@@ -718,10 +862,12 @@
             </section>`;
             preferencesWrap.innerHTML = `<section class="profile-card account-profile-panel" aria-label="Tercihler" id="account-preferences" tabindex="-1">
                 <h2>Öneri tercihlerin</h2>
+                <p class="account-info">Bu tercihler öneri asistanının sıralamasını etkiler.</p>
                 <div data-profile-preferences></div>
             </section>`;
 
             const preferences = preferencesWrap.querySelector("[data-profile-preferences]");
+            bindReminderPreference(preferences);
             const logout = account.querySelector("[data-account-logout]");
             logout.addEventListener("click", async () => {
                 logout.disabled = true;
@@ -840,5 +986,89 @@
         };
     }
 
-    window.OnerseneAccount = { authLink, mountDetail, renderProfile, renderAuth, renderPrivacy, topControl, topNotices, preferenceChoices };
+    function renderResetPassword() {
+        const token = new URLSearchParams(location.search).get("token") || "";
+        shell(`<main class="content-page account-page"><div class="account-wrap account-auth" data-reset-password></div></main>`, "profile");
+        const panel = document.querySelector("[data-reset-password]");
+        if (!token) {
+            panel.innerHTML = `<h1>Şifre sıfırlama</h1>
+                <p class="saved-message" role="alert">Şifre sıfırlama bağlantısı eksik veya geçersiz.</p>
+                <div class="saved-actions"><a class="primary-button" href="/auth" data-nav>Giriş ekranına dön</a></div>`;
+            return;
+        }
+        panel.innerHTML = `<h1>Yeni şifre belirle</h1>
+            <p class="account-info">Hesabın için yeni bir şifre belirle. İşlem tamamlandığında tüm açık oturumların kapatılır.</p>
+            <form class="account-auth-form" data-reset-form>
+                ${authField("password", "Yeni şifre", "password", "new-password", 'minlength="8" maxlength="128"')}
+                <p class="account-password-rules" id="account-password-rules" aria-live="polite"></p>
+                ${authField("passwordConfirm", "Yeni şifre (tekrar)", "password", "new-password", 'minlength="8" maxlength="128"')}
+                <p class="saved-message" data-reset-error role="alert"></p>
+                <p class="account-status-ok" data-reset-status role="status"></p>
+                <button class="primary-button" type="submit">Şifreyi güncelle</button>
+            </form>`;
+        const form = panel.querySelector("[data-reset-form]");
+        const password = form.elements.password;
+        const confirm = form.elements.passwordConfirm;
+        const rules = panel.querySelector("#account-password-rules");
+        const errorBox = form.querySelector("[data-reset-error]");
+        const statusBox = form.querySelector("[data-reset-status]");
+        const updateRules = () => {
+            const size = Array.from(password.value).length;
+            const checks = [
+                [size >= 8 && size <= 128, "8–128 karakter"],
+                [/\p{L}/u.test(password.value), "en az bir harf"],
+                [/\p{Nd}/u.test(password.value), "en az bir rakam"]
+            ];
+            rules.innerHTML = checks.map(([met, label]) => `<span class="account-rule${met ? " met" : ""}">${met ? window.OnerseneIcons.icon("check", { size: 14 }) : ""}${label}</span>`).join(" · ");
+        };
+        password.addEventListener("input", updateRules);
+        updateRules();
+        password.focus({ preventScroll: true });
+        form.addEventListener("input", event => {
+            const field = event.target.name;
+            event.target.removeAttribute("aria-invalid");
+            const fieldErr = form.querySelector("#account-error-" + field);
+            if (fieldErr) fieldErr.textContent = "";
+            errorBox.textContent = "";
+        });
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            errorBox.textContent = statusBox.textContent = "";
+            if (password.value !== confirm.value) {
+                confirm.setAttribute("aria-invalid", "true");
+                form.querySelector("#account-error-passwordConfirm").textContent = "Şifreler eşleşmiyor";
+                confirm.focus({ preventScroll: true });
+                return;
+            }
+            const controls = Array.from(form.elements);
+            for (const control of controls) control.disabled = true;
+            try {
+                const response = await fetch("/api/auth/reset-password", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "X-Onersene-Request": "1" },
+                    body: JSON.stringify({ token, password: password.value })
+                });
+                const payload = await response.json().catch(() => ({}));
+                if (!form.isConnected) return;
+                if (!response.ok) {
+                    if (payload.field === "password") {
+                        password.setAttribute("aria-invalid", "true");
+                        form.querySelector("#account-error-password").textContent = payload.message || "Geçersiz şifre";
+                    } else {
+                        errorBox.textContent = payload.message || "Şifre sıfırlama başarısız oldu";
+                    }
+                    return;
+                }
+                panel.innerHTML = `<h1>Şifren güncellendi</h1>
+                    <p class="account-status-ok" role="status">${escapeHtml(payload.message || "Şifren güncellendi. Yeni şifrenle giriş yapabilirsin.")}</p>
+                    <div class="saved-actions"><a class="primary-button" href="/auth" data-nav>Giriş yap</a></div>`;
+            } catch {
+                if (form.isConnected) errorBox.textContent = "Sunucuya ulaşılamadı. Lütfen tekrar dene.";
+            } finally {
+                for (const control of controls) control.disabled = false;
+            }
+        });
+    }
+
+    window.OnerseneAccount = { authLink, mountDetail, renderProfile, renderAuth, renderResetPassword, renderPrivacy, topControl, topNotices, preferenceChoices };
 })();

@@ -1,9 +1,9 @@
 import sqlite3
 
-from test_lists_api import ListApiCase
+from test_auth_api import AccountApiCase
 
 
-class InsightsApiTests(ListApiCase):
+class InsightsApiTests(AccountApiCase):
     path = "/api/me/insights"
 
     def rate(self, cookie, business, reasons, value=1):
@@ -72,7 +72,7 @@ class InsightsApiTests(ListApiCase):
     def test_reset_requires_true_and_preserves_unrelated_data(self):
         _, cookie = self.signup()
         _, other = self.signup("other@example.test")
-        list_path = self.create_list(cookie)
+        self.request("PUT", "/api/me/preferences", {"budget": "low"}, cookie=cookie)
         self.request("PUT", "/api/me/saved/1", {"status": "want"}, cookie=cookie)
         self.request("PUT", "/api/me/hidden/2", cookie=cookie)
         for current in (cookie, other):
@@ -86,7 +86,7 @@ class InsightsApiTests(ListApiCase):
         self.assertEqual(self.request("DELETE", path, {"confirm": True}, cookie=cookie)[0], 204)
         self.assertEqual(self.insights(cookie)["totals"], {"saved": 1, "visits": 0, "feedback": 0})
         self.assertEqual(self.insights(other)["totals"], {"saved": 0, "visits": 1, "feedback": 1})
-        self.assertEqual(self.request("GET", list_path, cookie=cookie)[0], 200)
+        self.assertEqual(self.request("GET", "/api/me/preferences", cookie=cookie)[1]["budget"], "low")
         self.assertEqual(self.request("GET", "/api/me/hidden", cookie=cookie)[1][0]["businessId"], 2)
         with sqlite3.connect(self.db_path) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM dismissed_prompts").fetchone(), (1,))

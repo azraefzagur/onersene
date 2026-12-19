@@ -9,13 +9,12 @@ import tempfile
 import threading
 import unittest
 from datetime import date
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from server import Handler
+from server import make_server
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -86,7 +85,7 @@ PUBLIC_FILES = {
 }
 
 SPA_ROUTES = (
-    "/", "/auth", "/categories", "/campaigns", "/business-detail", "/profile",
+    "/", "/auth", "/reset-password", "/categories", "/campaigns", "/business-detail", "/profile",
     "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns", "/menu", "/privacy",
     "/panel", "/panel/edit", "/panel/campaigns", "/panel/menu",
 )
@@ -103,7 +102,7 @@ class ExistingContractTests(unittest.TestCase):
         database_env.start()
         cls.addClassCleanup(database_env.stop)
 
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        cls.server = make_server("127.0.0.1", 0)
         cls.addClassCleanup(cls.server.server_close)
         cls.base = f"http://127.0.0.1:{cls.server.server_port}"
         thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
@@ -186,7 +185,6 @@ class ExistingContractTests(unittest.TestCase):
         probe = """
 import sys
 import threading
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import urlopen
@@ -200,24 +198,25 @@ def check_no_new_paths(phase):
         raise AssertionError(f"{phase} created: {sorted(map(str, created))}")
 
 before = paths()
-from server import Handler
+from server import make_server
 
 check_no_new_paths("server import")
-with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
-    thread = threading.Thread(target=server.serve_forever)
-    thread.start()
-    try:
-        for path in sys.argv[1:]:
-            try:
-                response = urlopen(f"http://127.0.0.1:{server.server_port}{path}", timeout=5)
-            except HTTPError as error:
-                response = error
-            with response:
-                response.read()
-            check_no_new_paths(f"GET {path}")
-    finally:
-        server.shutdown()
-        thread.join()
+server = make_server("127.0.0.1", 0)
+thread = threading.Thread(target=server.serve_forever)
+thread.start()
+try:
+    for path in sys.argv[1:]:
+        try:
+            response = urlopen(f"http://127.0.0.1:{server.server_port}{path}", timeout=5)
+        except HTTPError as error:
+            response = error
+        with response:
+            response.read()
+        check_no_new_paths(f"GET {path}")
+finally:
+    server.shutdown()
+    server.server_close()
+    thread.join()
 check_no_new_paths("server shutdown")
 """
         with tempfile.TemporaryDirectory() as temporary:

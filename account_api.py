@@ -1,30 +1,29 @@
-"""HTTP routes for demo accounts and their private data."""
+"""Flask Blueprint for demo accounts, sessions, saved places and preferences."""
 
 import json
+import os
 import re
+import secrets
 import sqlite3
-import traceback
-from datetime import datetime
+from datetime import datetime, timedelta
+
+from flask import Blueprint, Response, request
 
 import auth
+import catalog
+import mailer
 from storage import connect, timestamp, utc_now
+
+bp = Blueprint("account", __name__, url_prefix="/api")
 
 MAX_BODY = 64 * 1024
 STATUSES = {"want", "visited", "favorite"}
 BUDGETS = {"low", "mid", "high"}
 AMBIENCES = {"quiet", "lively", "any"}
 DIETS = {"vegan", "vegetarian", "gluten_free"}
-SAVED_ITEM = re.compile(r"/api/me/saved/([1-9][0-9]{0,18})")
 IMPORT_ID = re.compile(r"[1-9][0-9]{0,18}")
 NO_SESSION = "Oturum açılmadı"
 EMAIL = re.compile(r"[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+", re.ASCII)
-AUTH_ROUTES = {
-    ("POST", "/api/auth/register"),
-    ("POST", "/api/auth/login"),
-    ("POST", "/api/auth/logout"),
-    ("POST", "/api/auth/google"),
-    ("GET", "/api/auth/me"),
-}
 ROLES = {"user", "business"}
 
 
@@ -36,12 +35,34 @@ class ApiError(Exception):
             self.body["field"] = field
 
 
+def json_response(value, status=200, *, headers=None):
+    """Build a UTF-8 JSON Flask response with standard security headers."""
+    body = json.dumps(value, ensure_ascii=False)
+    response = Response(body, status=status, mimetype="application/json")
+    response.headers["Content-Type"] = "application/json; charset=utf-8"
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    if headers:
+        for key, val in headers.items():
+            response.headers[key] = val
+    return response
+
+
+def empty_response(status=204):
+    """Build an empty Flask response with standard security headers."""
+    response = Response("", status=status)
+    response.headers.pop("Content-Type", None)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
 def reject_constant(value):
     raise ValueError(value)
 
 
-def read_body(handler, required):
-    length_text = handler.headers.get("Content-Length", "0")
+def read_body(required=True):
+    length_text = request.headers.get("Content-Length", "0")
     if not re.fullmatch(r"[0-9]+", length_text):
         raise ApiError(400, "Geçersiz istek uzunluğu")
     length_text = length_text.lstrip("0") or "0"
@@ -50,15 +71,26 @@ def read_body(handler, required):
     length = int(length_text)
     if not required and length == 0:
         return {}
-    if handler.headers.get_content_type() != "application/json":
+    if request.mimetype != "application/json":
         raise ApiError(415, "İstek gövdesi application/json olmalıdır")
     try:
-        value = json.loads(handler.rfile.read(length).decode("utf-8"), parse_constant=reject_constant)
-    except (ValueError, RecursionError):
+        raw = request.get_data(cache=False, as_text=True)
+        value = json.loads(raw, parse_constant=reject_constant)
+    except (ValueError, RecursionError, UnicodeError):
         raise ApiError(400, "Geçersiz JSON gövdesi") from None
     if not isinstance(value, dict):
         raise ApiError(400, "JSON gövdesi bir nesne olmalıdır")
     return value
+
+
+def require_session(db):
+    token = auth.read_token(request.headers)
+    if not token:
+        raise ApiError(401, NO_SESSION)
+    user = auth.session_user(db, token)
+    if not user:
+        raise ApiError(401, NO_SESSION)
+    return user
 
 
 def text_field(body, name, message):
@@ -72,16 +104,24 @@ def text_field(body, name, message):
     return value
 
 
-def credentials(body):
+def validate_email(body):
     email_error = "Geçerli bir e-posta adresi gir"
     email = text_field(body, "email", email_error).strip().lower()
     if len(email) > 254 or not EMAIL.fullmatch(email):
         raise ApiError(400, email_error, "email")
+    return email
+
+
+def validate_password(body):
     password_error = "Şifre 8–128 karakter olmalı ve en az bir harf ve bir rakam içermeli"
     password = text_field(body, "password", password_error)
     if not 8 <= len(password) <= 128 or not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password):
         raise ApiError(400, password_error, "password")
-    return email, password
+    return password
+
+
+def credentials(body):
+    return validate_email(body), validate_password(body)
 
 
 def public_user(user):
@@ -93,26 +133,6 @@ def account_role(body):
     if not isinstance(role, str) or role not in ROLES:
         raise ApiError(400, "Geçersiz hesap türü", "role")
     return role
-
-
-def send(handler, status, body=None, cookie=None, disposition=None):
-    if body is not None and cookie is None and disposition is None:
-        handler.send_json(status, body)
-        return
-    handler.send_response(status)
-    if cookie is not None:
-        handler.send_header("Set-Cookie", cookie)
-    if disposition is not None:
-        handler.send_header("Content-Disposition", disposition)
-    if body is not None:
-        encoded = json.dumps(body, ensure_ascii=False).encode("utf-8")
-        handler.send_header("Content-Type", "application/json; charset=utf-8")
-        handler.send_header("Content-Length", str(len(encoded)))
-    handler.send_header("Cache-Control", "no-store")
-    handler.send_header("X-Content-Type-Options", "nosniff")
-    handler.end_headers()
-    if body is not None:
-        handler.wfile.write(encoded)
 
 
 def register(db, body):
@@ -141,7 +161,8 @@ def login(db, body, ip):
     email, password = credentials(body)
     user = db.execute(
         """SELECT users.id, email, display_name, password_hash, COALESCE(account.role, 'user') AS role
-           FROM users LEFT JOIN user_accounts AS account ON account.user_id = users.id WHERE email = ?""", (email,)
+           FROM users LEFT JOIN user_accounts AS account ON account.user_id = users.id WHERE email = ?""",
+        (email,),
     ).fetchone()
     try:
         allowed = auth.logins.check_login(
@@ -155,84 +176,11 @@ def login(db, body, ip):
         raise ApiError(429, "Çok fazla giriş denemesi. Daha sonra tekrar dene.")
     if not allowed:
         raise ApiError(401, "E-posta veya şifre hatalı")
-    db.execute("DELETE FROM sessions WHERE user_id = ? AND expires_at <= ?",
-               (user["id"], timestamp(utc_now())))
+    db.execute(
+        "DELETE FROM sessions WHERE user_id = ? AND expires_at <= ?",
+        (user["id"], timestamp(utc_now())),
+    )
     return public_user(user), auth.create_session(db, user["id"])
-
-
-def handle_auth(handler, path):
-    method = handler.command
-    token = auth.read_token(handler.headers)
-    if method == "GET":
-        if token:
-            with connect() as db:
-                user = auth.session_user(db, token)
-            if user:
-                return send(handler, 200, public_user(user))
-        raise ApiError(401, NO_SESSION)
-    if path == "/api/auth/logout":
-        read_body(handler, required=False)
-        if token:
-            with connect() as db:
-                db.execute("DELETE FROM sessions WHERE token_hash = ?", (auth.token_hash(token),))
-        return send(handler, 204, cookie=auth.session_cookie())
-    ip = handler.client_address[0]
-    if path == "/api/auth/google":
-        import google_auth
-
-        return google_auth.handle(handler, ip)
-    if path == "/api/auth/register" and not auth.registrations.accept_request(ip):
-        raise ApiError(429, "Çok fazla kayıt denemesi. Daha sonra tekrar dene.")
-    body = read_body(handler, required=True)
-    with connect() as db:
-        if path == "/api/auth/register":
-            user, token = register(db, body)
-            status = 201
-        else:
-            user, token = login(db, body, ip)
-            status = 200
-    return send(handler, status, user, auth.session_cookie(token))
-
-
-def dispatch(handler, path, businesses):
-    method = handler.command
-    auth_route = (method, path) in AUTH_ROUTES
-    saved_item = SAVED_ITEM.fullmatch(path) if method in ("PUT", "DELETE") else None
-    private_route = saved_item or (method, path) in {
-        ("GET", "/api/me/saved"),
-        ("POST", "/api/me/import"),
-        ("GET", "/api/me/preferences"),
-        ("PUT", "/api/me/preferences"),
-    }
-    privacy_route = (method, path) in {("GET", "/api/me/export"), ("DELETE", "/api/me")}
-    from feedback_api import handle as handle_feedback, match_route as match_feedback
-    from lists_api import handle as handle_list, match_route as match_list
-
-    list_route = match_list(method, path) if not auth_route and not private_route else None
-    feedback_route = match_feedback(method, path) if not auth_route and not private_route and not list_route else None
-    if not auth_route and not private_route and not list_route and not feedback_route and not privacy_route:
-        return False
-    try:
-        if handler.command != "GET" and handler.headers.get("X-Onersene-Request") != "1":
-            raise ApiError(403, "İstek doğrulanamadı")
-        if auth_route:
-            handle_auth(handler, path)
-        elif privacy_route:
-            from privacy_api import handle as handle_privacy
-
-            handle_privacy(handler, businesses)
-        elif list_route:
-            handle_list(handler, list_route, businesses)
-        elif feedback_route:
-            handle_feedback(handler, feedback_route, businesses)
-        else:
-            handle_private(handler, path, saved_item, businesses)
-    except ApiError as error:
-        send(handler, error.status, error.body)
-    except Exception:
-        traceback.print_exc()
-        send(handler, 500, {"message": "Beklenmeyen bir sunucu hatası oluştu"})
-    return True
 
 
 def saved_record(row, business_ids):
@@ -342,49 +290,239 @@ def update_preferences(db, user_id, body):
     return preferences
 
 
-def private_response(handler, path, saved_item, business_ids, db, user_id):
-    method = handler.command
-    if method == "GET":
-        if path == "/api/me/preferences":
-            return 200, get_preferences(db, user_id)
+# ---------- auth routes ----------
+
+@bp.get("/auth/me")
+def auth_me():
+    token = auth.read_token(request.headers)
+    if token:
+        with connect() as db:
+            user = auth.session_user(db, token)
+        if user:
+            return json_response(public_user(user))
+    raise ApiError(401, NO_SESSION)
+
+
+@bp.get("/auth/me/<path:_rest>")
+def auth_me_subpath(_rest):
+    raise ApiError(401, NO_SESSION)
+
+
+@bp.post("/auth/register")
+def auth_register():
+    ip = request.remote_addr or "127.0.0.1"
+    if not auth.registrations.accept_request(ip):
+        raise ApiError(429, "Çok fazla kayıt denemesi. Daha sonra tekrar dene.")
+    body = read_body(required=True)
+    with connect() as db:
+        user, token = register(db, body)
+    return auth.set_session_cookie(json_response(user, 201), token)
+
+
+@bp.post("/auth/login")
+def auth_login():
+    ip = request.remote_addr or "127.0.0.1"
+    body = read_body(required=True)
+    with connect() as db:
+        user, token = login(db, body, ip)
+    return auth.set_session_cookie(json_response(user, 200), token)
+
+
+@bp.post("/auth/logout")
+def auth_logout():
+    read_body(required=False)
+    token = auth.read_token(request.headers)
+    if token:
+        with connect() as db:
+            db.execute("DELETE FROM sessions WHERE token_hash = ?", (auth.token_hash(token),))
+    return auth.set_session_cookie(empty_response(204))
+
+
+@bp.post("/auth/google")
+def auth_google():
+    import google_auth
+
+    ip = request.remote_addr or "127.0.0.1"
+    return google_auth.handle(ip)
+
+
+RESET_REQUEST_OK = {
+    "message": "Eğer bu e-posta adresiyle kayıtlı bir hesap varsa şifre sıfırlama bağlantısı gönderildi."
+}
+RESET_INVALID_ERROR = "Şifre sıfırlama bağlantısı geçersiz veya süresi dolmuş."
+
+
+@bp.post("/auth/forgot-password")
+def auth_forgot_password():
+    ip = request.remote_addr or "127.0.0.1"
+    if not auth.password_resets.accept_request(("forgot-ip", ip)):
+        raise ApiError(429, "Çok fazla şifre sıfırlama isteği. Daha sonra tekrar dene.")
+    body = read_body(required=True)
+    email = validate_email(body)
+    if not auth.password_resets.accept_request(("forgot-email", email)):
+        raise ApiError(429, "Çok fazla şifre sıfırlama isteği. Daha sonra tekrar dene.")
+
+    token = None
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        user = db.execute("SELECT id, email FROM users WHERE email = ?", (email,)).fetchone()
+        if user:
+            now = utc_now()
+            now_ts = timestamp(now)
+            expires_ts = timestamp(now + timedelta(seconds=auth.PASSWORD_RESET_SECONDS))
+            token = secrets.token_urlsafe(32)
+            db.execute(
+                "UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
+                (now_ts, user["id"]),
+            )
+            db.execute(
+                """INSERT INTO password_reset_tokens (user_id, token_hash, created_at, expires_at)
+                   VALUES (?, ?, ?, ?)""",
+                (user["id"], auth.token_hash(token), now_ts, expires_ts),
+            )
+    if token:
+        base_url = os.environ.get("ONERSENE_BASE_URL", "").strip().rstrip("/") or request.host_url.rstrip("/")
+        reset_url = f"{base_url}/reset-password?token={token}"
+        mailer.send_password_reset(email, reset_url)
+    return json_response(RESET_REQUEST_OK, 200)
+
+
+@bp.post("/auth/reset-password")
+def auth_reset_password():
+    ip = request.remote_addr or "127.0.0.1"
+    if not auth.password_resets.accept_request(("reset-ip", ip)):
+        raise ApiError(429, "Çok fazla şifre sıfırlama denemesi. Daha sonra tekrar dene.")
+    body = read_body(required=True)
+    token = body.get("token")
+    if not isinstance(token, str) or not auth.TOKEN_PATTERN.fullmatch(token):
+        raise ApiError(400, RESET_INVALID_ERROR, "token")
+    password = validate_password(body)
+    password_hash = auth.hash_password(password)
+    now_ts = timestamp(utc_now())
+    hashed = auth.token_hash(token)
+
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute(
+            """SELECT id, user_id, expires_at, used_at FROM password_reset_tokens
+               WHERE token_hash = ?""",
+            (hashed,),
+        ).fetchone()
+        if not row or row["used_at"] is not None or row["expires_at"] <= now_ts:
+            raise ApiError(400, RESET_INVALID_ERROR, "token")
+        db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (password_hash, row["user_id"]))
+        db.execute(
+            "UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
+            (now_ts, row["user_id"]),
+        )
+        db.execute("DELETE FROM sessions WHERE user_id = ?", (row["user_id"],))
+    return auth.set_session_cookie(
+        json_response({"message": "Şifren güncellendi. Yeni şifrenle giriş yapabilirsin."}, 200)
+    )
+
+
+# ---------- private saved places & preferences routes ----------
+
+@bp.get("/me/saved")
+def list_saved_places():
+    token = auth.read_token(request.headers)
+    if not token:
+        raise ApiError(401, NO_SESSION)
+    business_ids = {b["id"] for b in catalog.all_businesses()}
+    with connect() as db:
+        user = auth.session_user(db, token)
+        if not user:
+            raise ApiError(401, NO_SESSION)
         rows = db.execute(
             "SELECT business_id, status, note, updated_at FROM saved_places WHERE user_id = ? ORDER BY business_id",
-            (user_id,),
+            (user["id"],),
         )
-        return 200, [saved_record(row, business_ids) for row in rows]
+        items = [saved_record(row, business_ids) for row in rows]
+    return json_response(items)
 
-    body = read_body(handler, required=method != "DELETE")
-    if path == "/api/me/preferences":
-        return 200, update_preferences(db, user_id, body)
-    if path == "/api/me/import":
-        from feedback_api import import_history
 
+@bp.put("/me/saved/<pos_int:business_id>")
+def save_place(business_id):
+    token = auth.read_token(request.headers)
+    if not token:
+        raise ApiError(401, NO_SESSION)
+    business_ids = {b["id"] for b in catalog.all_businesses()}
+    with connect() as db:
+        user = auth.session_user(db, token)
+        if not user:
+            raise ApiError(401, NO_SESSION)
+        body = read_body(required=True)
+        if business_id not in business_ids:
+            raise ApiError(404, "İşletme bulunamadı")
+        record = update_saved(db, user["id"], business_id, body, business_ids)
+    return json_response(record)
+
+
+@bp.delete("/me/saved/<pos_int:business_id>")
+def delete_saved_place(business_id):
+    token = auth.read_token(request.headers)
+    if not token:
+        raise ApiError(401, NO_SESSION)
+    business_ids = {b["id"] for b in catalog.all_businesses()}
+    with connect() as db:
+        user = auth.session_user(db, token)
+        if not user:
+            raise ApiError(401, NO_SESSION)
+        read_body(required=False)
+        if business_id not in business_ids:
+            raise ApiError(404, "İşletme bulunamadı")
+        db.execute("DELETE FROM saved_places WHERE user_id = ? AND business_id = ?", (user["id"], business_id))
+    return empty_response(204)
+
+
+@bp.post("/me/import")
+def import_user_data():
+    from feedback_api import import_history
+
+    token = auth.read_token(request.headers)
+    if not token:
+        raise ApiError(401, NO_SESSION)
+    business_ids = {b["id"] for b in catalog.all_businesses()}
+    with connect() as db:
+        user = auth.session_user(db, token)
+        if not user:
+            raise ApiError(401, NO_SESSION)
+        body = read_body(required=True)
         db.execute("BEGIN IMMEDIATE")
-        result = import_saved(db, user_id, body, business_ids) if "saved" in body else None
-        history = import_history(db, user_id, body, business_ids)
+        result = import_saved(db, user["id"], body, business_ids) if "saved" in body else None
+        history = import_history(db, user["id"], body, business_ids)
         if result is None:
             if not history:
-                return 200, import_saved(db, user_id, body, business_ids)
-            result = {"imported": 0, "skipped": 0}
-        return 200, {**result, **history}
-
-    business_id = int(saved_item[1])
-    if business_id not in business_ids:
-        raise ApiError(404, "İşletme bulunamadı")
-    if method == "PUT":
-        return 200, update_saved(db, user_id, business_id, body, business_ids)
-    db.execute("DELETE FROM saved_places WHERE user_id = ? AND business_id = ?", (user_id, business_id))
-    return 204, None
+                payload = import_saved(db, user["id"], body, business_ids)
+            else:
+                payload = {"imported": 0, "skipped": 0, **history}
+        else:
+            payload = {**result, **history}
+    return json_response(payload)
 
 
-def handle_private(handler, path, saved_item, businesses):
-    token = auth.read_token(handler.headers)
+@bp.get("/me/preferences")
+def read_preferences():
+    token = auth.read_token(request.headers)
     if not token:
         raise ApiError(401, NO_SESSION)
     with connect() as db:
         user = auth.session_user(db, token)
         if not user:
             raise ApiError(401, NO_SESSION)
-        business_ids = {business["id"] for business in businesses}
-        status, body = private_response(handler, path, saved_item, business_ids, db, user["id"])
-    send(handler, status, body)
+        prefs = get_preferences(db, user["id"])
+    return json_response(prefs)
+
+
+@bp.put("/me/preferences")
+def write_preferences():
+    token = auth.read_token(request.headers)
+    if not token:
+        raise ApiError(401, NO_SESSION)
+    with connect() as db:
+        user = auth.session_user(db, token)
+        if not user:
+            raise ApiError(401, NO_SESSION)
+        body = read_body(required=True)
+        prefs = update_preferences(db, user["id"], body)
+    return json_response(prefs)

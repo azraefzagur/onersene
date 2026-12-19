@@ -1,3 +1,4 @@
+import gc
 import hashlib
 import io
 import json
@@ -8,14 +9,13 @@ import threading
 import unittest
 from contextlib import contextmanager, nullcontext, redirect_stderr
 from http.cookies import SimpleCookie
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from auth import reset_rate_limits
-from server import Handler
+from server import make_server
 
 PASSWORD = "Workshop123"
 SIGNUP = {"email": " DEMO@example.test ", "password": PASSWORD, "displayName": " Ada "}
@@ -34,7 +34,7 @@ def without_scrypt():
 class AccountApiCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        server = make_server("127.0.0.1", 0)
         cls.base = f"http://127.0.0.1:{server.server_port}"
         cls.addClassCleanup(server.server_close)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -45,6 +45,7 @@ class AccountApiCase(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
+        self.addCleanup(gc.collect)
         self.db_path = Path(directory.name) / "test.sqlite3"
         environment = patch.dict(os.environ, {
             "ONERSENE_DB": str(self.db_path), "ONERSENE_SECURE_COOKIE": "0",

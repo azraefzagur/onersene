@@ -104,6 +104,7 @@
             campaignOnly: params.get("campaign") === "1",
             amenities: (params.get("amenity") || "").split(",").filter(Boolean),
             minRating: RATING_OPTIONS.some(([value]) => value && value === rating) ? rating : "",
+            includeNew: params.get("includeNew") !== "0",
             sort: SORT_OPTIONS.some(([value]) => value && value === sort) ? sort : "",
             focus: Number(params.get("focus")) || null
         };
@@ -111,7 +112,7 @@
 
     function hasActiveFilters(filters) {
         return Boolean(filters.categoryId || filters.q || filters.savedOnly || filters.campaignOnly ||
-            filters.amenities.length || filters.minRating || filters.sort);
+            filters.amenities.length || filters.minRating || !filters.includeNew || filters.sort);
     }
 
     // Kategoriler sayfasının adresi: geçerli filtreler + verilen değişiklikler. Arama kutusundaki yazı da korunur.
@@ -125,7 +126,10 @@
         if (filters.savedOnly) params.set("saved", "1");
         if (filters.campaignOnly) params.set("campaign", "1");
         if (filters.amenities.length) params.set("amenity", filters.amenities.join(","));
-        if (filters.minRating) params.set("rating", filters.minRating);
+        if (filters.minRating) {
+            params.set("rating", filters.minRating);
+            if (!filters.includeNew) params.set("includeNew", "0");
+        }
         if (filters.sort) params.set("sort", filters.sort);
         return "/categories" + (params.size ? "?" + params : "");
     }
@@ -203,6 +207,7 @@
     }
 
     function amenityControls(selected) {
+        if (!state.amenities.length) return `<p class="os-muted">Bu kategoride kayıtlı olanak yok.</p>`;
         return state.amenities.map(item => `<button type="button" class="discovery-category discovery-amenity" data-amenity="${escapeHtml(item.key)}"
             aria-pressed="${selected.includes(item.key)}">${escapeHtml(item.label)}</button>`).join("");
     }
@@ -228,6 +233,10 @@
                     ${selectControl("rating", "En düşük puan", RATING_OPTIONS, filters.minRating)}
                     ${selectControl("sort", "Sırala", SORT_OPTIONS, filters.sort)}
                 </div>
+                ${filters.minRating ? `<label class="os-check discovery-include-new">
+                    <input type="checkbox" data-include-new ${filters.includeNew ? "checked" : ""}>
+                    Yeni işletmeleri de göster (henüz puanlanmamış)
+                </label>` : ""}
             </div>
         </details>`;
     }
@@ -294,8 +303,11 @@
                     </aside>
                     <section class="catalog-results" aria-label="İşletmeler">
                         <section class="feedback-card" data-feedback-prompt role="region" aria-label="Gittin mi?" hidden></section>
-                        <div class="discovery-results catalog-grid" id="discovery-results" aria-live="polite">
-                            <p class="discovery-status">İşletmeler yükleniyor…</p>
+                        <div class="discovery-results catalog-grid" id="discovery-results" aria-live="polite" aria-busy="true">
+                            <span class="sr-only">İşletmeler yükleniyor…</span>
+                            <div class="ui-skeleton-card" aria-hidden="true"><div class="ui-skeleton ui-skeleton-media"></div><div class="ui-skeleton ui-skeleton-title"></div><div class="ui-skeleton ui-skeleton-text"></div></div>
+                            <div class="ui-skeleton-card" aria-hidden="true"><div class="ui-skeleton ui-skeleton-media"></div><div class="ui-skeleton ui-skeleton-title"></div><div class="ui-skeleton ui-skeleton-text"></div></div>
+                            <div class="ui-skeleton-card" aria-hidden="true"><div class="ui-skeleton ui-skeleton-media"></div><div class="ui-skeleton ui-skeleton-title"></div><div class="ui-skeleton ui-skeleton-text"></div></div>
                         </div>
                     </section>
                 </div>
@@ -306,14 +318,26 @@
     function setResults(items, error) {
         const container = document.getElementById("discovery-results");
         if (!container) return;
+        container.removeAttribute("aria-busy");
         if (error) {
-            container.innerHTML = `<div class="discovery-status discovery-error" role="alert"><strong>İşletmeler yüklenemedi.</strong><p>Bağlantıyı kontrol edip tekrar deneyin.</p><button type="button" class="outline-button" data-retry>Tekrar dene</button></div>`;
+            container.innerHTML = `<div class="ui-empty-state discovery-error" role="alert"><span class="ui-empty-icon">${icon("x", { size: 22 })}</span><strong>İşletmeler yüklenemedi</strong><p>Bağlantıyı kontrol edip tekrar deneyin.</p><button type="button" class="outline-button" data-retry>Tekrar dene</button></div>`;
         } else if (!items.length && queryState().savedOnly) {
-            container.innerHTML = `<p class="discovery-result-count">0 işletme · Örnek veriler</p><div class="discovery-status"><p>Henüz kaydettiğin bir yer yok. Kartlardaki ${icon("bookmark", { size: 16 })} düğmesiyle kaydedebilirsin.</p><button type="button" class="outline-button" data-clear-filters>Filtreleri temizle</button></div>`;
+            container.innerHTML = `<p class="discovery-result-count">0 işletme · Örnek veriler</p><div class="ui-empty-state"><span class="ui-empty-icon">${icon("bookmark", { size: 22 })}</span><strong>Henüz kaydettiğin bir yer yok</strong><p>Kartlardaki kaydet düğmesiyle beğendiğin mekânları listene ekleyebilirsin.</p><button type="button" class="outline-button" data-clear-filters>Filtreleri temizle</button></div>`;
         } else if (!items.length) {
-            container.innerHTML = `<div class="discovery-status"><strong>Sonuç bulunamadı.</strong><p>Başka bir kelime veya kategori deneyin.</p><button type="button" class="outline-button" data-clear-filters>Filtreleri temizle</button></div>`;
+            container.innerHTML = `<div class="ui-empty-state"><span class="ui-empty-icon">${icon("search", { size: 22 })}</span><strong>Sonuç bulunamadı</strong><p>Seçtiğin filtrelere uyan işletme yok. Başka bir kelime veya kategori deneyebilirsin.</p><button type="button" class="outline-button" data-clear-filters>Filtreleri temizle</button></div>`;
         } else {
-            container.innerHTML = `<p class="discovery-result-count">${items.length} işletme · Örnek veriler</p>${items.map(businessCard).join("")}`;
+            const filters = queryState();
+            let cardsHtml;
+            if (filters.sort === "rating") {
+                const rated = items.filter(item => item.rating != null);
+                const unrated = items.filter(item => item.rating == null);
+                cardsHtml = rated.map(businessCard).join("") + (unrated.length
+                    ? `<h2 class="discovery-group-heading">Yeni işletmeler (henüz puanlanmamış)</h2>${unrated.map(businessCard).join("")}`
+                    : "");
+            } else {
+                cardsHtml = items.map(businessCard).join("");
+            }
+            container.innerHTML = `<p class="discovery-result-count">${items.length} işletme · Örnek veriler</p>${cardsHtml}`;
         }
         if (!error && hiddenKey) {
             container.insertAdjacentHTML("beforeend", `<button type="button" class="saved-control feedback-hidden-toggle" data-toggle-hidden
@@ -341,16 +365,32 @@
         onSelect: selectBusiness
     };
 
-    function filteredBusinesses() {
-        const filters = queryState();
+    // Puanı olmayan yeni işletmeler için tek kural: puan filtresinde varsayılan olarak
+    // gösterilirler ("Yeni işletmeleri de göster" kapatılmadıkça); puana göre sıralamada
+    // puanlı işletmelerden sonra ayrı "Yeni" grubunda yer alırlar.
+    function filterAndSortBusinesses(source, filters, options = {}) {
+        const isSaved = options.isSaved || (id => Boolean(store.getSaved(id)));
+        const hasCampaign = options.hasCampaign || (id => state.campaigns.has(id));
         const minRating = Number(filters.minRating) || 0;
-        const items = discoveryItems.filter(item =>
-            (!filters.savedOnly || store.getSaved(item.id)) && (!filters.campaignOnly || state.campaigns.has(item.id)) &&
-            filters.amenities.every(key => (item.amenities || []).includes(key)) &&
-            (!minRating || (item.rating ?? 0) >= minRating));
-        if (filters.sort === "rating") items.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
+        const includeNew = filters.includeNew !== false;
+        const items = source.filter(item =>
+            (!filters.savedOnly || isSaved(item.id)) && (!filters.campaignOnly || hasCampaign(item.id)) &&
+            (filters.amenities || []).every(key => (item.amenities || []).includes(key)) &&
+            (!minRating || (item.rating == null ? includeNew : item.rating >= minRating)));
+        if (filters.sort === "rating") {
+            items.sort((a, b) => {
+                if (a.rating == null && b.rating == null) return a.name.localeCompare(b.name, "tr");
+                if (a.rating == null) return 1;
+                if (b.rating == null) return -1;
+                return b.rating - a.rating || a.name.localeCompare(b.name, "tr");
+            });
+        }
         if (filters.sort === "name") items.sort((a, b) => a.name.localeCompare(b.name, "tr"));
         return items;
+    }
+
+    function filteredBusinesses() {
+        return filterAndSortBusinesses(discoveryItems, queryState());
     }
 
     function visibleBusinesses(items) {
@@ -448,11 +488,13 @@
         const params = new URLSearchParams();
         if (filters.categoryId) params.set("categoryId", filters.categoryId);
         if (filters.q) params.set("q", filters.q);
+        const amenityParams = new URLSearchParams();
+        if (filters.categoryId) amenityParams.set("categoryId", filters.categoryId);
         const [categoriesResponse, businessesResponse, campaigns, amenities] = await Promise.all([
             fetch("/api/categories", { cache: "no-store" }),
             fetch("/api/businesses" + (params.size ? "?" + params : ""), { cache: "no-store" }),
             fetch("/api/campaigns", { cache: "no-store" }).then(response => response.ok ? response.json() : []).catch(() => []),
-            fetch("/api/amenities").then(response => response.ok ? response.json() : []).catch(() => [])
+            fetch("/api/amenities" + (amenityParams.size ? "?" + amenityParams : ""), { cache: "no-store" }).then(response => response.ok ? response.json() : []).catch(() => [])
         ]);
         if (!categoriesResponse.ok || !businessesResponse.ok) throw new Error("API yanıtı başarısız");
         const [categories, businesses] = await Promise.all([categoriesResponse.json(), businessesResponse.json()]);
@@ -564,6 +606,20 @@
             if (request !== state.request) return;
             applyCatalog(data);
             discoveryItems = data.businesses;
+            // Kategori değişince artık bu kategoride bulunmayan olanak seçimlerini temizle ve URL'yi güncelle.
+            const validAmenityKeys = new Set(state.amenities.map(item => item.key));
+            const prunedAmenities = filters.amenities.filter(key => validAmenityKeys.has(key));
+            if (prunedAmenities.length !== filters.amenities.length) {
+                filters.amenities = prunedAmenities;
+                history.replaceState(history.state, "", discoveryUrl({ amenities: prunedAmenities }));
+                const count = prunedAmenities.length + (filters.minRating ? 1 : 0) + (filters.sort ? 1 : 0);
+                const summary = document.querySelector(".discovery-more-filters > summary");
+                if (summary) {
+                    summary.innerHTML = `${icon("plus", { size: 16 })}Daha fazla filtre${count ? ` <span class="discovery-filter-count">${count}</span>` : ""}`;
+                }
+                const clearButton = document.querySelector("[data-clear-filters]");
+                if (clearButton) clearButton.hidden = !hasActiveFilters(filters);
+            }
             const filtered = filteredBusinesses();
             hiddenKey = filtered.filter(item => store.isHidden(item.id)).map(item => item.id).join(",");
             state.businesses = visibleBusinesses(filtered);
@@ -582,22 +638,35 @@
 
     function detailContent(business, returnTo) {
         const category = state.categories.find(item => item.id === business.categoryId);
+        const saved = Boolean(store.getSaved(business.id));
+        const hasPhoto = Boolean(business.coverPhoto);
         return `<main class="content-page discovery-detail-page">
             <div class="content-wrap discovery-detail-wrap">
                 <a href="${escapeHtml(returnTo)}" data-back class="outline-button">${icon("arrow-left", { size: 18 })}Keşfe dön</a>
-                <article class="panel discovery-detail-card">
-                    <div class="discovery-detail-symbol${business.coverPhoto ? " has-photo" : ""}">${business.coverPhoto
-                        ? `<img class="discovery-detail-photo" src="${escapeHtml(business.coverPhoto)}" alt="${escapeHtml(business.name)}">`
-                        : categoryIcon(category, { size: 44 })}</div>
-                    <div>
-                        <span class="discovery-eyebrow">Ankara · Örnek veriler</span>
-                        <h1>${escapeHtml(business.name)}</h1>
-                        <p class="discovery-detail-meta">${escapeHtml(business.categoryName)}${business.rating == null ? " · Yeni işletme" : ` · ${icon("star", { size: 14 })} ${escapeHtml(business.rating)}`}</p>
-                        <p>${escapeHtml(business.description)}</p>
-                        <p><strong>Adres:</strong> ${escapeHtml(business.address)}</p>
+                <article class="panel discovery-detail-card detail-redesigned">
+                    <div class="detail-hero-grid${hasPhoto ? " has-photo" : ""}">
+                        <div class="detail-hero-media">
+                            ${hasPhoto
+                                ? `<img class="discovery-detail-photo" src="${escapeHtml(business.coverPhoto)}" alt="${escapeHtml(business.name)}">`
+                                : `<div class="detail-mini-map" id="detail-mini-map" aria-label="İşletme konumu haritası">
+                                    <div class="detail-mini-fallback">${categoryIcon(category, { size: 28 })}<span>${escapeHtml(business.categoryName)}</span></div>
+                                </div>`}
+                        </div>
+                        <div class="detail-hero-info">
+                            <span class="discovery-eyebrow">${escapeHtml(business.categoryName)} · Ankara</span>
+                            <h1>${escapeHtml(business.name)}</h1>
+                            <p class="discovery-detail-meta">${business.rating == null ? "Yeni işletme" : `${icon("star", { size: 15 })} ${escapeHtml(business.rating)}`}</p>
+                            ${business.description ? `<p class="detail-description">${escapeHtml(business.description)}</p>` : ""}
+                            <p class="detail-address-row">${icon("pin", { size: 16 })}<span>${escapeHtml(business.address)}</span></p>
+                            <div class="detail-action-bar">
+                                <button type="button" class="saved-control detail-save-btn" data-save-id="${business.id}" aria-pressed="${saved}">${icon("bookmark", { size: 16 })}<span>${saved ? "Kaydedildi" : "Kaydet"}</span></button>
+                                <a class="saved-control saved-directions" data-visit-directions="${business.id}" href="https://www.google.com/maps/dir/?api=1&amp;destination=${escapeHtml(business.latitude)},${escapeHtml(business.longitude)}" target="_blank" rel="noopener noreferrer">${icon("locate", { size: 16 })}Yol tarifi al</a>
+                                <a class="primary-button" href="/?focus=${business.id}" data-nav>${icon("pin", { size: 16 })}Haritada gör</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="detail-sections">
                         <div class="os-detail-extras" data-business-extras></div>
-                        <a class="primary-button" href="/?focus=${business.id}" data-nav>Haritada gör</a>
-                        <a class="saved-control saved-directions" data-visit-directions="${business.id}" href="https://www.google.com/maps/dir/?api=1&amp;destination=${escapeHtml(business.latitude)},${escapeHtml(business.longitude)}" target="_blank" rel="noopener noreferrer">Yol tarifi al</a>
                         <section class="saved-detail" data-saved-detail aria-label="Mekân kaydı"></section>
                         <section class="feedback-detail" data-feedback-detail aria-label="Mekânı değerlendir"></section>
                     </div>
@@ -606,13 +675,40 @@
         </main>`;
     }
 
+    function mountDetailMiniMap(business) {
+        const container = document.getElementById("detail-mini-map");
+        if (!container || !window.maplibregl || !Number.isFinite(business.latitude) || !Number.isFinite(business.longitude)) {
+            return () => {};
+        }
+        try {
+            const mini = new window.maplibregl.Map({
+                container,
+                style: "https://tiles.openfreemap.org/styles/liberty",
+                center: [business.longitude, business.latitude],
+                zoom: 15,
+                interactive: false,
+                attributionControl: false
+            });
+            const pin = document.createElement("div");
+            pin.className = "discovery-pin selected";
+            pin.innerHTML = pinIcon(business);
+            new window.maplibregl.Marker({ element: pin, anchor: "bottom" })
+                .setLngLat([business.longitude, business.latitude])
+                .addTo(mini);
+            container.querySelector(".detail-mini-fallback")?.remove();
+            return () => mini.remove();
+        } catch {
+            return () => {};
+        }
+    }
+
     async function renderDetail() {
         const request = ++state.request;
         discoveryMap.clear();
         const returnTo = history.state?.returnTo || "/";
         const idText = new URLSearchParams(location.search).get("id");
         const id = Number(idText);
-        shell(`<main class="content-page discovery-detail-page"><div class="content-wrap discovery-detail-wrap"><a href="${escapeHtml(returnTo)}" data-back class="outline-button">${icon("arrow-left", { size: 18 })}Keşfe dön</a><p class="discovery-status">İşletme yükleniyor…</p></div></main>`);
+        shell(`<main class="content-page discovery-detail-page"><div class="content-wrap discovery-detail-wrap"><a href="${escapeHtml(returnTo)}" data-back class="outline-button">${icon("arrow-left", { size: 18 })}Keşfe dön</a><div class="panel ui-skeleton-detail" aria-busy="true"><span class="sr-only">İşletme yükleniyor…</span><div class="ui-skeleton ui-skeleton-banner" aria-hidden="true"></div><div class="ui-skeleton ui-skeleton-title" aria-hidden="true"></div><div class="ui-skeleton ui-skeleton-text" aria-hidden="true"></div><div class="ui-skeleton ui-skeleton-text short" aria-hidden="true"></div></div></div></main>`);
         if (!idText || !Number.isSafeInteger(id) || id <= 0) {
             return showDetailError("Geçerli bir işletme seçilmedi.", returnTo);
         }
@@ -625,10 +721,11 @@
             if (!business || business.id !== id) throw new Error("Geçersiz işletme yanıtı");
             if (request !== state.request) return;
             shell(detailContent(business, returnTo));
+            const leaveMiniMap = business.coverPhoto ? () => {} : mountDetailMiniMap(business);
             const leaveDetail = window.OnerseneAccount.mountDetail(document.querySelector("[data-saved-detail]"), business.id);
             const leaveFeedback = window.OnerseneFeedback.mountDetail(document.querySelector("[data-feedback-detail]"), business.id);
             const leaveExtras = window.OnerseneBusiness.mountExtras(document.querySelector("[data-business-extras]"), business.id);
-            leaveAccount = () => { leaveDetail(); leaveFeedback(); leaveExtras(); };
+            leaveAccount = () => { leaveMiniMap(); leaveDetail(); leaveFeedback(); leaveExtras(); };
         } catch (error) {
             if (request === state.request) showDetailError("İşletme yüklenemedi. Lütfen tekrar deneyin.", returnTo, true);
         }
@@ -642,7 +739,7 @@
         ++state.request;
         discoveryMap.clear();
         const names = {
-            "/auth": "Giriş ve kayıt", "/profile": "Profil", "/profile.html": "Profil",
+            "/auth": "Giriş ve kayıt", "/reset-password": "Şifre sıfırlama", "/profile": "Profil", "/profile.html": "Profil",
             "/business-profile": "İşletme paneli", "/business-campaigns": "Kampanya yönetimi",
             "/menu": "Menü yönetimi", "/ai-chat": "Yeri sohbeti", "/campaigns": "Kampanyalar"
         };
@@ -680,6 +777,11 @@
             leaveAccount = window.OnerseneAccount.renderAuth();
             return;
         }
+        if (location.pathname === "/reset-password") {
+            ++state.request;
+            discoveryMap.clear();
+            return window.OnerseneAccount.renderResetPassword();
+        }
         if (location.pathname === "/profile" || location.pathname === "/profile.html") {
             ++state.request;
             discoveryMap.clear();
@@ -705,7 +807,7 @@
         route();
     }
 
-    window.OnerseneDiscovery = { shell, escapeHtml, navigate, categoryIcon, replaceRoute };
+    window.OnerseneDiscovery = { shell, escapeHtml, navigate, categoryIcon, replaceRoute, filterAndSortBusinesses };
 
     document.addEventListener("keydown", event => {
         if (event.key === "Escape" && document.querySelector('[data-place-menu][aria-expanded="true"]')) {
@@ -807,6 +909,11 @@
         navigate(discoveryUrl({ q: document.getElementById("discovery-query").value }));
     });
     document.addEventListener("change", event => {
+        if (event.target.matches("[data-include-new]")) {
+            navigate(discoveryUrl({ includeNew: event.target.checked }));
+            document.querySelector("[data-include-new]")?.focus({ preventScroll: true });
+            return;
+        }
         const select = event.target.closest("[data-filter-rating], [data-filter-sort]");
         if (!select) return;
         navigate(discoveryUrl(select.hasAttribute("data-filter-rating") ? { minRating: select.value } : { sort: select.value }));

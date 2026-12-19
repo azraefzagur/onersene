@@ -555,6 +555,127 @@ textarea:focus-visible,
     padding: 8px 10px;
 }
 
+.os-review-form {
+    margin: 12px 0 16px;
+}
+
+.os-review-stars {
+    border: 0;
+    padding: 0;
+    margin: 0 0 8px;
+}
+
+.os-review-stars legend {
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+.os-star-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.os-star-choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--ui-border);
+    background: var(--ui-surface);
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+
+.os-star-choice:has(input:checked) {
+    border-color: var(--ui-star);
+    background: var(--ui-surface-2);
+    font-weight: 600;
+}
+
+.os-review-list {
+    list-style: none;
+    padding: 0;
+    margin: 12px 0 0;
+    display: grid;
+    gap: 10px;
+}
+
+.os-review-item {
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid var(--ui-border);
+    background: var(--ui-surface);
+}
+
+.os-review-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.os-review-comment {
+    margin: 6px 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.os-address-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+}
+
+.os-address-row > label {
+    flex: 1;
+}
+
+.os-geocode-btn {
+    white-space: nowrap;
+    min-height: 44px;
+}
+
+.os-geocode-status {
+    margin: -4px 0 6px;
+    font-size: 0.88rem;
+}
+
+.os-geocode-error {
+    color: var(--ui-danger, #c62828);
+}
+
+@media (max-width: 600px) {
+    .os-address-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
+.os-chat-head-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.discovery-include-new {
+    margin-top: 8px;
+    font-size: 0.88rem;
+}
+
+.discovery-group-heading {
+    grid-column: 1 / -1;
+    margin: 12px 0 4px;
+    padding-top: 12px;
+    border-top: 1px solid var(--ui-border);
+    font-size: 0.95rem;
+    color: var(--ui-muted);
+}
+
 /* ---------- Kampanya: turuncu yalnızca burada ---------- */
 .os-campaign-chip {
     display: inline-flex;
@@ -736,6 +857,30 @@ textarea:focus-visible,
 
 .os-chat-home .os-rec-card {
     padding: 12px;
+}
+
+.os-rec-card {
+    grid-template-columns: 30px minmax(0, 1fr);
+}
+
+.os-rec-body {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.os-rec-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+    line-height: 1.35;
+}
+
+.os-rec-rating {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
 }
 
 .os-chat-home .os-rec-actions {
@@ -1642,4 +1787,411 @@ a.discovery-category {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+}
+
+/* ---------- Issue #27: İskelet yükleyiciler, boş durumlar, detay ve işletme paneli düzeni ---------- */
+html,
+body {
+    overflow-x: clip;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.ui-skeleton-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+}
+
+.ui-skeleton-card,
+.ui-skeleton-detail {
+    display: grid;
+    gap: 12px;
+    padding: 18px;
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-lg);
+}
+
+.ui-skeleton {
+    border-radius: var(--ui-radius-sm, 8px);
+    background: linear-gradient(
+        90deg,
+        var(--ui-surface-2, rgba(148, 163, 184, .14)) 25%,
+        var(--ui-border, rgba(148, 163, 184, .26)) 50%,
+        var(--ui-surface-2, rgba(148, 163, 184, .14)) 75%
+    );
+    background-size: 200% 100%;
+    animation: ui-shimmer 1.4s ease-in-out infinite;
+}
+
+.ui-skeleton-media { height: 124px; border-radius: var(--ui-radius-md, 12px); }
+.ui-skeleton-banner { height: 76px; border-radius: var(--ui-radius-md, 12px); }
+.ui-skeleton-title { height: 20px; width: 65%; }
+.ui-skeleton-text { height: 14px; width: 92%; }
+.ui-skeleton-text.short { width: 55%; }
+
+@keyframes ui-shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-skeleton { animation: none; }
+}
+
+.ui-empty-state {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 10px;
+    padding: 36px 24px;
+    background: var(--ui-surface);
+    border: 1px dashed var(--ui-border);
+    border-radius: var(--ui-radius-lg);
+    color: var(--ui-text);
+}
+
+.ui-empty-state.ui-empty-compact {
+    padding: 24px 18px;
+}
+
+.ui-empty-state strong {
+    font-size: 16px;
+}
+
+.ui-empty-state p {
+    margin: 0;
+    max-width: 42ch;
+    color: var(--ui-muted);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.ui-empty-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--ui-surface-2, rgba(37, 99, 235, .1));
+    color: var(--ui-accent);
+}
+
+/* İşletme detayı: fotoğraf yokken sade, kategori renkli başlık bandı ve simgeli bilgi satırları */
+.discovery-detail-card.no-photo {
+    grid-template-columns: 1fr;
+}
+
+.discovery-detail-card.no-photo .discovery-detail-symbol {
+    width: 100%;
+    height: auto;
+    min-height: 76px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    font-weight: 600;
+    font-size: 15px;
+    border-radius: var(--ui-radius-md, 12px);
+}
+
+.discovery-detail-symbol.cat-1:not(.has-photo) { background: rgba(234, 88, 12, .12); color: #c2410c; }
+.discovery-detail-symbol.cat-2:not(.has-photo) { background: rgba(180, 83, 9, .12); color: #92400e; }
+.discovery-detail-symbol.cat-3:not(.has-photo) { background: rgba(22, 163, 74, .12); color: #15803d; }
+.discovery-detail-symbol.cat-4:not(.has-photo) { background: rgba(220, 38, 38, .12); color: #b91c1c; }
+
+[data-theme="dark"] .discovery-detail-symbol.cat-1:not(.has-photo) { background: rgba(251, 146, 60, .16); color: #fdba74; }
+[data-theme="dark"] .discovery-detail-symbol.cat-2:not(.has-photo) { background: rgba(245, 158, 11, .16); color: #fcd34d; }
+[data-theme="dark"] .discovery-detail-symbol.cat-3:not(.has-photo) { background: rgba(74, 222, 128, .16); color: #86efac; }
+[data-theme="dark"] .discovery-detail-symbol.cat-4:not(.has-photo) { background: rgba(248, 113, 113, .16); color: #fca5a5; }
+
+.discovery-info-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 10px 0;
+    color: var(--ui-text);
+    line-height: 1.5;
+}
+
+.discovery-info-row .ui-icon {
+    flex-shrink: 0;
+    margin-top: 3px;
+    color: var(--ui-accent);
+}
+
+.discovery-detail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 16px 0;
+}
+
+.discovery-detail-actions a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* İşletme paneli: kartlara ayrılmış 2 sütunlu masaüstü form düzeni */
+.os-business-form-grid {
+    display: grid;
+    gap: 18px;
+    align-items: start;
+}
+
+.os-form-column {
+    display: grid;
+    gap: 18px;
+}
+
+.os-form-card {
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding: 18px;
+    background: var(--ui-surface-2, var(--ui-surface));
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-lg);
+}
+
+.os-form-card h2,
+.os-form-card legend {
+    margin: 0;
+    padding: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ui-text);
+}
+
+.os-form-submit {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 4px;
+}
+
+@media (min-width: 900px) {
+    .os-business-form-grid {
+        grid-template-columns: 1.05fr 1fr;
+    }
+}
+
+/* Alt gezinme çubuğunun mobilde sayfa altındaki içeriği kapatmasını engelle */
+@media (max-width: 899px) {
+    .content-page {
+        padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+    }
+}
+
+.os-file-button:focus-within,
+.ui-empty-state a:focus-visible,
+.link-button:focus-visible {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: 2px;
+}
+
+/* ---------- Issue #42: Yeniden düzenlenen işletme detay sayfası ---------- */
+.discovery-detail-card.detail-redesigned {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 24px;
+}
+
+.detail-hero-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 20px;
+    align-items: start;
+}
+
+@media (min-width: 820px) {
+    .detail-hero-grid {
+        grid-template-columns: 280px 1fr;
+        gap: 24px;
+    }
+}
+
+.detail-hero-media {
+    width: 100%;
+    height: 210px;
+    border-radius: var(--ui-radius-lg);
+    overflow: hidden;
+    border: 1px solid var(--ui-border);
+    background: var(--ui-surface-2, var(--ui-surface));
+}
+
+.detail-hero-media .discovery-detail-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.detail-mini-map {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+.detail-mini-fallback {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    height: 100%;
+    color: var(--ui-accent);
+    font-weight: 600;
+}
+
+.detail-hero-info {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+}
+
+.detail-hero-info h1 {
+    margin: 0;
+}
+
+.detail-description {
+    margin: 0;
+    color: var(--ui-text);
+    line-height: 1.55;
+}
+
+.detail-address-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0;
+    color: var(--ui-muted);
+    font-size: 14px;
+}
+
+.detail-address-row .ui-icon {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--ui-accent);
+}
+
+.detail-action-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+.detail-action-bar > * {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.detail-sections {
+    display: grid;
+    gap: 18px;
+    border-top: 1px solid var(--ui-border);
+    padding-top: 20px;
+}
+
+.detail-sections .os-detail-block {
+    padding: 16px 18px;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-lg);
+    background: var(--ui-surface-2, var(--ui-surface));
+}
+
+.os-coupon-foot { flex-wrap: wrap; }
+.coupon-window {
+    margin: auto;
+    width: min(92vw, 400px);
+    padding: 24px;
+    text-align: center;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+}
+.coupon-window::backdrop { background: rgb(5 12 25 / 72%); }
+.coupon-window p, [data-coupon-stats] p { margin: 16px 0; overflow-wrap: anywhere; }
+.coupon-window svg, .coupon-window video { max-width: 100%; border-radius: 10px; }
+.coupon-window strong, .coupon-window time {
+    display: block;
+    margin: 12px auto;
+    font: bold 1.35rem monospace;
+    letter-spacing: .06em;
+}
+.coupon-window time { color: var(--orange); }
+.coupon-window [hidden] { display: none; }
+.coupon-window button { margin-top: 10px; }
+
+/* Coupon QR sizing */
+.coupon-window section > svg {
+    display: block;
+    width: 220px !important;
+    height: auto !important;
+    max-width: 100%;
+    aspect-ratio: 1;
+    margin: 18px auto;
+    background: white;
+    border-radius: 12px;
+    flex-shrink: 0;
+}
+
+.coupon-window {
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+.account-forgot-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: -6px;
+}
+
+.link-button {
+    background: none;
+    border: 0;
+    padding: 4px 2px;
+    color: var(--ui-accent);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.link-button:hover {
+    color: var(--ui-accent-hover, var(--ui-accent));
+}
+
+.account-status-ok {
+    margin: 0;
+    color: var(--ui-success, #15803d);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.account-status-ok:empty {
+    display: none;
 }
