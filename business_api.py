@@ -10,6 +10,7 @@ from flask import Blueprint, request
 
 import auth
 import catalog
+import campaign_reminders
 import feedback_api
 import geocoder
 import google_auth
@@ -460,6 +461,13 @@ def ai_recommend():
 
 
 # ---------- saved campaigns routes ----------
+
+@bp.route("/me/campaign-reminders", methods=["GET", "PUT"])
+def saved_campaign_reminders():
+    uid = current_user()["id"]
+    body = read_body(required=True) if request.method == "PUT" else None
+    return json_response(campaign_reminders.handle(uid, body))
+
 
 @bp.get("/me/saved-campaigns")
 def list_saved_campaigns():

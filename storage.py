@@ -207,6 +207,21 @@ MIGRATIONS = (
         )""",
         "CREATE INDEX business_reviews_by_business ON business_reviews (business_id, updated_at DESC, id DESC)",
     )),
+    (9, (
+        """CREATE TABLE IF NOT EXISTS muted_campaign_reminders (
+            user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE
+        )""",
+        """CREATE TABLE IF NOT EXISTS dismissed_campaign_reminders (
+            user_id INTEGER NOT NULL, campaign_id INTEGER NOT NULL, day TEXT NOT NULL,
+            PRIMARY KEY(user_id, campaign_id),
+            FOREIGN KEY(user_id, campaign_id) REFERENCES saved_campaigns(user_id, campaign_id)
+                ON DELETE CASCADE
+        )""",
+        """CREATE TRIGGER IF NOT EXISTS reopen_campaign_reminder AFTER UPDATE ON campaigns
+            WHEN NEW.is_active = 1 AND (OLD.is_active = 0 OR NEW.ends_on IS NOT OLD.ends_on)
+            BEGIN DELETE FROM dismissed_campaign_reminders
+                  WHERE campaign_id = NEW.id AND day = 'ended'; END""",
+    )),
     (10, (
         "ALTER TABLE campaigns ADD COLUMN per_user_limit INTEGER NOT NULL DEFAULT 1 CHECK(per_user_limit>0)",
         "ALTER TABLE campaigns ADD COLUMN total_limit INTEGER CHECK(total_limit>0)",
@@ -255,6 +270,12 @@ def migrate(db):
         db.execute("BEGIN IMMEDIATE")
         db.execute("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY)")
         version = schema_version(db)
+        # Early reminder builds used version 8 before reviews landed on main.
+        if version == 8:
+            tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if "muted_campaign_reminders" in tables and "business_reviews" not in tables:
+                for statement in dict(MIGRATIONS)[8]:
+                    db.execute(statement)
         for number, statements in MIGRATIONS:
             if number > version:
                 for statement in statements:
