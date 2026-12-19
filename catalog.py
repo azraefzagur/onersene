@@ -69,7 +69,8 @@ def photo_from_row(row):
 
 
 def business_from_row(row, cover_photo=None):
-    return {
+    keys = row.keys()
+    item = {
         "id": row["id"],
         "name": row["name"],
         "categoryId": row["category_id"],
@@ -84,12 +85,22 @@ def business_from_row(row, cover_photo=None):
         "openingHours": row["opening_hours"],
         "coverPhoto": cover_photo,
     }
+    if "status" in keys:
+        item["status"] = row["status"]
+        item["statusNote"] = row["status_note"] or ""
+        item["verified"] = row["status"] == "approved"
+        item["submittedAt"] = row["submitted_at"]
+        item["reviewedAt"] = row["reviewed_at"]
+    if "removed_at" in keys and row["removed_at"]:
+        item["removedAt"] = row["removed_at"]
+        item["removalReason"] = row["removal_reason"] or ""
+    return item
 
 
 def campaign_from_row(row):
     keys = row.keys()
     image_filename = row["image_filename"] if "image_filename" in keys else None
-    return {
+    item = {
         "id": row["id"],
         "businessId": row["business_id"],
         "title": row["title"],
@@ -103,6 +114,16 @@ def campaign_from_row(row):
         "isActive": bool(row["is_active"]),
         "imageUrl": f"/uploads/{image_filename}" if image_filename else None,
     }
+    if "status" in keys:
+        item["status"] = row["status"]
+        item["statusNote"] = row["status_note"] or ""
+        item["verified"] = row["status"] == "approved"
+        item["submittedAt"] = row["submitted_at"]
+        item["reviewedAt"] = row["reviewed_at"]
+    if "removed_at" in keys and row["removed_at"]:
+        item["removedAt"] = row["removed_at"]
+        item["removalReason"] = row["removal_reason"] or ""
+    return item
 
 
 def menu_from_row(row):
@@ -223,7 +244,7 @@ def owner_businesses():
         covers = _cover_photos_by_business(db)
         summaries = review_summaries(db)
         result = []
-        for row in db.execute("SELECT * FROM businesses ORDER BY id"):
+        for row in db.execute("SELECT * FROM businesses WHERE removed_at IS NULL AND status = 'approved' ORDER BY id"):
             item = business_from_row(row, covers.get(row["id"]))
             if item["id"] in summaries:
                 avg, count = summaries[item["id"]]
@@ -240,7 +261,7 @@ def all_businesses():
         covers = _cover_photos_by_business(db)
         summaries = review_summaries(db)
         owners = []
-        for row in db.execute("SELECT * FROM businesses ORDER BY id"):
+        for row in db.execute("SELECT * FROM businesses WHERE removed_at IS NULL AND status = 'approved' ORDER BY id"):
             item = business_from_row(row, covers.get(row["id"]))
             if item["id"] in summaries:
                 avg, count = summaries[item["id"]]
@@ -274,7 +295,11 @@ def active_campaigns(business_id=None):
         and (business_id is None or item["businessId"] == business_id)
     ]
     if database_exists() and (business_id is None or is_owned(business_id)):
-        sql = f"SELECT c.*, (SELECT count(redeemed_at) FROM campaign_redemptions WHERE campaign_id=c.id) AS used FROM campaigns AS c WHERE {ACTIVE_SQL}"
+        sql = (
+            f"SELECT c.*, (SELECT count(redeemed_at) FROM campaign_redemptions WHERE campaign_id=c.id) AS used "
+            f"FROM campaigns AS c JOIN businesses AS b ON b.id = c.business_id "
+            f"WHERE {ACTIVE_SQL} AND c.removed_at IS NULL AND b.removed_at IS NULL AND b.status = 'approved'"
+        )
         params = [today.isoformat(), today.isoformat()]
         if business_id is not None:
             sql += " AND c.business_id = ?"

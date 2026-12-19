@@ -66,7 +66,9 @@ class BusinessApiCase(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.addCleanup(gc.collect)
         environment = patch.dict(os.environ, {
-            "ONERSENE_DB": str(Path(directory.name) / "test.sqlite3"), "ONERSENE_SECURE_COOKIE": "0",
+            "ONERSENE_DB": str(Path(directory.name) / "test.sqlite3"),
+            "ONERSENE_SECURE_COOKIE": "0",
+            "ONERSENE_AUTO_APPROVE": "1",
         })
         environment.start()
         self.addCleanup(environment.stop)
