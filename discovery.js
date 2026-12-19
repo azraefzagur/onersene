@@ -98,10 +98,11 @@
         const rating = params.get("rating") || "";
         const sort = params.get("sort") || "";
         return {
-            categoryId: params.get("categoryId") || params.get("id") || "",
+            categoryId: params.get("categoryId") || params.get("id") || params.get("category") || "",
             q: params.get("q") || "",
             savedOnly: params.get("saved") === "1",
             campaignOnly: params.get("campaign") === "1",
+            openOnly: params.get("open") === "1",
             amenities: (params.get("amenity") || "").split(",").filter(Boolean),
             minRating: RATING_OPTIONS.some(([value]) => value && value === rating) ? rating : "",
             includeNew: params.get("includeNew") !== "0",
@@ -112,7 +113,7 @@
 
     function hasActiveFilters(filters) {
         return Boolean(filters.categoryId || filters.q || filters.savedOnly || filters.campaignOnly ||
-            filters.amenities.length || filters.minRating || !filters.includeNew || filters.sort);
+            filters.openOnly || filters.amenities.length || filters.minRating || !filters.includeNew || filters.sort);
     }
 
     // Kategoriler sayfasının adresi: geçerli filtreler + verilen değişiklikler. Arama kutusundaki yazı da korunur.
@@ -125,6 +126,7 @@
         if (filters.q.trim()) params.set("q", filters.q.trim());
         if (filters.savedOnly) params.set("saved", "1");
         if (filters.campaignOnly) params.set("campaign", "1");
+        if (filters.openOnly) params.set("open", "1");
         if (filters.amenities.length) params.set("amenity", filters.amenities.join(","));
         if (filters.minRating) {
             params.set("rating", filters.minRating);
@@ -173,6 +175,12 @@
         </button>`;
     }
 
+    function openStatusBadge(businessId) {
+        const status = state.openStatuses?.get(String(businessId));
+        if (!status || status.state === "unknown") return "";
+        return `<span class="os-open-badge os-open-${escapeHtml(status.state)}">${icon("clock", { size: 13 })}<span>${escapeHtml(status.label)}</span></span>`;
+    }
+
     function businessCard(business) {
         const category = state.categories.find(item => item.id === business.categoryId);
         const hidden = store.isHidden(business.id);
@@ -191,6 +199,7 @@
                 ${renderSaveButton(business)}
             </div>
             <p>${escapeHtml(business.description)}</p>
+            ${openStatusBadge(business.id)}
             ${state.campaigns.has(business.id) ? `<span class="os-campaign-chip">${icon("percent", { size: 14 })}${escapeHtml(state.campaigns.get(business.id).title)}</span>` : ""}
             <div class="feedback-card-tools">
                 <a class="discovery-detail-link" href="/business-detail?id=${business.id}" data-nav>İşletme detayını gör ${icon("arrow-right", { size: 16 })}</a>
@@ -255,6 +264,7 @@
                     <div id="discovery-map"></div>
                     <p class="discovery-map-message" id="discovery-map-message" hidden></p>
                     <p class="os-map-legend"><span class="os-legend-dot" aria-hidden="true"></span>Kampanyası var
+                        <span class="os-legend-closed"><span class="os-legend-dot os-legend-dot-closed" aria-hidden="true"></span>Şu an kapalı</span>
                         <span class="os-legend-rec" data-legend-rec hidden><span class="os-legend-dot os-legend-dot-rec" aria-hidden="true"></span>Önerilen</span></p>
                 </div>
                 <div class="discovery-map-actions">
@@ -294,7 +304,10 @@
                                     aria-label="Sadece kaydettiklerim" aria-pressed="${filters.savedOnly}">${icon("bookmark", { size: 16 })}Kaydettiklerim</button>
                                 <button type="button" class="saved-control saved-filter" data-campaign-filter
                                     aria-pressed="${filters.campaignOnly}">${icon("percent", { size: 16 })}Kampanyası olanlar</button>
+                                <button type="button" class="saved-control saved-filter" data-open-filter
+                                    aria-pressed="${filters.openOnly}">${icon("clock", { size: 16 })}Şu an açık</button>
                             </div>
+                            <p class="os-muted os-open-hidden-note" data-open-hidden-note hidden></p>
                         </section>
                         ${moreFilters(filters)}
                         <button type="button" class="discovery-clear" data-clear-filters ${hasActiveFilters(filters) ? "" : "hidden"}>Filtreleri temizle</button>
@@ -356,6 +369,7 @@
             ? `<span class="discovery-pin-rank">${state.recommended.get(business.id)}</span>` : pinIcon(business),
         getClass: business => [
             state.campaigns.has(business.id) ? "has-campaign" : "",
+            state.openStatuses?.get(String(business.id))?.isOpen === false ? "is-closed" : "",
             state.recommended.has(business.id) ? "is-recommended" : state.recommended.size ? "is-dimmed" : ""
         ].filter(Boolean).join(" "),
         onSelect: selectBusiness
@@ -367,10 +381,12 @@
     function filterAndSortBusinesses(source, filters, options = {}) {
         const isSaved = options.isSaved || (id => Boolean(store.getSaved(id)));
         const hasCampaign = options.hasCampaign || (id => state.campaigns.has(id));
+        const getOpenStatus = options.getOpenStatus || (id => state.openStatuses?.get(String(id)) || null);
         const minRating = Number(filters.minRating) || 0;
         const includeNew = filters.includeNew !== false;
         const items = source.filter(item =>
             (!filters.savedOnly || isSaved(item.id)) && (!filters.campaignOnly || hasCampaign(item.id)) &&
+            (!filters.openOnly || getOpenStatus(item.id)?.isOpen === true) &&
             (filters.amenities || []).every(key => (item.amenities || []).includes(key)) &&
             (!minRating || (item.rating == null ? includeNew : item.rating >= minRating)));
         if (filters.sort === "rating") {
@@ -486,16 +502,23 @@
         if (filters.q) params.set("q", filters.q);
         const amenityParams = new URLSearchParams();
         if (filters.categoryId) amenityParams.set("categoryId", filters.categoryId);
-        const [categoriesResponse, businessesResponse, campaigns, amenities] = await Promise.all([
+        const [categoriesResponse, businessesResponse, campaigns, amenities, openStatuses] = await Promise.all([
             fetch("/api/categories", { cache: "no-store" }),
             fetch("/api/businesses" + (params.size ? "?" + params : ""), { cache: "no-store" }),
             fetch("/api/campaigns", { cache: "no-store" }).then(response => response.ok ? response.json() : []).catch(() => []),
-            fetch("/api/amenities" + (amenityParams.size ? "?" + amenityParams : ""), { cache: "no-store" }).then(response => response.ok ? response.json() : []).catch(() => [])
+            fetch("/api/amenities" + (amenityParams.size ? "?" + amenityParams : ""), { cache: "no-store" }).then(response => response.ok ? response.json() : []).catch(() => []),
+            fetch("/api/businesses/open-status", { cache: "no-store" }).then(response => response.ok ? response.json() : {}).catch(() => ({}))
         ]);
         if (!categoriesResponse.ok || !businessesResponse.ok) throw new Error("API yanıtı başarısız");
         const [categories, businesses] = await Promise.all([categoriesResponse.json(), businessesResponse.json()]);
         if (!Array.isArray(categories) || !Array.isArray(businesses)) throw new Error("Geçersiz API yanıtı");
-        return { categories, businesses, campaigns: Array.isArray(campaigns) ? campaigns : [], amenities: Array.isArray(amenities) ? amenities : [] };
+        return {
+            categories,
+            businesses,
+            campaigns: Array.isArray(campaigns) ? campaigns : [],
+            amenities: Array.isArray(amenities) ? amenities : [],
+            openStatuses: openStatuses && typeof openStatuses === "object" ? openStatuses : {}
+        };
     }
 
     function applyCatalog(data) {
@@ -505,7 +528,45 @@
         for (const campaign of data.campaigns) {
             if (!state.campaigns.has(campaign.businessId)) state.campaigns.set(campaign.businessId, campaign);
         }
+        state.openStatuses = new Map(Object.entries(data.openStatuses || {}));
     }
+
+    function updateUnknownHoursNote() {
+        const note = document.querySelector("[data-open-hidden-note]");
+        if (!note || !discoveryItems) return;
+        const filters = queryState();
+        if (!filters.openOnly) {
+            note.hidden = true;
+            note.textContent = "";
+            return;
+        }
+        const unknownCount = discoveryItems.filter(item =>
+            (state.openStatuses?.get(String(item.id))?.state || "unknown") === "unknown"
+        ).length;
+        note.hidden = unknownCount === 0;
+        note.textContent = unknownCount ? `Saat bilgisi olmayan ${unknownCount} işletme gizlendi.` : "";
+    }
+
+    async function refreshOpenStatuses() {
+        if (!discoveryItems) return;
+        try {
+            const response = await fetch("/api/businesses/open-status", { cache: "no-store" });
+            if (!response.ok) return;
+            const data = await response.json();
+            if (data && typeof data === "object") {
+                state.openStatuses = new Map(Object.entries(data));
+                updateUnknownHoursNote();
+                refreshSavedCards(true);
+            }
+        } catch {
+            // Keep last known statuses on transient network error.
+        }
+    }
+
+    if (typeof setInterval === "function") setInterval(refreshOpenStatuses, 60000);
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) refreshOpenStatuses();
+    });
 
     // Asistanın önerdiği işletmeler haritada sıra numarasıyla öne çıkar, diğerleri soluklaşır.
     function showRecommendations(recommendations) {
@@ -624,6 +685,7 @@
             );
             const amenityBox = document.querySelector("[data-amenity-controls]");
             if (amenityBox) amenityBox.innerHTML = amenityControls(filters.amenities);
+            updateUnknownHoursNote();
             setResults(state.businesses);
         } catch (error) {
             if (request !== state.request) return;
@@ -828,6 +890,11 @@
         if (event.target.closest("[data-campaign-filter]")) {
             navigate(discoveryUrl({ campaignOnly: !queryState().campaignOnly }));
             document.querySelector("[data-campaign-filter]")?.focus({ preventScroll: true });
+            return;
+        }
+        if (event.target.closest("[data-open-filter]")) {
+            navigate(discoveryUrl({ openOnly: !queryState().openOnly }));
+            document.querySelector("[data-open-filter]")?.focus({ preventScroll: true });
             return;
         }
         if (event.target.closest("[data-saved-filter]")) {
