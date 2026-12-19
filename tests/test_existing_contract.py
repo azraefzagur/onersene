@@ -77,6 +77,7 @@ PUBLIC_FILES = {
     "/brand-logo-dark.png": "image/png",
     "/saved-store.js": "application/javascript; charset=utf-8",
     "/account.js": "application/javascript; charset=utf-8",
+    "/admin.js": "application/javascript; charset=utf-8",
     "/feedback.js": "application/javascript; charset=utf-8",
     "/business.js": "application/javascript; charset=utf-8",
     "/app.css": "text/css; charset=utf-8",
@@ -85,7 +86,7 @@ PUBLIC_FILES = {
 }
 
 SPA_ROUTES = (
-    "/", "/auth", "/reset-password", "/categories", "/campaigns", "/business-detail", "/profile",
+    "/", "/auth", "/reset-password", "/admin", "/categories", "/campaigns", "/business-detail", "/profile",
     "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns", "/menu", "/privacy",
     "/panel", "/panel/edit", "/panel/campaigns", "/panel/menu",
 )
