@@ -125,7 +125,7 @@ def session_user(db, token):
         """SELECT users.id, users.email, users.display_name, COALESCE(account.role, 'user') AS role
            FROM sessions JOIN users ON users.id = sessions.user_id
            LEFT JOIN user_accounts AS account ON account.user_id = users.id
-           WHERE sessions.token_hash = ? AND sessions.expires_at > ? AND users.suspended_at IS NULL""",
+           WHERE sessions.token_hash = ? AND sessions.expires_at > ? AND account.suspended_at IS NULL""",
         (token_hash(token), timestamp(utc_now())),
     ).fetchone()
 

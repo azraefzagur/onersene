@@ -160,7 +160,7 @@ def register(db, body):
 def login(db, body, ip):
     email, password = credentials(body)
     user = db.execute(
-        """SELECT users.id, email, display_name, password_hash, users.suspended_at,
+        """SELECT users.id, email, display_name, password_hash, account.suspended_at,
                   COALESCE(account.role, 'user') AS role
            FROM users LEFT JOIN user_accounts AS account ON account.user_id = users.id WHERE email = ?""",
         (email,),

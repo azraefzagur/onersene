@@ -259,12 +259,12 @@ MIGRATIONS = (
         """CREATE TABLE user_accounts_new (
             user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
             role TEXT NOT NULL CHECK (role IN ('user', 'business', 'admin')),
-            google_sub TEXT UNIQUE
+            google_sub TEXT UNIQUE,
+            suspended_at TEXT
         )""",
         "INSERT INTO user_accounts_new (user_id, role, google_sub) SELECT user_id, role, google_sub FROM user_accounts",
         "DROP TABLE user_accounts",
         "ALTER TABLE user_accounts_new RENAME TO user_accounts",
-        "ALTER TABLE users ADD COLUMN suspended_at TEXT",
         "ALTER TABLE businesses ADD COLUMN removed_at TEXT",
         "ALTER TABLE businesses ADD COLUMN removal_reason TEXT",
         "ALTER TABLE campaigns ADD COLUMN removed_at TEXT",

@@ -65,7 +65,7 @@ def admin_summary():
     week_ago = timestamp(utc_now() - timedelta(days=7))
     with connect() as db:
         total_users, = db.execute("SELECT COUNT(*) FROM users").fetchone()
-        suspended_users, = db.execute("SELECT COUNT(*) FROM users WHERE suspended_at IS NOT NULL").fetchone()
+        suspended_users, = db.execute("SELECT COUNT(*) FROM user_accounts WHERE suspended_at IS NOT NULL").fetchone()
         recent_users, = db.execute("SELECT COUNT(*) FROM users WHERE created_at >= ?", (week_ago,)).fetchone()
         total_businesses, = db.execute("SELECT COUNT(*) FROM businesses").fetchone()
         removed_businesses, = db.execute("SELECT COUNT(*) FROM businesses WHERE removed_at IS NOT NULL").fetchone()
@@ -209,7 +209,7 @@ def admin_users():
     q = (request.args.get("q") or "").strip().lower()
     with connect() as db:
         rows = db.execute(
-            """SELECT users.id, users.email, users.display_name, users.created_at, users.suspended_at,
+            """SELECT users.id, users.email, users.display_name, users.created_at, account.suspended_at,
                       COALESCE(account.role, 'user') AS role
                FROM users LEFT JOIN user_accounts AS account ON account.user_id = users.id
                ORDER BY users.id DESC"""
@@ -241,7 +241,11 @@ def admin_suspend_user(user_id):
         row = db.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
         if not row:
             raise ApiError(404, "Kullanıcı bulunamadı")
-        db.execute("UPDATE users SET suspended_at = ? WHERE id = ?", (now_ts, user_id))
+        db.execute(
+            """INSERT INTO user_accounts (user_id, role, suspended_at) VALUES (?, 'user', ?)
+               ON CONFLICT (user_id) DO UPDATE SET suspended_at = excluded.suspended_at""",
+            (user_id, now_ts),
+        )
         db.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
         log_action(db, admin["id"], "suspend_user", "user", user_id, reason)
     return json_response({"id": user_id, "suspendedAt": now_ts})
@@ -257,7 +261,7 @@ def admin_unsuspend_user(user_id):
         row = db.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
         if not row:
             raise ApiError(404, "Kullanıcı bulunamadı")
-        db.execute("UPDATE users SET suspended_at = NULL WHERE id = ?", (user_id,))
+        db.execute("UPDATE user_accounts SET suspended_at = NULL WHERE user_id = ?", (user_id,))
         log_action(db, admin["id"], "unsuspend_user", "user", user_id, reason)
     return json_response({"id": user_id, "suspendedAt": None})
 
