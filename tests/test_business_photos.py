@@ -106,6 +106,7 @@ class BusinessPhotoTests(BusinessApiCase):
         self.upload(owner, b"not-an-image", "image/jpeg", expect=400)
         self.upload(owner, MIN_PNG, "image/jpeg", expect=400)
         self.upload(owner, b"", "image/jpeg", expect=400)
+        self.assertEqual(business_api.MAX_PHOTO_BYTES, 2 * 1024 * 1024)
         with patch.object(business_api, "MAX_PHOTO_BYTES", 64):
             self.upload(owner, MIN_JPEG + b"x" * 64, "image/jpeg", expect=413)
 

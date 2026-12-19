@@ -27,7 +27,7 @@ class DemoApiTests(unittest.TestCase):
 
     def test_category_and_text_filters_combine_and_clear(self):
         all_businesses = self.get_json("/api/businesses")
-        self.assertEqual([item["id"] for item in all_businesses], list(range(1, 14)))
+        self.assertEqual([item["id"] for item in all_businesses], list(range(1, 56)))
         for category in self.get_json("/api/categories"):
             self.assertTrue(
                 self.get_json(f"/api/businesses?categoryId={category['id']}"),
@@ -40,20 +40,20 @@ class DemoApiTests(unittest.TestCase):
         self.assertEqual(self.get_json("/api/businesses?categoryId=1&q=kafe"), [])
         self.assertEqual(
             [item["id"] for item in self.get_json("/api/businesses?q=maltepe")],
-            [5, 6, 10, 11],
+            [5, 6, 10, 11, 14, 17, 20, 23, 26, 29, 32, 35, 38, 41, 44, 47, 50, 53],
         )
         self.assertEqual(
             [item["id"] for item in self.get_json("/api/businesses")],
-            list(range(1, 14)),
+            list(range(1, 56)),
         )
 
     def test_search_returns_filtered_items_and_total(self):
         result = self.get_json("/api/businesses/search?q=market&page=1&pageSize=12")
-        self.assertEqual(result["total"], 3)
-        self.assertEqual([item["id"] for item in result["items"]], [3, 9, 10])
+        self.assertEqual(result["total"], 9)
+        self.assertEqual([item["id"] for item in result["items"]], [3, 9, 10, 26, 27, 28, 29, 30, 31])
         page_two = self.get_json("/api/businesses/search?q=market&page=2&pageSize=2")
-        self.assertEqual(page_two["total"], 3)
-        self.assertEqual([item["id"] for item in page_two["items"]], [10])
+        self.assertEqual(page_two["total"], 9)
+        self.assertEqual([item["id"] for item in page_two["items"]], [10, 26])
 
     def test_business_detail_and_missing_id(self):
         business = self.get_json("/api/businesses/1")
