@@ -85,6 +85,12 @@ def business_from_row(row, cover_photo=None):
         "openingHours": row["opening_hours"],
         "coverPhoto": cover_photo,
     }
+    if "status" in keys:
+        item["status"] = row["status"]
+        item["statusNote"] = row["status_note"] or ""
+        item["verified"] = row["status"] == "approved"
+        item["submittedAt"] = row["submitted_at"]
+        item["reviewedAt"] = row["reviewed_at"]
     if "removed_at" in keys and row["removed_at"]:
         item["removedAt"] = row["removed_at"]
         item["removalReason"] = row["removal_reason"] or ""
@@ -106,6 +112,12 @@ def campaign_from_row(row):
         "endsOn": row["ends_on"],
         "isActive": bool(row["is_active"]),
     }
+    if "status" in keys:
+        item["status"] = row["status"]
+        item["statusNote"] = row["status_note"] or ""
+        item["verified"] = row["status"] == "approved"
+        item["submittedAt"] = row["submitted_at"]
+        item["reviewedAt"] = row["reviewed_at"]
     if "removed_at" in keys and row["removed_at"]:
         item["removedAt"] = row["removed_at"]
         item["removalReason"] = row["removal_reason"] or ""
@@ -230,7 +242,7 @@ def owner_businesses():
         covers = _cover_photos_by_business(db)
         summaries = review_summaries(db)
         result = []
-        for row in db.execute("SELECT * FROM businesses WHERE removed_at IS NULL ORDER BY id"):
+        for row in db.execute("SELECT * FROM businesses WHERE removed_at IS NULL AND status = 'approved' ORDER BY id"):
             item = business_from_row(row, covers.get(row["id"]))
             if item["id"] in summaries:
                 avg, count = summaries[item["id"]]
@@ -247,7 +259,7 @@ def all_businesses():
         covers = _cover_photos_by_business(db)
         summaries = review_summaries(db)
         owners = []
-        for row in db.execute("SELECT * FROM businesses WHERE removed_at IS NULL ORDER BY id"):
+        for row in db.execute("SELECT * FROM businesses WHERE removed_at IS NULL AND status = 'approved' ORDER BY id"):
             item = business_from_row(row, covers.get(row["id"]))
             if item["id"] in summaries:
                 avg, count = summaries[item["id"]]
@@ -284,7 +296,7 @@ def active_campaigns(business_id=None):
         sql = (
             f"SELECT c.*, (SELECT count(redeemed_at) FROM campaign_redemptions WHERE campaign_id=c.id) AS used "
             f"FROM campaigns AS c JOIN businesses AS b ON b.id = c.business_id "
-            f"WHERE {ACTIVE_SQL} AND c.removed_at IS NULL AND b.removed_at IS NULL"
+            f"WHERE {ACTIVE_SQL} AND c.removed_at IS NULL AND b.removed_at IS NULL AND b.status = 'approved'"
         )
         params = [today.isoformat(), today.isoformat()]
         if business_id is not None:

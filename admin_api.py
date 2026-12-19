@@ -1,5 +1,6 @@
 """Flask Blueprint for administrator moderation, suspension, and audit logs (#48)."""
 
+import math
 from datetime import date, timedelta
 
 from flask import Blueprint, request
@@ -68,11 +69,12 @@ def admin_summary():
         suspended_users, = db.execute("SELECT COUNT(*) FROM user_accounts WHERE suspended_at IS NOT NULL").fetchone()
         recent_users, = db.execute("SELECT COUNT(*) FROM users WHERE created_at >= ?", (week_ago,)).fetchone()
         total_businesses, = db.execute("SELECT COUNT(*) FROM businesses").fetchone()
+        pending_applications, = db.execute("SELECT COUNT(*) FROM businesses WHERE status = 'pending'").fetchone()
         removed_businesses, = db.execute("SELECT COUNT(*) FROM businesses WHERE removed_at IS NOT NULL").fetchone()
         live_campaigns, = db.execute(
             """SELECT COUNT(*) FROM campaigns AS c
                JOIN businesses AS b ON b.id = c.business_id
-               WHERE c.is_active = 1 AND c.removed_at IS NULL AND b.removed_at IS NULL
+               WHERE c.is_active = 1 AND c.removed_at IS NULL AND b.removed_at IS NULL AND b.status = 'approved'
                  AND c.starts_on <= ? AND (c.ends_on IS NULL OR c.ends_on >= ?)""",
             (today, today),
         ).fetchone()
@@ -81,9 +83,99 @@ def admin_summary():
         "suspendedUsers": suspended_users,
         "recentUsers7d": recent_users,
         "totalBusinesses": total_businesses,
+        "pendingApplications": pending_applications,
         "removedBusinesses": removed_businesses,
         "liveCampaigns": live_campaigns,
     })
+
+
+def _distance_meters(lat1, lng1, lat2, lng2):
+    r = 6371000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = math.radians(lat2 - lat1), math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(min(1.0, math.sqrt(a)))
+
+
+@bp.get("/applications")
+def admin_applications():
+    require_admin()
+    with connect() as db:
+        rows = db.execute(
+            """SELECT b.*, u.email AS owner_email, u.display_name AS owner_name
+               FROM businesses AS b JOIN users AS u ON u.id = b.owner_id
+               WHERE b.status = 'pending'
+               ORDER BY b.submitted_at ASC, b.id ASC"""
+        ).fetchall()
+        all_rows = db.execute("SELECT id, name, latitude, longitude, status FROM businesses").fetchall()
+    existing = [
+        {"id": r["id"], "name": r["name"], "latitude": r["latitude"], "longitude": r["longitude"]}
+        for r in all_rows
+    ] + [
+        {"id": b["id"], "name": b["name"], "latitude": b["latitude"], "longitude": b["longitude"]}
+        for b in catalog.DEMO_BUSINESSES
+    ]
+    items = []
+    for row in rows:
+        item = catalog.business_from_row(row)
+        item["ownerEmail"] = row["owner_email"]
+        item["ownerName"] = row["owner_name"]
+        name_norm = row["name"].strip().casefold()
+        duplicates = [
+            other["name"]
+            for other in existing
+            if other["id"] != row["id"]
+            and (
+                name_norm in other["name"].strip().casefold()
+                or other["name"].strip().casefold() in name_norm
+            )
+            and _distance_meters(row["latitude"], row["longitude"], other["latitude"], other["longitude"]) <= 150
+        ]
+        item["duplicateWarning"] = bool(duplicates)
+        item["duplicateMatches"] = duplicates
+        items.append(item)
+    return json_response(items)
+
+
+@bp.post("/businesses/<pos_int:business_id>/approve")
+def admin_approve_business(business_id):
+    admin = require_admin()
+    body = read_body(required=False)
+    reason = str(body.get("reason") or "").strip()[:300]
+    now_ts = timestamp(utc_now())
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT id FROM businesses WHERE id = ?", (business_id,)).fetchone()
+        if not row:
+            raise ApiError(404, "İşletme bulunamadı")
+        db.execute(
+            """UPDATE businesses
+               SET status = 'approved', status_note = '', reviewed_at = ?, reviewed_by = ?
+               WHERE id = ?""",
+            (now_ts, admin["id"], business_id),
+        )
+        log_action(db, admin["id"], "approve_business", "business", business_id, reason)
+    return json_response({"id": business_id, "status": "approved", "reviewedAt": now_ts})
+
+
+@bp.post("/businesses/<pos_int:business_id>/reject")
+def admin_reject_business(business_id):
+    admin = require_admin()
+    reason = require_reason(read_body(required=True))
+    now_ts = timestamp(utc_now())
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT id FROM businesses WHERE id = ?", (business_id,)).fetchone()
+        if not row:
+            raise ApiError(404, "İşletme bulunamadı")
+        db.execute(
+            """UPDATE businesses
+               SET status = 'rejected', status_note = ?, reviewed_at = ?, reviewed_by = ?
+               WHERE id = ?""",
+            (reason, now_ts, admin["id"], business_id),
+        )
+        log_action(db, admin["id"], "reject_business", "business", business_id, reason)
+    return json_response({"id": business_id, "status": "rejected", "statusNote": reason, "reviewedAt": now_ts})
 
 
 @bp.get("/businesses")
