@@ -35,6 +35,7 @@
             </header>
             <div class="saved-actions" role="tablist" aria-label="Yönetici sekmeleri">
                 <button type="button" class="saved-control" data-admin-tab="summary" aria-pressed="true">Özet</button>
+                <button type="button" class="saved-control" data-admin-tab="applications" aria-pressed="false">Başvurular</button>
                 <button type="button" class="saved-control" data-admin-tab="businesses" aria-pressed="false">İşletmeler</button>
                 <button type="button" class="saved-control" data-admin-tab="campaigns" aria-pressed="false">Kampanyalar</button>
                 <button type="button" class="saved-control" data-admin-tab="users" aria-pressed="false">Kullanıcılar</button>
@@ -60,9 +61,19 @@
                     view.innerHTML = `<div class="os-stats">
                         <div class="os-stat"><span class="os-stat-label">Toplam kullanıcı</span><strong class="os-stat-value">${s.totalUsers}</strong><span class="os-stat-note">Son 7 gün: +${s.recentUsers7d}</span></div>
                         <div class="os-stat"><span class="os-stat-label">Askıdaki hesap</span><strong class="os-stat-value">${s.suspendedUsers}</strong></div>
-                        <div class="os-stat"><span class="os-stat-label">İşletmeler</span><strong class="os-stat-value">${s.totalBusinesses}</strong><span class="os-stat-note">Kaldırılan: ${s.removedBusinesses}</span></div>
+                        <div class="os-stat"><span class="os-stat-label">İşletmeler</span><strong class="os-stat-value">${s.totalBusinesses}</strong><span class="os-stat-note">Onay bekleyen: ${s.pendingApplications || 0} · Kaldırılan: ${s.removedBusinesses}</span></div>
                         <div class="os-stat"><span class="os-stat-label">Yayındaki kampanya</span><strong class="os-stat-value">${s.liveCampaigns}</strong></div>
                     </div>`;
+                } else if (activeTab === "applications") {
+                    const items = await api("/api/admin/applications");
+                    view.innerHTML = items.length ? `<ul class="os-manage-list">${items.map(b => `<li>
+                        <div><strong>${escapeHtml(b.name)}</strong> <small>${escapeHtml(b.ownerEmail)} · ${escapeHtml(b.phone || "Telefon yok")} · ${escapeHtml(b.address)}</small>
+                        ${b.statusNote ? `<small>Açıklama: ${escapeHtml(b.statusNote)}</small>` : ""}
+                        ${b.duplicateWarning ? `<small class="os-status os-status-planned">Benzer yakın işletme uyarısı: ${escapeHtml((b.duplicateMatches || []).join(", "))}</small>` : ""}</div>
+                        <div class="os-row">
+                            <button type="button" class="primary-button os-small" data-admin-action="approve-business" data-id="${b.id}">Onayla</button>
+                            <button type="button" class="outline-button os-small os-danger" data-admin-action="reject-business" data-id="${b.id}">Reddet</button>
+                        </div></li>`).join("")}</ul>` : '<p class="os-muted">Onay bekleyen başvuru yok.</p>';
                 } else if (activeTab === "businesses") {
                     const items = await api("/api/admin/businesses");
                     view.innerHTML = items.length ? `<ul class="os-manage-list">${items.map(b => `<li>
@@ -115,13 +126,15 @@
             if (!btn) return;
             const action = btn.dataset.adminAction;
             const id = btn.dataset.id;
-            const needsReason = action.startsWith("remove-") || action === "suspend-user";
+            const needsReason = action.startsWith("remove-") || action === "suspend-user" || action === "reject-business";
             let reason = "";
             if (needsReason) {
                 reason = (window.prompt("İşlem gerekçesini yazın:") || "").trim();
                 if (!reason) return;
             }
             const endpoints = {
+                "approve-business": `/api/admin/businesses/${id}/approve`,
+                "reject-business": `/api/admin/businesses/${id}/reject`,
                 "remove-business": `/api/admin/businesses/${id}/remove`,
                 "restore-business": `/api/admin/businesses/${id}/restore`,
                 "remove-campaign": `/api/admin/campaigns/${id}/remove`,
