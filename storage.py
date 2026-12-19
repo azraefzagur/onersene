@@ -255,6 +255,16 @@ MIGRATIONS = (
         )""",
         "CREATE INDEX password_reset_tokens_by_user ON password_reset_tokens (user_id, created_at)",
     )),
+    (12, (
+        "ALTER TABLE campaigns ADD COLUMN image_filename TEXT",
+        """CREATE TABLE campaign_stats (
+            campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+            day TEXT NOT NULL,
+            kind TEXT NOT NULL CHECK (kind IN ('view', 'recommended')),
+            count INTEGER NOT NULL CHECK (count > 0),
+            PRIMARY KEY (campaign_id, day, kind)
+        )""",
+    )),
 )
 
 
