@@ -1,0 +1,290 @@
+"""Flask Blueprint for administrator moderation, suspension, and audit logs (#48)."""
+
+from datetime import date, timedelta
+
+from flask import Blueprint, request
+
+import auth
+import catalog
+from account_api import ApiError, NO_SESSION, json_response, read_body, text_field
+from storage import connect, timestamp, utc_now
+
+bp = Blueprint("admin", __name__, url_prefix="/api/admin")
+
+
+def make_admin(email):
+    """Promote an existing user to the admin role via server CLI."""
+    normalized = str(email or "").strip().lower()
+    if not normalized:
+        raise ValueError("Geçerli bir e-posta adresi girin")
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT id, email FROM users WHERE email = ?", (normalized,)).fetchone()
+        if not row:
+            raise LookupError(f"Kullanıcı bulunamadı: {normalized}")
+        db.execute(
+            """INSERT INTO user_accounts (user_id, role) VALUES (?, 'admin')
+               ON CONFLICT (user_id) DO UPDATE SET role = 'admin'""",
+            (row["id"],),
+        )
+    return row["id"]
+
+
+def require_admin():
+    token = auth.read_token(request.headers)
+    if not token:
+        raise ApiError(401, NO_SESSION)
+    with connect() as db:
+        user = auth.session_user(db, token)
+    if not user:
+        raise ApiError(401, NO_SESSION)
+    if user["role"] != "admin":
+        raise ApiError(403, "Bu işlem yalnızca yöneticiler içindir")
+    return user
+
+
+def require_reason(body):
+    reason = text_field(body, "reason", "Gerekçe gerekli").strip()
+    if not 1 <= len(reason) <= 300:
+        raise ApiError(400, "Gerekçe 1–300 karakter olmalıdır", "reason")
+    return reason
+
+
+def log_action(db, admin_id, action, target_type, target_id, reason=""):
+    db.execute(
+        """INSERT INTO admin_actions (admin_id, action, target_type, target_id, reason, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)""",
+        (admin_id, action, target_type, target_id, reason, timestamp(utc_now())),
+    )
+
+
+@bp.get("/summary")
+def admin_summary():
+    require_admin()
+    today = date.today().isoformat()
+    week_ago = timestamp(utc_now() - timedelta(days=7))
+    with connect() as db:
+        total_users, = db.execute("SELECT COUNT(*) FROM users").fetchone()
+        suspended_users, = db.execute("SELECT COUNT(*) FROM user_accounts WHERE suspended_at IS NOT NULL").fetchone()
+        recent_users, = db.execute("SELECT COUNT(*) FROM users WHERE created_at >= ?", (week_ago,)).fetchone()
+        total_businesses, = db.execute("SELECT COUNT(*) FROM businesses").fetchone()
+        removed_businesses, = db.execute("SELECT COUNT(*) FROM businesses WHERE removed_at IS NOT NULL").fetchone()
+        live_campaigns, = db.execute(
+            """SELECT COUNT(*) FROM campaigns AS c
+               JOIN businesses AS b ON b.id = c.business_id
+               WHERE c.is_active = 1 AND c.removed_at IS NULL AND b.removed_at IS NULL
+                 AND c.starts_on <= ? AND (c.ends_on IS NULL OR c.ends_on >= ?)""",
+            (today, today),
+        ).fetchone()
+    return json_response({
+        "totalUsers": total_users,
+        "suspendedUsers": suspended_users,
+        "recentUsers7d": recent_users,
+        "totalBusinesses": total_businesses,
+        "removedBusinesses": removed_businesses,
+        "liveCampaigns": live_campaigns,
+    })
+
+
+@bp.get("/businesses")
+def admin_businesses():
+    require_admin()
+    q = (request.args.get("q") or "").strip().lower()
+    status = (request.args.get("status") or "all").strip().lower()
+    with connect() as db:
+        rows = db.execute(
+            """SELECT b.*, u.email AS owner_email, u.display_name AS owner_name
+               FROM businesses AS b JOIN users AS u ON u.id = b.owner_id
+               ORDER BY b.id DESC"""
+        ).fetchall()
+    items = []
+    for row in rows:
+        is_removed = row["removed_at"] is not None
+        if status == "active" and is_removed:
+            continue
+        if status == "removed" and not is_removed:
+            continue
+        if q and q not in f"{row['name']} {row['address']} {row['owner_email']}".lower():
+            continue
+        item = catalog.business_from_row(row)
+        item["ownerEmail"] = row["owner_email"]
+        item["ownerName"] = row["owner_name"]
+        item["removedAt"] = row["removed_at"]
+        item["removalReason"] = row["removal_reason"] or ""
+        items.append(item)
+    return json_response(items)
+
+
+@bp.post("/businesses/<pos_int:business_id>/remove")
+def admin_remove_business(business_id):
+    admin = require_admin()
+    reason = require_reason(read_body(required=True))
+    now_ts = timestamp(utc_now())
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT id FROM businesses WHERE id = ?", (business_id,)).fetchone()
+        if not row:
+            raise ApiError(404, "İşletme bulunamadı")
+        db.execute(
+            "UPDATE businesses SET removed_at = ?, removal_reason = ? WHERE id = ?",
+            (now_ts, reason, business_id),
+        )
+        log_action(db, admin["id"], "remove_business", "business", business_id, reason)
+    return json_response({"id": business_id, "removedAt": now_ts, "removalReason": reason})
+
+
+@bp.post("/businesses/<pos_int:business_id>/restore")
+def admin_restore_business(business_id):
+    admin = require_admin()
+    body = read_body(required=False)
+    reason = str(body.get("reason") or "").strip()[:300]
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT id FROM businesses WHERE id = ?", (business_id,)).fetchone()
+        if not row:
+            raise ApiError(404, "İşletme bulunamadı")
+        db.execute("UPDATE businesses SET removed_at = NULL, removal_reason = NULL WHERE id = ?", (business_id,))
+        log_action(db, admin["id"], "restore_business", "business", business_id, reason)
+    return json_response({"id": business_id, "removedAt": None, "removalReason": ""})
+
+
+@bp.get("/campaigns")
+def admin_campaigns():
+    require_admin()
+    with connect() as db:
+        rows = db.execute(
+            """SELECT c.*, b.name AS business_name, u.email AS owner_email
+               FROM campaigns AS c
+               JOIN businesses AS b ON b.id = c.business_id
+               JOIN users AS u ON u.id = b.owner_id
+               ORDER BY c.id DESC"""
+        ).fetchall()
+    items = []
+    for row in rows:
+        item = catalog.campaign_from_row(row)
+        item["businessName"] = row["business_name"]
+        item["ownerEmail"] = row["owner_email"]
+        item["removedAt"] = row["removed_at"]
+        item["removalReason"] = row["removal_reason"] or ""
+        items.append(item)
+    return json_response(items)
+
+
+@bp.post("/campaigns/<pos_int:campaign_id>/remove")
+def admin_remove_campaign(campaign_id):
+    admin = require_admin()
+    reason = require_reason(read_body(required=True))
+    now_ts = timestamp(utc_now())
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT id FROM campaigns WHERE id = ?", (campaign_id,)).fetchone()
+        if not row:
+            raise ApiError(404, "Kampanya bulunamadı")
+        db.execute(
+            "UPDATE campaigns SET removed_at = ?, removal_reason = ? WHERE id = ?",
+            (now_ts, reason, campaign_id),
+        )
+        log_action(db, admin["id"], "remove_campaign", "campaign", campaign_id, reason)
+    return json_response({"id": campaign_id, "removedAt": now_ts, "removalReason": reason})
+
+
+@bp.post("/campaigns/<pos_int:campaign_id>/restore")
+def admin_restore_campaign(campaign_id):
+    admin = require_admin()
+    body = read_body(required=False)
+    reason = str(body.get("reason") or "").strip()[:300]
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT id FROM campaigns WHERE id = ?", (campaign_id,)).fetchone()
+        if not row:
+            raise ApiError(404, "Kampanya bulunamadı")
+        db.execute("UPDATE campaigns SET removed_at = NULL, removal_reason = NULL WHERE id = ?", (campaign_id,))
+        log_action(db, admin["id"], "restore_campaign", "campaign", campaign_id, reason)
+    return json_response({"id": campaign_id, "removedAt": None, "removalReason": ""})
+
+
+@bp.get("/users")
+def admin_users():
+    require_admin()
+    q = (request.args.get("q") or "").strip().lower()
+    with connect() as db:
+        rows = db.execute(
+            """SELECT users.id, users.email, users.display_name, users.created_at, account.suspended_at,
+                      COALESCE(account.role, 'user') AS role
+               FROM users LEFT JOIN user_accounts AS account ON account.user_id = users.id
+               ORDER BY users.id DESC"""
+        ).fetchall()
+    items = []
+    for row in rows:
+        if q and q not in f"{row['email']} {row['display_name']}".lower():
+            continue
+        items.append({
+            "id": row["id"],
+            "email": row["email"],
+            "displayName": row["display_name"],
+            "role": row["role"],
+            "createdAt": row["created_at"],
+            "suspendedAt": row["suspended_at"],
+        })
+    return json_response(items)
+
+
+@bp.post("/users/<pos_int:user_id>/suspend")
+def admin_suspend_user(user_id):
+    admin = require_admin()
+    if user_id == admin["id"]:
+        raise ApiError(400, "Kendi hesabını askıya alamazsın")
+    reason = require_reason(read_body(required=True))
+    now_ts = timestamp(utc_now())
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not row:
+            raise ApiError(404, "Kullanıcı bulunamadı")
+        db.execute(
+            """INSERT INTO user_accounts (user_id, role, suspended_at) VALUES (?, 'user', ?)
+               ON CONFLICT (user_id) DO UPDATE SET suspended_at = excluded.suspended_at""",
+            (user_id, now_ts),
+        )
+        db.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+        log_action(db, admin["id"], "suspend_user", "user", user_id, reason)
+    return json_response({"id": user_id, "suspendedAt": now_ts})
+
+
+@bp.post("/users/<pos_int:user_id>/unsuspend")
+def admin_unsuspend_user(user_id):
+    admin = require_admin()
+    body = read_body(required=False)
+    reason = str(body.get("reason") or "").strip()[:300]
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not row:
+            raise ApiError(404, "Kullanıcı bulunamadı")
+        db.execute("UPDATE user_accounts SET suspended_at = NULL WHERE user_id = ?", (user_id,))
+        log_action(db, admin["id"], "unsuspend_user", "user", user_id, reason)
+    return json_response({"id": user_id, "suspendedAt": None})
+
+
+@bp.get("/actions")
+def admin_actions():
+    require_admin()
+    with connect() as db:
+        rows = db.execute(
+            """SELECT a.id, a.action, a.target_type, a.target_id, a.reason, a.created_at,
+                      u.email AS admin_email
+               FROM admin_actions AS a JOIN users AS u ON u.id = a.admin_id
+               ORDER BY a.created_at DESC, a.id DESC LIMIT 200"""
+        ).fetchall()
+    return json_response([
+        {
+            "id": row["id"],
+            "adminEmail": row["admin_email"],
+            "action": row["action"],
+            "targetType": row["target_type"],
+            "targetId": row["target_id"],
+            "reason": row["reason"],
+            "createdAt": row["created_at"],
+        }
+        for row in rows
+    ])

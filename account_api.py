@@ -160,7 +160,8 @@ def register(db, body):
 def login(db, body, ip):
     email, password = credentials(body)
     user = db.execute(
-        """SELECT users.id, email, display_name, password_hash, COALESCE(account.role, 'user') AS role
+        """SELECT users.id, email, display_name, password_hash, account.suspended_at,
+                  COALESCE(account.role, 'user') AS role
            FROM users LEFT JOIN user_accounts AS account ON account.user_id = users.id WHERE email = ?""",
         (email,),
     ).fetchone()
@@ -176,6 +177,8 @@ def login(db, body, ip):
         raise ApiError(429, "Çok fazla giriş denemesi. Daha sonra tekrar dene.")
     if not allowed:
         raise ApiError(401, "E-posta veya şifre hatalı")
+    if user["suspended_at"] is not None:
+        raise ApiError(403, "Hesabın askıya alındı.")
     db.execute(
         "DELETE FROM sessions WHERE user_id = ? AND expires_at <= ?",
         (user["id"], timestamp(utc_now())),

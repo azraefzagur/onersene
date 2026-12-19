@@ -844,6 +844,11 @@
             discoveryMap.clear();
             return window.OnerseneAccount.renderResetPassword();
         }
+        if (location.pathname === "/admin") {
+            ++state.request;
+            discoveryMap.clear();
+            return window.OnerseneAdmin?.renderAdmin();
+        }
         if (location.pathname === "/profile" || location.pathname === "/profile.html") {
             ++state.request;
             discoveryMap.clear();
