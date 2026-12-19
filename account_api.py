@@ -1,14 +1,17 @@
 """Flask Blueprint for demo accounts, sessions, saved places and preferences."""
 
 import json
+import os
 import re
+import secrets
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from flask import Blueprint, Response, request
 
 import auth
 import catalog
+import mailer
 from storage import connect, timestamp, utc_now
 
 bp = Blueprint("account", __name__, url_prefix="/api")
@@ -101,16 +104,24 @@ def text_field(body, name, message):
     return value
 
 
-def credentials(body):
+def validate_email(body):
     email_error = "Geçerli bir e-posta adresi gir"
     email = text_field(body, "email", email_error).strip().lower()
     if len(email) > 254 or not EMAIL.fullmatch(email):
         raise ApiError(400, email_error, "email")
+    return email
+
+
+def validate_password(body):
     password_error = "Şifre 8–128 karakter olmalı ve en az bir harf ve bir rakam içermeli"
     password = text_field(body, "password", password_error)
     if not 8 <= len(password) <= 128 or not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password):
         raise ApiError(400, password_error, "password")
-    return email, password
+    return password
+
+
+def credentials(body):
+    return validate_email(body), validate_password(body)
 
 
 def public_user(user):
@@ -333,6 +344,81 @@ def auth_google():
 
     ip = request.remote_addr or "127.0.0.1"
     return google_auth.handle(ip)
+
+
+RESET_REQUEST_OK = {
+    "message": "Eğer bu e-posta adresiyle kayıtlı bir hesap varsa şifre sıfırlama bağlantısı gönderildi."
+}
+RESET_INVALID_ERROR = "Şifre sıfırlama bağlantısı geçersiz veya süresi dolmuş."
+
+
+@bp.post("/auth/forgot-password")
+def auth_forgot_password():
+    ip = request.remote_addr or "127.0.0.1"
+    if not auth.password_resets.accept_request(("forgot-ip", ip)):
+        raise ApiError(429, "Çok fazla şifre sıfırlama isteği. Daha sonra tekrar dene.")
+    body = read_body(required=True)
+    email = validate_email(body)
+    if not auth.password_resets.accept_request(("forgot-email", email)):
+        raise ApiError(429, "Çok fazla şifre sıfırlama isteği. Daha sonra tekrar dene.")
+
+    token = None
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        user = db.execute("SELECT id, email FROM users WHERE email = ?", (email,)).fetchone()
+        if user:
+            now = utc_now()
+            now_ts = timestamp(now)
+            expires_ts = timestamp(now + timedelta(seconds=auth.PASSWORD_RESET_SECONDS))
+            token = secrets.token_urlsafe(32)
+            db.execute(
+                "UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
+                (now_ts, user["id"]),
+            )
+            db.execute(
+                """INSERT INTO password_reset_tokens (user_id, token_hash, created_at, expires_at)
+                   VALUES (?, ?, ?, ?)""",
+                (user["id"], auth.token_hash(token), now_ts, expires_ts),
+            )
+    if token:
+        base_url = os.environ.get("ONERSENE_BASE_URL", "").strip().rstrip("/") or request.host_url.rstrip("/")
+        reset_url = f"{base_url}/reset-password?token={token}"
+        mailer.send_password_reset(email, reset_url)
+    return json_response(RESET_REQUEST_OK, 200)
+
+
+@bp.post("/auth/reset-password")
+def auth_reset_password():
+    ip = request.remote_addr or "127.0.0.1"
+    if not auth.password_resets.accept_request(("reset-ip", ip)):
+        raise ApiError(429, "Çok fazla şifre sıfırlama denemesi. Daha sonra tekrar dene.")
+    body = read_body(required=True)
+    token = body.get("token")
+    if not isinstance(token, str) or not auth.TOKEN_PATTERN.fullmatch(token):
+        raise ApiError(400, RESET_INVALID_ERROR, "token")
+    password = validate_password(body)
+    password_hash = auth.hash_password(password)
+    now_ts = timestamp(utc_now())
+    hashed = auth.token_hash(token)
+
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute(
+            """SELECT id, user_id, expires_at, used_at FROM password_reset_tokens
+               WHERE token_hash = ?""",
+            (hashed,),
+        ).fetchone()
+        if not row or row["used_at"] is not None or row["expires_at"] <= now_ts:
+            raise ApiError(400, RESET_INVALID_ERROR, "token")
+        db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (password_hash, row["user_id"]))
+        db.execute(
+            "UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
+            (now_ts, row["user_id"]),
+        )
+        db.execute("DELETE FROM sessions WHERE user_id = ?", (row["user_id"],))
+    return auth.set_session_cookie(
+        json_response({"message": "Şifren güncellendi. Yeni şifrenle giriş yapabilirsin."}, 200)
+    )
 
 
 # ---------- private saved places & preferences routes ----------
