@@ -280,6 +280,13 @@ MIGRATIONS = (
         )""",
         "CREATE INDEX admin_actions_by_time ON admin_actions (created_at DESC, id DESC)",
     )),
+    (13, (
+        "ALTER TABLE businesses ADD COLUMN status TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('draft', 'pending', 'approved', 'rejected'))",
+        "ALTER TABLE businesses ADD COLUMN status_note TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE businesses ADD COLUMN submitted_at TEXT",
+        "ALTER TABLE businesses ADD COLUMN reviewed_at TEXT",
+        "ALTER TABLE businesses ADD COLUMN reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL",
+    )),
 )
 
 

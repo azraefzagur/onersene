@@ -540,23 +540,56 @@ def my_business():
         if method == "POST":
             if row:
                 raise ApiError(409, "Hesabına bağlı bir işletme zaten var")
+            initial_status = "approved" if os.environ.get("ONERSENE_AUTO_APPROVE") == "1" else "draft"
             business_id = db.execute(
-                f"""INSERT INTO businesses (owner_id, {", ".join(fields)}, created_at)
-                    VALUES (?, {", ".join("?" for _ in fields)}, ?)""",
-                (user["id"], *fields.values(), timestamp(utc_now())),
+                f"""INSERT INTO businesses (owner_id, {", ".join(fields)}, status, created_at)
+                    VALUES (?, {", ".join("?" for _ in fields)}, ?, ?)""",
+                (user["id"], *fields.values(), initial_status, timestamp(utc_now())),
             ).lastrowid
             status = 201
         else:
             if not row:
                 raise ApiError(404, "Önce işletme bilgilerini kaydet")
             business_id = row["id"]
-            db.execute(
-                f"UPDATE businesses SET {', '.join(f'{k} = ?' for k in fields)} WHERE id = ?",
-                (*fields.values(), business_id),
+            identity_changed = (
+                row["status"] == "approved"
+                and (fields["name"] != row["name"] or fields["address"] != row["address"])
             )
+            if identity_changed and os.environ.get("ONERSENE_AUTO_APPROVE") != "1":
+                db.execute(
+                    f"UPDATE businesses SET {', '.join(f'{k} = ?' for k in fields)}, status = 'pending', submitted_at = ? WHERE id = ?",
+                    (*fields.values(), timestamp(utc_now()), business_id),
+                )
+            else:
+                db.execute(
+                    f"UPDATE businesses SET {', '.join(f'{k} = ?' for k in fields)} WHERE id = ?",
+                    (*fields.values(), business_id),
+                )
             status = 200
         saved = db.execute("SELECT * FROM businesses WHERE id = ?", (business_id,)).fetchone()
         return json_response({"business": catalog.business_from_row(saved, catalog.cover_photo_for(db, business_id))}, status)
+
+
+@bp.post("/my/business/submit")
+def submit_business_verification():
+    body = read_body(required=True)
+    user = owner()
+    note = text(body, "note", "Doğrulama açıklaması", 500, required=True)
+    now_ts = timestamp(utc_now())
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = owned_business(db, user)
+        if row["status"] == "approved":
+            raise ApiError(409, "İşletmen zaten doğrulanmış")
+        if not (row["phone"] or "").strip():
+            raise ApiError(400, "Doğrulama başvurusu için önce işletme telefonunu kaydet", "phone")
+        db.execute(
+            "UPDATE businesses SET status = 'pending', status_note = ?, submitted_at = ? WHERE id = ?",
+            (note, now_ts, row["id"]),
+        )
+        updated = db.execute("SELECT * FROM businesses WHERE id = ?", (row["id"],)).fetchone()
+        payload = {"business": catalog.business_from_row(updated, catalog.cover_photo_for(db, row["id"]))}
+    return json_response(payload, 200)
 
 
 @bp.get("/my/geocode")
