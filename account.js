@@ -733,6 +733,7 @@
                 </aside>
                 <div class="profile-content">
                     ${pane("saved", `
+                        <section class="profile-card" data-coupon-history hidden></section>
                         <section class="profile-card" data-campaign-section hidden>
                             <h2>Geçerli kampanyalar</h2>
                             <div class="os-campaign-grid" data-profile-campaigns aria-live="polite"></div>
@@ -777,6 +778,7 @@
             if (displayedUser === user) return;
             displayedUser = user;
             const campaigns = page.querySelector("[data-profile-campaigns]");
+            window.Coupons.history(page.querySelector("[data-coupon-history]"), user);
             page.querySelector("[data-campaign-section]").hidden = !user;
             campaigns.textContent = user ? "Kampanyalar yükleniyor…" : "";
             if (user) window.OnerseneBusiness.loadSavedCampaigns(campaigns, true);

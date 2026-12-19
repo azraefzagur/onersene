@@ -99,6 +99,9 @@ def export_data(db, user, demo_businesses):
         "feedback": feedback_history(db, user_id, businesses),
         "hidden": [hidden_record(row["business_id"], row["created_at"], businesses) for row in hidden],
         "dismissedPrompts": [row["visit_id"] for row in dismissed],
+        "campaignRedemptions": [dict(r) for r in db.execute(
+            "SELECT campaign_id,title,discount,issued_at,expires_at,redeemed_at FROM campaign_redemptions WHERE user_id=?",
+            (user_id,))],
         "exportedAt": timestamp(utc_now()),
     }
 

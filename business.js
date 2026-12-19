@@ -174,6 +174,7 @@
             </div>
             <div class="os-coupon-foot">
                 <span class="os-coupon-deadline${until.urgent ? " is-urgent" : ""}">${icon(until.urgent ? "hourglass" : "clock", { size: 15 })}${until.text}</span>
+                ${campaign.id > 0 ? `<button type="button" class="primary-button" data-ticket="${campaign.id}" ${campaign.soldOut ? "disabled" : ""}>${campaign.soldOut ? "Tükendi" : "Kullan"}</button>` : ""}
                 <button type="button" class="saved-control os-save-campaign"
                     data-save-campaign="${campaign.id}" aria-pressed="${saved}"
                     ${store.currentUser() && !saved ? "disabled" : ""}>${campaignSaveLabel(saved)}</button>
@@ -780,7 +781,8 @@
                 initPicker(document.querySelector("[data-business-form=business]"));
                 return;
             }
-            page(dashboardHtml(data), "summary", "os-dashboard");
+            page(dashboardHtml(data) + `<section class="panel os-section"><button class="primary-button" data-verify>Kupon doğrula</button><h2>Kampanya istatistikleri</h2><div data-coupon-stats></div></section>`, "summary", "os-dashboard");
+            window.Coupons.stats();
         }).catch(error => {
             if (request === state.request) errorPage("summary", error.message);
         });
@@ -897,6 +899,10 @@
             <div class="os-grid-2">
                 <label>Başlangıç<input type="date" name="startsOn" value="${escapeHtml(c.startsOn)}" required></label>
                 <label>Bitiş (isteğe bağlı)<input type="date" name="endsOn" value="${escapeHtml(c.endsOn || "")}"></label>
+            </div>
+            <div class="os-grid-2">
+                <label>Kişi başı sınır<input name="perUserLimit" type="number" min="1" required value="${c.perUserLimit ?? 1}"></label>
+                <label>Toplam sınır<input name="totalLimit" type="number" min="1" placeholder="Sınırsız" value="${c.totalLimit ?? ""}"></label>
             </div>
             <label class="os-check"><input type="checkbox" name="isActive" ${c.isActive ? "checked" : ""}> Yayında</label>
             <p class="os-form-error" role="alert" hidden></p>

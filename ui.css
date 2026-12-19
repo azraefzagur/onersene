@@ -2119,3 +2119,45 @@ body {
     border-radius: var(--ui-radius-lg);
     background: var(--ui-surface-2, var(--ui-surface));
 }
+
+.os-coupon-foot { flex-wrap: wrap; }
+.coupon-window {
+    margin: auto;
+    width: min(92vw, 400px);
+    padding: 24px;
+    text-align: center;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+}
+.coupon-window::backdrop { background: rgb(5 12 25 / 72%); }
+.coupon-window p, [data-coupon-stats] p { margin: 16px 0; overflow-wrap: anywhere; }
+.coupon-window svg, .coupon-window video { max-width: 100%; border-radius: 10px; }
+.coupon-window strong, .coupon-window time {
+    display: block;
+    margin: 12px auto;
+    font: bold 1.35rem monospace;
+    letter-spacing: .06em;
+}
+.coupon-window time { color: var(--orange); }
+.coupon-window [hidden] { display: none; }
+.coupon-window button { margin-top: 10px; }
+
+/* Coupon QR sizing */
+.coupon-window section > svg {
+    display: block;
+    width: 220px !important;
+    height: auto !important;
+    max-width: 100%;
+    aspect-ratio: 1;
+    margin: 18px auto;
+    background: white;
+    border-radius: 12px;
+    flex-shrink: 0;
+}
+
+.coupon-window {
+    max-height: 90vh;
+    overflow-y: auto;
+}
