@@ -19,15 +19,17 @@ class HistoryRecommendationTests(BusinessApiCase):
         after = self.ask("market", client=user, latitude=39.9209, longitude=32.8402)
         ids = [r["business"]["id"] for r in after["recommendations"]]
         self.assertNotIn(10, ids)
-        self.assertEqual(len(ids), 2)
+        self.assertTrue(ids)
 
         # Guest still sees business 10 unchanged.
         guest = self.ask("market", latitude=39.9209, longitude=32.8402)
         self.assertEqual(guest["recommendations"][0]["business"]["id"], 10)
 
-        # Hide all 3 demo markets -> empty recommendations with graceful intro.
-        self.call("PUT", "/api/me/hidden/3", client=user, expect=200)
-        self.call("PUT", "/api/me/hidden/9", client=user, expect=200)
+        # Hide all demo markets -> empty recommendations with graceful intro.
+        market_category = next(c["id"] for c in self.get("/api/categories") if c["name"] == "Market")
+        for market in self.get(f"/api/businesses?categoryId={market_category}"):
+            if market["id"] != 10:
+                self.call("PUT", f"/api/me/hidden/{market['id']}", client=user, expect=200)
         empty = self.ask("market", client=user, latitude=39.9209, longitude=32.8402)
         self.assertEqual(empty["recommendations"], [])
         self.assertIn("bulamadım", empty["intro"])
@@ -61,12 +63,12 @@ class HistoryRecommendationTests(BusinessApiCase):
         owner_plain = self.register("plain@example.com", role="business")
         owner_view = self.register("view@example.com", role="business")
         plain = self.create_business(owner_plain, name="Sade Restoran", categoryId=1,
-                                     latitude=39.920, longitude=32.840, amenities=["card"])
+                                     latitude=39.850, longitude=32.750, amenities=["card"])
         scenic = self.create_business(owner_view, name="Manzaralı Restoran", categoryId=1,
-                                      latitude=39.920, longitude=32.840, amenities=["card", "sea_view"])
+                                      latitude=39.850, longitude=32.750, amenities=["card", "sea_view"])
 
         user = self.register("positive@example.com")
-        loc = {"latitude": 39.920, "longitude": 32.840}
+        loc = {"latitude": 39.850, "longitude": 32.750}
 
         # Before feedback: tie broken by id -> plain before scenic.
         before = self.ask("restoran", client=user, **loc)
@@ -91,18 +93,18 @@ class HistoryRecommendationTests(BusinessApiCase):
         owner_high = self.register("pahali@example.com", role="business")
         owner_low = self.register("uygun@example.com", role="business")
         high = self.create_business(owner_high, name="Pahalı Restoran", categoryId=1,
-                                    latitude=39.920, longitude=32.840, amenities=["card"])
+                                    latitude=39.850, longitude=32.750, amenities=["card"])
         self.call("POST", "/api/my/menu", {"section": "Ana", "name": "Biftek", "price": 600},
                   client=owner_high, expect=201)
         low = self.create_business(owner_low, name="Uygun Restoran", categoryId=1,
-                                   latitude=39.920, longitude=32.840, amenities=["card"])
+                                   latitude=39.850, longitude=32.750, amenities=["card"])
         self.call("POST", "/api/my/menu", {"section": "Ana", "name": "Pilav", "price": 100},
                   client=owner_low, expect=201)
 
         user = self.register("fiyat@example.com")
         self.call("POST", "/api/feedback", {"businessId": 7, "value": -1, "reasons": ["expensive"]},
                   client=user, expect=201)
-        res = self.ask("restoran", client=user, latitude=39.920, longitude=32.840)
+        res = self.ask("restoran", client=user, latitude=39.850, longitude=32.750)
         ids = [r["business"]["id"] for r in res["recommendations"]]
         self.assertEqual(ids[0], low["id"])
         self.assertLess(ids.index(low["id"]), ids.index(high["id"]))

@@ -52,14 +52,14 @@ class PreferencesRecommendationTests(BusinessApiCase):
         owner_high = self.register("luks_rest@example.com", role="business")
         cheap = self.create_business(
             owner_low, name="Ekonomik Lokanta", categoryId=1,
-            latitude=39.9210, longitude=32.8410, amenities=["card"],
+            latitude=39.8500, longitude=32.7500, amenities=["card"],
         )
         self.call("POST", "/api/my/menu", {"section": "Ana", "name": "Çorba", "price": 80},
                   client=owner_low, expect=201)
 
         luxury = self.create_business(
             owner_high, name="Boğaz Fine Restoran", categoryId=1,
-            latitude=39.9210, longitude=32.8410, amenities=["card"],
+            latitude=39.8500, longitude=32.7500, amenities=["card"],
         )
         self.call("POST", "/api/my/menu", {"section": "Ana", "name": "Steak", "price": 650},
                   client=owner_high, expect=201)
@@ -67,7 +67,7 @@ class PreferencesRecommendationTests(BusinessApiCase):
         user = self.register("low_budget@example.com")
         self.call("PUT", "/api/me/preferences", {"budget": "low"}, client=user, expect=200)
         res = self.call("POST", "/api/ai/recommend",
-                        {"message": "lüks bir restoran", "latitude": 39.9210, "longitude": 32.8410},
+                        {"message": "lüks bir restoran", "latitude": 39.8500, "longitude": 32.7500},
                         client=user, expect=200)[1]
         ids = [r["business"]["id"] for r in res["recommendations"]]
         self.assertEqual(ids[0], luxury["id"])
