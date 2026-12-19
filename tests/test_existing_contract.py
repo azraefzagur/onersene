@@ -80,9 +80,7 @@ PUBLIC_FILES = {
     "/admin.js": "application/javascript; charset=utf-8",
     "/feedback.js": "application/javascript; charset=utf-8",
     "/business.js": "application/javascript; charset=utf-8",
-    "/app.css": "text/css; charset=utf-8",
     "/icons.js": "application/javascript; charset=utf-8",
-    "/ui.css": "text/css; charset=utf-8",
 }
 
 SPA_ROUTES = (
