@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: onersene
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    disk:
+      name: onersene-data
+      mountPath: /data
+      sizeGB: 5
+    envVars:
+      - key: ONERSENE_DB
+        value: /data/onersene.db
+      - key: ONERSENE_UPLOAD_DIR
+        value: /data/uploads
+      - key: ONERSENE_SECURE_COOKIE
+        value: "1"
+      - key: ONERSENE_TRUSTED_PROXIES
+        value: "1"
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false

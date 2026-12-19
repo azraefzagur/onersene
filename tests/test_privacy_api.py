@@ -1,11 +1,10 @@
 import json
 import sqlite3
 
-from test_auth_api import PASSWORD, SIGNUP, without_scrypt
-from test_lists_api import ListApiCase
+from test_auth_api import AccountApiCase, PASSWORD, SIGNUP, without_scrypt
 
 
-class PrivacyApiTests(ListApiCase):
+class PrivacyApiTests(AccountApiCase):
     def named_user(self, email, name):
         status, user, headers = self.request("POST", "/api/auth/register", {
             **SIGNUP, "email": email, "displayName": name,
@@ -16,21 +15,40 @@ class PrivacyApiTests(ListApiCase):
     def seed(self):
         user, cookie = self.named_user("self@example.test", "Veri sahibi")
         other, other_cookie = self.named_user("private@example.test", "Saklı Ad")
-        owned = self.create_list(cookie, "İlk liste")
-        joined = self.create_list(other_cookie, "İkinci liste")
-        tokens = []
-        for path, owner_cookie, editor_cookie in ((owned, cookie, other_cookie), (joined, other_cookie, cookie)):
-            self.assertEqual(self.request("PUT", path, {"isCollaborative": True}, cookie=owner_cookie)[0], 200)
-            detail = self.request("GET", path, cookie=owner_cookie)[1]
-            tokens.extend([detail["viewToken"], detail["editToken"]])
-            invite = f"/api/shared/{detail['editToken']}/join"
-            self.assertEqual(self.request("POST", invite, cookie=editor_cookie)[0], 200)
-
-        self.add_item(cookie, owned, 1, "Kendi notum")
-        self.add_item(other_cookie, owned, 2, "Başka üyenin gizli notu")
-        self.add_item(cookie, joined, 3, "Benim ortak katkım")
-        for path, item, voter in ((owned, 1, other_cookie), (joined, 3, cookie), (joined, 3, other_cookie)):
-            self.assertEqual(self.request("POST", f"{path}/items/{item}/vote", cookie=voter)[0], 201)
+        tokens = ["view-token-1", "edit-token-1", "view-token-2", "edit-token-2"]
+        now = "2026-01-01T00:00:00+00:00"
+        # Seed legacy list tables directly to ensure export and deletion still handle pre-existing data.
+        db = sqlite3.connect(self.db_path)
+        try:
+            with db:
+                owned_id = db.execute(
+                    """INSERT INTO lists (owner_id, name, visibility, is_collaborative, view_token, edit_token, created_at, updated_at)
+                       VALUES (?, 'İlk liste', 'private', 1, ?, ?, ?, ?)""",
+                    (user["id"], tokens[0], tokens[1], now, now),
+                ).lastrowid
+                joined_id = db.execute(
+                    """INSERT INTO lists (owner_id, name, visibility, is_collaborative, view_token, edit_token, created_at, updated_at)
+                       VALUES (?, 'İkinci liste', 'private', 1, ?, ?, ?, ?)""",
+                    (other["id"], tokens[2], tokens[3], now, now),
+                ).lastrowid
+                db.executemany(
+                    "INSERT INTO list_members (list_id, user_id, role, joined_at) VALUES (?, ?, 'editor', ?)",
+                    [(owned_id, other["id"], now), (joined_id, user["id"], now)],
+                )
+                db.executemany(
+                    "INSERT INTO list_items (list_id, business_id, added_by, position, note, added_at) VALUES (?, ?, ?, ?, ?, ?)",
+                    [
+                        (owned_id, 1, user["id"], 0, "Kendi notum", now),
+                        (owned_id, 2, other["id"], 1, "Başka üyenin gizli notu", now),
+                        (joined_id, 3, user["id"], 0, "Benim ortak katkım", now),
+                    ],
+                )
+                db.executemany(
+                    "INSERT INTO list_votes (list_id, business_id, user_id, created_at) VALUES (?, ?, ?, ?)",
+                    [(owned_id, 1, other["id"], now), (joined_id, 3, user["id"], now), (joined_id, 3, other["id"], now)],
+                )
+        finally:
+            db.close()
 
         self.request("PUT", "/api/me/preferences", {"budget": "mid"}, cookie=cookie)
         self.request("PUT", "/api/me/saved/1", {"status": "favorite"}, cookie=cookie)
@@ -39,7 +57,7 @@ class PrivacyApiTests(ListApiCase):
         self.request("POST", f"/api/me/feedback-prompts/{visit['id']}/dismiss", cookie=cookie)
         self.request("POST", "/api/feedback", {"businessId": 1, "value": 1, "reasons": ["quiet"]}, cookie=cookie)
         self.request("PUT", "/api/me/hidden/2", cookie=cookie)
-        return user, cookie, other, other_cookie, owned, joined, tokens
+        return user, cookie, other, other_cookie, owned_id, joined_id, tokens
 
     def test_complete_export_excludes_other_authors_identity_notes_and_secrets(self):
         user, cookie, _, other_cookie, owned, _, tokens = self.seed()
@@ -58,7 +76,7 @@ class PrivacyApiTests(ListApiCase):
         self.assertEqual(doc["preferences"]["budget"], "mid")
         self.assertEqual(doc["saved"][0]["status"], "favorite")
         owned_list, = doc["ownedLists"]
-        self.assertEqual(owned_list["id"], int(owned.rsplit("/", 1)[1]))
+        self.assertEqual(owned_list["id"], owned)
         self.assertEqual(owned_list["items"][0]["note"], "Kendi notum")
         self.assertEqual(set(owned_list["items"][1]), {"businessId", "business", "available"})
         self.assertEqual(doc["memberships"], [{"name": "İkinci liste", "role": "editor"}])
@@ -83,12 +101,15 @@ class PrivacyApiTests(ListApiCase):
         self.assertIn("Max-Age=0", headers["Set-Cookie"])
         for old_cookie in (cookie, second_cookie):
             self.assertEqual(self.request("GET", "/api/auth/me", cookie=old_cookie)[0], 401)
-        self.assertEqual(self.request("GET", owned, cookie=other_cookie)[0], 404)
         self.assertEqual(self.request("GET", "/api/auth/me", cookie=other_cookie)[1], other)
         self.assertEqual(self.request("GET", "/api/me/saved", cookie=other_cookie)[1][0]["businessId"], 3)
-        survivor, = self.request("GET", joined, cookie=other_cookie)[1]["items"]
-        self.assertEqual((survivor["businessId"], survivor["addedByName"], survivor["votes"]), (3, None, 1))
-        with sqlite3.connect(self.db_path) as db:
+        db = sqlite3.connect(self.db_path)
+        try:
+            self.assertIsNone(db.execute("SELECT 1 FROM lists WHERE id = ?", (owned,)).fetchone())
+            survivor = db.execute("SELECT business_id, added_by FROM list_items WHERE list_id = ?", (joined,)).fetchall()
+            self.assertEqual(survivor, [(3, None)])
+            votes = db.execute("SELECT COUNT(*) FROM list_votes WHERE list_id = ?", (joined,)).fetchone()
+            self.assertEqual(votes, (1,))
             remaining = db.execute("SELECT id FROM users").fetchall()
             self.assertEqual(remaining, [(other["id"],)])
             for table, column in (
@@ -102,6 +123,8 @@ class PrivacyApiTests(ListApiCase):
             self.assertEqual(db.execute("SELECT added_by FROM list_items").fetchall(), [(None,)])
             self.assertEqual(db.execute("SELECT COUNT(*) FROM feedback_reasons").fetchone(), (0,))
             self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+        finally:
+            db.close()
 
     def test_delete_uses_the_login_rate_limit(self):
         _, cookie = self.signup()

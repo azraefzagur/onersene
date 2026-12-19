@@ -20,12 +20,18 @@ Bir semtte ne yapacağına karar veremediğinde Önersene, mekânları keşfetme
 
 ## Kurulum ve çalıştırma
 
-Python 3.9 veya üzeri gerekir. Python paketi ve ayrı bir veritabanı kurulumu gerekmez. Proje kökünden başlat:
+Python 3.9 veya üzeri gerekir. Ayrı bir veritabanı kurulumu gerekmez; bağımlılıkları (Flask) kurmak için proje kökünde şu komutu çalıştır:
+
+```sh
+pip install -r requirements.txt
+```
+
+Ardından sunucuyu başlat:
 
 - Windows: `py server.py`
 - macOS veya Linux: `python3 server.py`
 
-Tarayıcıda [http://127.0.0.1:5050](http://127.0.0.1:5050) adresini aç. Başka bir port için Windows PowerShell’de başlatmadan önce `$env:PORT = 5051` ayarla. macOS veya Linux’ta `PORT=5051 python3 server.py` kullan.
+Tarayıcıda [http://127.0.0.1:5050](http://127.0.0.1:5050) adresini aç. Başka bir port için Windows PowerShell’de başlatmadan önce `$env:PORT = 5051` ayarla. macOS veya Linux’ta `PORT=5051 python3 server.py` kullan. Üretim ortamında geliştirme sunucusu yerine `waitress` (Windows uyumlu) veya `gunicorn server:app` gibi bir WSGI sunucusu kullanılmalıdır.
 
 ## Kaydedilenler (#18)
 
@@ -86,18 +92,19 @@ python3 server.py
 | `saved-store.js` | Tarayıcı depolaması, oturum önbelleği, veri aktarımı |
 | `account.js` | Giriş, kayıt, tanışma, Profil ve gizlilik |
 | `feedback.js` | Değerlendirme, geçmiş ve içgörüler |
-| `server.py`, `data/demo.json` | Yerel HTTP sunucusu, statik dosyalar ve örnek işletme verileri |
-| `account_api.py`, `auth.py` | API yönlendirmesi, hesap, oturum ve hız sınırı |
-| `lists_api.py`, `feedback_api.py`, `privacy_api.py` | Listeler (yalnızca API; arayüzü yok), değerlendirme ve kişisel veri işlemleri |
+| `server.py`, `data/demo.json` | Flask uygulama fabrikası (`create_app`), ortak hata/CSRF katmanı, statik dosya/SPA sunumu ve örnek işletme verileri |
+| `account_api.py`, `auth.py` | Hesap, oturum, kayıtlı mekânlar ve tercihler Blueprint'i; şifre özeti ve hız sınırı |
+| `business_api.py` | İşletme paneli, kampanyalar, menü, fotoğraf yükleme ve AI öneri Blueprint'i |
+| `feedback_api.py`, `privacy_api.py` | Ziyaret, değerlendirme, gizleme, içgörüler ve kişisel veri Blueprint'leri |
 | `storage.py` | SQLite bağlantıları ve şema migrasyonları |
 
 ```text
 Tarayıcı modülleri
   ├─ Hesapsız veriler → localStorage
-  └─ HTTP → server.py
-       ├─ Keşif → data/demo.json
-       └─ account_api → lists_api / feedback_api / privacy_api
-                         └─ storage.py → SQLite
+  └─ HTTP → server.py (Flask)
+       ├─ Keşif & statik/SPA → data/demo.json, index.html
+       └─ Blueprint'ler → account_api / business_api / feedback_api / privacy_api
+                            └─ storage.py → SQLite
 ```
 
 ## API
@@ -109,6 +116,7 @@ Durum değiştiren yeni uç noktalar `X-Onersene-Request: 1` başlığını ve g
 | GET | `/api/categories`, `/api/businesses`, `/api/businesses/{id}`, `/api/businesses/search` | Hayır | Örnek kategoriler, keşif, detay ve arama |
 | GET | `/api/locations/…`, `/api/campaigns`, `/api/visits/frequent`, `/api/yeri/status` | Hayır | Mevcut demo yanıtları |
 | POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` | Hayır | Hesap oluştur, oturum aç veya çerezi temizle |
+| POST | `/api/auth/forgot-password`, `/api/auth/reset-password` | Hayır | Tek kullanımlık, 1 saatlik e-posta bağlantısıyla şifre sıfırlama |
 | GET | `/api/auth/me` | Evet | Kendi hesabını oku |
 | GET, PUT | `/api/me/preferences` | Evet | Tercihleri oku veya kaydet |
 | GET | `/api/me/saved-campaigns` | Evet | Oturum sahibinin geçerli kampanyaları |
@@ -116,15 +124,6 @@ Durum değiştiren yeni uç noktalar `X-Onersene-Request: 1` başlığını ve g
 | GET | `/api/me/saved` | Evet | Kayıtlı mekânları oku |
 | PUT, DELETE | `/api/me/saved/{businessId}` | Evet | Kayıt ekle, güncelle veya kaldır |
 | POST | `/api/me/import` | Evet | Tarayıcı verilerini hesaba aktar |
-| GET, POST | `/api/lists` | Evet | Listeleri getir veya liste oluştur |
-| GET, PUT, DELETE | `/api/lists/{id}` | Evet | Liste ayrıntısı ve sahip işlemleri |
-| POST | `/api/lists/{id}/items`, `/api/lists/{id}/share/rotate` | Evet | Öğe ekle veya paylaşım bağlantılarını yenile |
-| PUT, DELETE | `/api/lists/{id}/items/{businessId}` | Evet | Yetkiye göre not, sıra veya kaldırma |
-| GET | `/api/lists/{id}/suggest` | Evet | Liste içinden öneri |
-| GET | `/api/shared/{token}` | Hayır | Salt okunur paylaşım veya davet önizlemesi |
-| POST | `/api/shared/{editToken}/join` | Evet | Ortak listeye katıl |
-| DELETE | `/api/lists/{id}/members/me`, `/api/lists/{id}/members/{userId}` | Evet | Ayrıl veya üye çıkar |
-| POST, DELETE | `/api/lists/{id}/items/{businessId}/vote` | Evet | Oy ver veya oyunu geri al |
 | POST | `/api/visits`, `/api/feedback` | Evet | Ziyaret veya değerlendirme kaydet |
 | GET | `/api/me/visits`, `/api/me/feedback`, `/api/me/feedback-prompts` | Evet | Geçmişi veya uygun kartı getir |
 | POST | `/api/me/feedback-prompts/{visitId}/dismiss` | Evet | Kartı kapat |
@@ -138,9 +137,13 @@ Durum değiştiren yeni uç noktalar `X-Onersene-Request: 1` başlığını ve g
 | POST | `/api/auth/google` | Hayır | Google kimlik belirteciyle giriş veya kayıt (`role`: `user` ya da `business`) |
 | GET | `/api/config`, `/api/amenities`, `/api/campaigns` | Hayır | Google istemci kimliği, fiziki şartlar ve aktif kampanyalar |
 | GET | `/api/businesses/{id}/extras` | Hayır | Fiziki şartlar, çalışma saatleri, kampanyalar ve menü |
-| POST | `/api/ai/recommend` | Hayır | `message` ve isteğe bağlı konumla 3 öneri |
+| GET | `/api/businesses/{id}/reviews` | Hayır | İşletmenin ortalama puanı ve kullanıcı yorumları |
+| POST | `/api/businesses/{id}/reviews` | Evet | İşletmeye 1–5 puan ve isteğe bağlı yorum ekle veya güncelle |
+| PUT, DELETE | `/api/businesses/{id}/reviews/me` | Evet | Kullanıcının kendi değerlendirmesini ekle, güncelle veya sil |
+| POST | `/api/ai/recommend` | Hayır | `message`, isteğe bağlı konum ve kısaltılmış konuşma geçmişiyle (`history`, en fazla 6 tur, yalnızca tarayıcı belleğinde tutulur) 3 öneri |
 | GET | `/api/my/dashboard` | İşletme | Özet sayfası verileri |
 | GET, POST, PUT | `/api/my/business` | İşletme | İşletme bilgilerini oku, oluştur veya güncelle |
+| GET | `/api/my/geocode?q=...` | İşletme | Adresten harita koordinatı öner (sunucu üzerinden Nominatim) |
 | GET, POST | `/api/my/campaigns`, `/api/my/menu` | İşletme | Kampanyaları veya menüyü listele, ekle |
 | PUT, DELETE | `/api/my/campaigns/{id}`, `/api/my/menu/{id}` | İşletme | Kaydı güncelle veya sil |
 | GET, POST | `/api/my/photos` | İşletme | İşletme fotoğraflarını listele veya JPEG/PNG/WebP (en fazla 2 MB, en fazla 5 adet) yükle |
@@ -153,7 +156,25 @@ Durum değiştiren yeni uç noktalar `X-Onersene-Request: 1` başlığını ve g
 
 SQLite dosyası ihtiyaç duyulduğunda `var/onersene.db` konumunda oluşturulur. `ONERSENE_DB` farklı bir dosya seçer. Örneğin `ONERSENE_DB=/tmp/onersene-deneme.db PORT=5099 python3 server.py` ayrı bir demo veritabanı kullanır.
 
-Migrasyon 1 hesap, oturum, kayıt ve tercih tablolarını kurar. Migrasyon 2 listeleri, 3 üyelikleri ve oyları, 4 ziyaretleri, değerlendirmeleri ve gizlemeyi ekler. Migrasyon 5 hesap türünü ve Google bağlantısını (`user_accounts`), işletme sahiplerinin işletmelerini, kampanyalarını, menülerini ve günlük sayaçlarını ekler. Migrasyon 6 kayıtlı kampanyaları, Migrasyon 7 ise işletme fotoğraflarını (`business_photos`) ekler. İşletme fotoğrafları tahmin edilemez dosya adlarıyla yerel `var/uploads` klasöründe (`ONERSENE_UPLOAD_DIR` ile değiştirilebilir) saklanır; ek paket gerektirmemek için sunucu tarafında yeniden boyutlandırma yerine katı tür (JPEG/PNG/WebP sihirli bayt kontrolü) ve 2 MB boyut sınırı uygulanır. Sahiplerin işletmeleri 1000’den başlayan kimlikler alır; örnek işletmeler, kampanyaları ve menüleri `data/demo.json` dosyasından gelir. Hesap verilerini sıfırlamak için sunucuyu durdur, gerekiyorsa veritabanını yedekle, ardından seçilen veritabanı dosyasını ve varsa yanındaki `-wal` ile `-shm` dosyalarını sil. İlk hesap isteğinde şema yeniden oluşturulur. Tarayıcı verileri Profil’den ayrıca temizlenir.
+### Yedekleme ve geri yükleme
+
+SQLite'ın çevrimiçi yedekleme API'si (`backup.py`) ile WAL kipindeyken bile tutarlı ve bütünlüğü (`PRAGMA integrity_check`) doğrulanmış yedek alınabilir:
+
+```sh
+# Yedek al (isteğe bağlı: sunucu dışı klasör veya bulut mount yolu)
+python3 backup.py backup --remote-dir /mnt/backups/onersene --keep-days 14
+
+# Mevcut yedekleri listele veya doğrula
+python3 backup.py list
+python3 backup.py verify var/backups/onersene-20261218T030000Z.db
+
+# Geri yükle (önce sunucuyu durdur; işlem öncesi otomatik emniyet yedeği alınır)
+python3 backup.py restore var/backups/onersene-20261218T030000Z.db
+```
+
+Günlük otomatik yedekleme için Linux sunucularda cron (`0 3 * * * cd /srv/onersene && ONERSENE_BACKUP_REMOTE_DIR=/mnt/backups python3 backup.py backup`), Windows'ta Görev Zamanlayıcı kullanılabilir. Şema değişiklikleri `storage.py` içindeki sürümlü `MIGRATIONS` tablosuyla ileriye dönük ve tek seferlik işlem (transaction) olarak uygulanır.
+
+Migrasyon 1 hesap, oturum, kayıt ve tercih tablolarını kurar. Migrasyon 2 listeleri, 3 üyelikleri ve oyları, 4 ziyaretleri, değerlendirmeleri ve gizlemeyi ekler. Migrasyon 5 hesap türünü ve Google bağlantısını (`user_accounts`), işletme sahiplerinin işletmelerini, kampanyalarını, menülerini ve günlük sayaçlarını ekler. Migrasyon 6 kayıtlı kampanyaları, Migrasyon 7 işletme fotoğraflarını (`business_photos`), Migrasyon 8 kullanıcı puan ve yorumlarını (`business_reviews`), Migrasyon 9 kampanya hatırlatmalarını, Migrasyon 10 kupon kullanım tablolarını (`campaign_redemptions`), Migrasyon 11 ise tek kullanımlık şifre sıfırlama jetonlarını (`password_reset_tokens`) ekler; değerlendirmeler 500 karakter uzunluk ve saatlik hız sınırına (`REVIEW_WRITES_PER_HOUR`, varsayılan 20) tabidir. Şifre sıfırlama e-postaları için SMTP ayarları `ONERSENE_SMTP_HOST`, `ONERSENE_SMTP_PORT` (varsayılan 587), `ONERSENE_SMTP_USER`, `ONERSENE_SMTP_PASSWORD`, `ONERSENE_SMTP_FROM`, `ONERSENE_SMTP_TLS` ve `ONERSENE_BASE_URL` ortam değişkenlerinden okunur. İşletme fotoğrafları tahmin edilemez dosya adlarıyla yerel `var/uploads` klasöründe (`ONERSENE_UPLOAD_DIR` ile değiştirilebilir) saklanır; ek paket gerektirmemek için sunucu tarafında yeniden boyutlandırma yerine katı tür (JPEG/PNG/WebP sihirli bayt kontrolü) ve 2 MB boyut sınırı uygulanır. Sahiplerin işletmeleri 1000’den başlayan kimlikler alır; örnek işletmeler, kampanyaları ve menüleri `data/demo.json` dosyasından gelir. Hesap verilerini sıfırlamak için sunucuyu durdur, gerekiyorsa veritabanını yedekle, ardından seçilen veritabanı dosyasını ve varsa yanındaki `-wal` ile `-shm` dosyalarını sil. İlk hesap isteğinde şema yeniden oluşturulur. Tarayıcı verileri Profil’den ayrıca temizlenir.
 
 ## Güvenlik ve gizlilik
 
@@ -173,7 +194,6 @@ python3 -B -m unittest discover -s tests -v
 | `test_demo_api.py`, `test_demo_data.py` | Keşif, arama ve örnek veri tutarlılığı |
 | `test_existing_contract.py` | Mevcut HTTP yanıtları, statik dosyalar ve SPA rotaları |
 | `test_auth_api.py`, `test_saved_api.py` | Kimlik doğrulama, uyumluluk, kayıt, tercihler ve aktarım |
-| `test_lists_api.py`, `test_collaborative_lists_api.py` | Listeler, paylaşım, öneri, üyelik ve oylar |
 | `test_feedback_api.py`, `test_insights_api.py` | Ziyaret, değerlendirme, gizleme ve içgörüler |
 | `test_privacy_api.py` | Dışa aktarma, hesap silme ve süresi dolmuş oturumlar |
 | `test_business_api.py` | İşletme hesapları, Google ile giriş, kampanya ve menü yönetimi, özet sayaçları ve AI önerileri |
@@ -182,8 +202,45 @@ python3 -B -m unittest discover -s tests -v
 
 Demo işletme verileri `data/demo.json` dosyasında kurgusaldır. MapLibre, OpenFreeMap ve Google Fonts için internet bağlantısı gerekir. Harita yüklenemediğinde liste, arama ve detay kullanılabilir.
 
-E-posta doğrulama ve şifre sıfırlama yok. Yalnızca Google ile açılan hesaplarda şifre olmadığı için Profil’den hesap silme henüz çalışmaz. Arayüz Türkçedir. Gizlilik metni demo amaçlıdır ve hukuki inceleme gerektirir. SQL Server taslakları `database/` klasöründe korunuyor. ASP.NET Core, SQL Server, Dapper, JWT ve Gemini bu demonun kurulumunda kullanılmıyor.
+**Adres-konum arama (Geocoding):** İşletme panelindeki "Haritada bul" özelliği sunucu üzerinden ücretsiz OpenStreetMap **Nominatim** servisini (`geocoder.py`) kullanır. Nominatim kullanım koşulları gereği sunucu istekleri `User-Agent` başlığıyla (`ONERSENE_GEOCODE_USER_AGENT` ile özelleştirilebilir), saniyede en fazla 1 istek sınırı, kullanıcı başına saatlik 30 istek sınırı (`GEOCODE_REQUESTS_PER_HOUR`) ve bellek içi önbellekle gönderilir. Harici servis anahtarı gerektirmez ve varsa sunucuda kalır (`ONERSENE_GEOCODE_URL`). Servis yanıt vermezse veya adres bulunamazsa mevcut haritaya tıklayarak/işaretçi sürükleyerek konum seçme akışı kesintisiz çalışmaya devam eder.
+
+**Puanı olmayan yeni işletmeler:** Panelden yeni eklenen ve henüz puanı (`rating: null`) olmayan işletmelere uygulamanın her yerinde tek kural uygulanır:
+- **Puan filtresi:** "En düşük puan" seçiliyken "Yeni işletmeleri de göster" seçeneği varsayılan olarak açıktır (`includeNew=0` ile kapatılabilir), böylece yeni işletmeler haksız yere gizlenmez.
+- **Puana göre sıralama:** Puanlı işletmeler yüksekten düşüğe listelenir; puanı olmayan yeni işletmeler onların altında ayrı bir **"Yeni işletmeler (henüz puanlanmamış)"** grubunda gösterilir.
+- **Öneri asistanı:** Kural tabanlı sıralamada tek sabit nötr değer (`recommend.UNRATED_NEUTRAL_RATING = 3.5`) kullanılır; Claude'a ise `puan: null` ve `yeniIsletme: true` bilgisi açıkça iletilir.
+
+E-posta doğrulama yok. Yalnızca Google ile açılan hesaplarda şifre olmadığı için Profil’den hesap silme henüz çalışmaz. Arayüz Türkçedir. Gizlilik metni demo amaçlıdır ve hukuki inceleme gerektirir. ASP.NET Core, SQL Server, Dapper, JWT ve Gemini bu demonun kurulumunda kullanılmıyor.
 
 ## Yol haritası
 
 Gerçek işletme verileri, doğrulanmış hesaplar ve işletme fotoğrafları sonraki çalışmalar için değerlendirilebilir.
+
+## Kampanya hatırlatmaları
+
+Profil → Tercihler içindeki Kampanya hatırlatmaları varsayılan olarak açıktır.
+Türkiye saatine göre son üç günde bildirim bandı görünür. Kapatılan uyarı ertesi gün tekrar gösterilebilir.
+Süresi geçen veya durdurulan kampanyanın bildirimi görüntülendiğinde işaretlenir.
+GET /api/me/campaign-reminders oturum sahibinin tercih ve bildirimlerini döndürür.
+PUT aynı adreste `{"enabled":false}` veya `{"dismiss":[1]}` kabul eder.
+Tercihler ve kapatmalar SQLite içinde kullanıcıya bağlıdır. Böylece farklı cihazlarda aynı seçim geçerlidir.
+Bu sürüm yalnızca uygulama içinde çalışır. Tarayıcı izni veya e-posta gerektirmez.
+
+### Kasada kupon kullanımı
+
+İşletme panelinden bir kampanya yayınlayın. Örnek verilerde kasiyer hesabı olmadığı için
+kupon işlemleri yalnızca işletmelerin oluşturduğu kampanyalarda görünür.
+İkinci bir tarayıcı oturumunda müşteri hesabıyla kampanyada **Kullan** seçin.
+Kod 15 dakika geçerlidir. Tekrar açınca aynı geçerli kod gösterilir.
+
+Panel → Özet → **Kupon doğrula** ekranında kodu yazın veya desteklenen HTTPS/localhost
+tarayıcılarında QR okutun. Müşteri kendi ekranında onayladıktan sonra işletme
+**Kullanıldı olarak işaretle** ile işlemi tamamlar. Ekran görüntüsü tek başına yeterli olmaz.
+Kodlar sunucuya yalnızca uygulamanın kendi API'si üzerinden iletilir.
+Kullanım URL'leri kod içerdiğinden erişim günlüklerini paylaşmadan önce maskeleyin.
+
+Görüntülenme, kampanya kartının kullanım düğmesinin ekrana gelme sayısıdır.
+Kayıt sayısı mevcut kayıtları gösterir. Kod ve kullanım sayaçları ayrı tutulur.
+Son hak kod alındığında ayrılmaz, kullanım anında kesinleşir. Kişi başı sınır
+varsayılan olarak 1'dir. Toplam sınır boş bırakılabilir. Doğrulama ve kullanım
+işlemleri ayrı ayrı işletme hesabı başına dakikada 20 denemeyle sınırlıdır.
+QR üretimi için qrcode-generator 1.4.4 (MIT) yerel olarak sunulur.

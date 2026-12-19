@@ -1,12 +1,12 @@
 """Business accounts, campaigns, menus, the owner dashboard and AI recommendations."""
 
+import gc
 import json
 import os
 import tempfile
 import threading
 import unittest
 from http.cookiejar import CookieJar
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -17,7 +17,7 @@ import business_api
 import google_auth
 from auth import reset_rate_limits
 from recommend import ClaudeRecommender
-from server import Handler
+from server import make_server
 
 PASSWORD = "Gizli12345"
 
@@ -53,7 +53,7 @@ class BusinessApiCase(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        server = make_server("127.0.0.1", 0)
         cls.base = f"http://127.0.0.1:{server.server_port}"
         cls.addClassCleanup(server.server_close)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -64,6 +64,7 @@ class BusinessApiCase(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
+        self.addCleanup(gc.collect)
         environment = patch.dict(os.environ, {
             "ONERSENE_DB": str(Path(directory.name) / "test.sqlite3"), "ONERSENE_SECURE_COOKIE": "0",
         })
@@ -127,7 +128,7 @@ class PublicCatalogTests(BusinessApiCase):
         self.assertIn("Wi-Fi", extras["amenityLabels"])
         self.call("GET", "/api/businesses/999/extras", expect=404)
         self.assertEqual({c["business"]["id"] for c in self.get("/api/campaigns")}, {1, 4, 7, 10, 15, 19, 22, 25, 26, 31, 33, 37, 40, 43, 44, 49, 51, 55})
-        self.assertEqual(len(self.get("/api/amenities")), 12)
+        self.assertEqual(len(self.get("/api/amenities")), 15)
         self.assertEqual(self.get("/api/config"), {"googleClientId": None, "aiEnabled": False})
 
     def test_reads_do_not_create_the_database(self):
@@ -274,6 +275,9 @@ class RecommendationRuleTests(BusinessApiCase):
         self.assertTrue(all(r["business"]["categoryName"] == "Market" for r in result["recommendations"]))
         self.assertEqual(result["recommendations"][0]["business"]["id"], 10)  # closest, with a campaign
         self.assertTrue(result["recommendations"][0]["campaigns"])
+        reason = result["recommendations"][0]["reason"]
+        self.assertNotIn("uzaklıkta", reason)
+        self.assertNotIn("puanı", reason)
 
     def test_cafe_question_uses_physical_conditions(self):
         result = self.recommend("Laptopla çalışabileceğim sessiz bir kafe", latitude=39.9259, longitude=32.8482)

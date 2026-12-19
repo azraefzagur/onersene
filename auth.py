@@ -14,6 +14,7 @@ from storage import timestamp, utc_now
 
 COOKIE_NAME = "onersene_session"
 SESSION_SECONDS = 2592000
+PASSWORD_RESET_SECONDS = 3600
 SCRYPT_COST = (2**14, 8, 1)
 PBKDF2_ITERATIONS = 600000
 TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
@@ -71,8 +72,12 @@ def token_hash(token):
 def read_token(headers):
     # JSON-valued cookies such as g_state can break whole-header parsing.
     # Only accept one unambiguous session value in the format we issue.
-    fields = (headers.get_all("Cookie", []) if hasattr(headers, "get_all")
-              else [headers.get("Cookie", "")])
+    if hasattr(headers, "getlist"):
+        fields = headers.getlist("Cookie")
+    elif hasattr(headers, "get_all"):
+        fields = headers.get_all("Cookie") or []
+    else:
+        fields = [headers.get("Cookie", "")]
     token = None
     for field in fields:
         for pair in field.split(";"):
@@ -89,6 +94,20 @@ def session_cookie(token=None):
     age = SESSION_SECONDS if token else 0
     secure = "; Secure" if os.environ.get("ONERSENE_SECURE_COOKIE") == "1" else ""
     return f"{COOKIE_NAME}={token or ''}; HttpOnly; SameSite=Lax; Path=/; Max-Age={age}{secure}"
+
+
+def set_session_cookie(response, token=None):
+    """Attach or clear the session cookie on a Flask response."""
+    response.set_cookie(
+        COOKIE_NAME,
+        token or "",
+        max_age=SESSION_SECONDS if token else 0,
+        httponly=True,
+        samesite="Lax",
+        path="/",
+        secure=os.environ.get("ONERSENE_SECURE_COOKIE") == "1",
+    )
+    return response
 
 
 def create_session(db, user_id):
@@ -160,8 +179,10 @@ class RateLimit:
 
 registrations = RateLimit(10, 3600)
 logins = RateLimit(5, 900)
+password_resets = RateLimit(5, 900)
 
 
 def reset_rate_limits():
     registrations.clear()
     logins.clear()
+    password_resets.clear()

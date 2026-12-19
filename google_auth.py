@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 import auth
-from account_api import ApiError, account_role, public_user, read_body, send
+from account_api import ApiError, account_role, json_response, public_user, read_body
 from storage import connect, timestamp, utc_now
 
 ISSUERS = {"accounts.google.com", "https://accounts.google.com"}
@@ -83,10 +83,10 @@ def find_or_create(db, claims, role):
     return {"id": user_id, "email": claims["email"], "display_name": claims["name"], "role": role}, 201
 
 
-def handle(handler, ip):
+def handle(ip):
     if not attempts.accept_request(ip):
         raise ApiError(429, "Çok fazla giriş denemesi. Daha sonra tekrar dene.")
-    body = read_body(handler, required=True)
+    body = read_body(required=True)
     credential = body.get("credential")
     if not isinstance(credential, str) or not 1 <= len(credential) <= 4096:
         raise ApiError(400, "Google oturumu eksik", "credential")
@@ -99,4 +99,4 @@ def handle(handler, ip):
         db.execute("BEGIN IMMEDIATE")
         user, status = find_or_create(db, claims, role)
         token = auth.create_session(db, user["id"])
-    send(handler, status, public_user(user), auth.session_cookie(token))
+    return auth.set_session_cookie(json_response(public_user(user), status), token)

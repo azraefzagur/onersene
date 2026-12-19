@@ -1,23 +1,25 @@
-"""HTTP routes for business owners, public campaigns and AI recommendations."""
+"""Flask Blueprint for business owners, public campaigns, photos and AI recommendations."""
 
 import json
 import os
 import re
 import secrets
-import traceback
 from datetime import date
+
+from flask import Blueprint, request
 
 import auth
 import catalog
+import campaign_reminders
+import feedback_api
+import geocoder
 import google_auth
-from account_api import ApiError, NO_SESSION, read_body, send
+from account_api import ApiError, NO_SESSION, empty_response, get_preferences, json_response, read_body
 from recommend import ClaudeRecommender, recommend
 from storage import connect, timestamp, uploads_dir, utc_now
 
-EXTRAS = re.compile(r"/api/businesses/([1-9][0-9]{0,18})/extras")
-SAVED_CAMPAIGN = re.compile(r"/api/me/saved-campaigns/(-?[1-9][0-9]{0,17})")
-MY_ITEM = re.compile(r"/api/my/(campaigns|menu)/([1-9][0-9]{0,18})")
-MY_PHOTO = re.compile(r"/api/my/photos/([1-9][0-9]{0,18})")
+bp = Blueprint("business", __name__, url_prefix="/api")
+
 MAX_PHOTO_BYTES = 2 * 1024 * 1024
 MAX_PHOTOS_PER_BUSINESS = 5
 PHOTO_TYPES = {
@@ -27,15 +29,8 @@ PHOTO_TYPES = {
 }
 claude = ClaudeRecommender()
 ai_requests = auth.RateLimit(int(os.environ.get("AI_REQUESTS_PER_HOUR", "30")), 3600)
-
-ROUTES = {
-    ("GET", "/api/me/saved-campaigns"),
-    ("GET", "/api/config"), ("GET", "/api/amenities"), ("GET", "/api/campaigns"),
-    ("GET", "/api/my/dashboard"), ("GET", "/api/my/business"), ("POST", "/api/my/business"),
-    ("PUT", "/api/my/business"), ("GET", "/api/my/campaigns"), ("POST", "/api/my/campaigns"),
-    ("GET", "/api/my/menu"), ("POST", "/api/my/menu"), ("POST", "/api/ai/recommend"),
-    ("GET", "/api/my/photos"), ("POST", "/api/my/photos"),
-}
+review_requests = auth.RateLimit(int(os.environ.get("REVIEW_WRITES_PER_HOUR", "20")), 3600)
+geocode_requests = auth.RateLimit(int(os.environ.get("GEOCODE_REQUESTS_PER_HOUR", "30")), 3600)
 
 
 # ---------- input validation ----------
@@ -105,8 +100,16 @@ def business_fields(body):
     }
 
 
+def coupon_limit(value):
+    if isinstance(value, str) and value.isascii() and value.isdecimal() and len(value) <= 9:
+        value = int(value)
+    if type(value) is not int or not 1 <= value <= 999999999:
+        raise ApiError(400, "Kullanım sınırı pozitif bir tam sayı olmalı")
+    return value
+
+
 def campaign_fields(body):
-    starts_on = day(body, "startsOn", "Başlangıç tarihi") or date.today().isoformat()
+    starts_on = day(body, "startsOn", "Başlangıç tarihi") or catalog.campaign_day().isoformat()
     ends_on = day(body, "endsOn", "Bitiş tarihi")
     if ends_on and ends_on < starts_on:
         raise ApiError(400, "Bitiş tarihi başlangıçtan önce olamaz", "endsOn")
@@ -114,6 +117,9 @@ def campaign_fields(body):
         "title": text(body, "title", "Kampanya başlığı", 80, required=True),
         "description": text(body, "description", "Açıklama", 500),
         "discount_text": text(body, "discountText", "İndirim etiketi", 30),
+        **({"per_user_limit": coupon_limit(body["perUserLimit"])} if "perUserLimit" in body else {}),
+        **({"total_limit": None if body["totalLimit"] in ("", None) else coupon_limit(body["totalLimit"])}
+           if "totalLimit" in body else {}),
         "starts_on": starts_on,
         "ends_on": ends_on,
         "is_active": 0 if body.get("isActive") is False else 1,
@@ -135,62 +141,10 @@ TABLES = {
 }
 
 
-# ---------- public routes ----------
+# ---------- helpers ----------
 
-def public_campaigns():
-    businesses = {item["id"]: item for item in catalog.all_businesses()}
-    result = []
-    for campaign in catalog.active_campaigns():
-        business = businesses.get(campaign["businessId"])
-        if business:
-            summary = ("id", "name", "categoryId", "categoryName", "address", "latitude", "longitude")
-            result.append({**campaign, "business": {key: business[key] for key in summary}})
-    return result
-
-
-def extras(handler, business_id, query):
-    business = catalog.get_business(business_id)
-    if not business:
-        raise ApiError(404, "İşletme bulunamadı")
-    if catalog.is_owned(business_id) and query.get("track", ["1"])[0] != "0":
-        user = current_user(handler, required=False)
-        owner = None
-        with connect() as db:
-            row = db.execute("SELECT owner_id FROM businesses WHERE id = ?", (business_id,)).fetchone()
-            owner = row["owner_id"] if row else None
-        if not user or user["id"] != owner:
-            catalog.record([business_id], "view")
-    return {
-        "amenities": business.get("amenities", []),
-        "amenityLabels": catalog.amenity_labels(business.get("amenities", [])),
-        "phone": business.get("phone", ""),
-        "openingHours": business.get("openingHours", ""),
-        "campaigns": catalog.active_campaigns(business_id),
-        "menu": catalog.menu_for(business_id),
-        "photos": catalog.photos_for(business_id),
-    }
-
-
-def ai_recommend(handler):
-    body = read_body(handler, required=True)
-    user = current_user(handler, required=False)
-    key = f"user:{user['id']}" if user else f"ip:{handler.client_address[0]}"
-    if not ai_requests.accept_request(key):
-        raise ApiError(429, "Saatlik öneri sınırına ulaştın. Biraz sonra tekrar dene.")
-    message = text(body, "message", "Mesaj", 500, required=True)
-    latitude = number(body, "latitude", "Enlem", -90, 90, required=False)
-    longitude = number(body, "longitude", "Boylam", -180, 180, required=False)
-    if latitude is None or longitude is None:
-        latitude = longitude = None
-    result = recommend(message, latitude, longitude, claude)
-    catalog.record([item["business"]["id"] for item in result["recommendations"]], "recommended")
-    return result
-
-
-# ---------- owner routes ----------
-
-def current_user(handler, required=True):
-    token = auth.read_token(handler.headers)
+def current_user(required=True):
+    token = auth.read_token(request.headers)
     user = None
     if token and catalog.database_exists():
         with connect() as db:
@@ -200,8 +154,8 @@ def current_user(handler, required=True):
     return user
 
 
-def owner(handler):
-    user = current_user(handler)
+def owner():
+    user = current_user()
     if user["role"] != "business":
         raise ApiError(403, "Bu işlem yalnızca işletme hesapları içindir")
     return user
@@ -214,9 +168,20 @@ def owned_business(db, user, required=True):
     return row
 
 
+def public_campaigns():
+    businesses = {item["id"]: item for item in catalog.all_businesses()}
+    result = []
+    for campaign in catalog.active_campaigns():
+        business = businesses.get(campaign["businessId"])
+        if business:
+            summary = ("id", "name", "categoryId", "categoryName", "address", "latitude", "longitude")
+            result.append({**campaign, "business": {key: business[key] for key in summary}})
+    return result
+
+
 def dashboard(db, row):
     business = catalog.business_from_row(row, catalog.cover_photo_for(db, row["id"]))
-    today = date.today()
+    today = catalog.campaign_day()
     campaigns = [catalog.campaign_from_row(item) for item in db.execute(
         "SELECT * FROM campaigns WHERE business_id = ? ORDER BY starts_on DESC, id DESC", (row["id"],))]
     live = [item for item in campaigns if item["isActive"] and item["startsOn"] <= today.isoformat()
@@ -234,6 +199,24 @@ def dashboard(db, row):
         ("menu", "Menüye ürün ekle", menu_count > 0, "/panel/menu"),
         ("campaign", "Bir kampanya yayınla", bool(live), "/panel/campaigns"),
     ]
+    review_summary = db.execute(
+        "SELECT ROUND(AVG(rating), 1) AS average, COUNT(*) AS count FROM business_reviews WHERE business_id = ?",
+        (row["id"],),
+    ).fetchone()
+    recent_reviews = [
+        catalog.review_from_row(item)
+        for item in db.execute(
+            """SELECT r.*, u.display_name FROM business_reviews AS r
+               JOIN users AS u ON u.id = r.user_id
+               WHERE r.business_id = ?
+               ORDER BY r.updated_at DESC, r.id DESC
+               LIMIT 5""",
+            (row["id"],),
+        )
+    ]
+    if review_summary and review_summary["count"]:
+        business["rating"] = review_summary["average"]
+        business["reviewCount"] = review_summary["count"]
     return {
         "business": business,
         "savedCount": db.execute("SELECT COUNT(*) FROM saved_places WHERE business_id = ?",
@@ -244,20 +227,315 @@ def dashboard(db, row):
         "plannedCampaigns": planned,
         "campaignCount": len(campaigns),
         "menuCount": menu_count,
+        "reviewSummary": {
+            "average": review_summary["average"] if review_summary and review_summary["count"] else None,
+            "count": review_summary["count"] if review_summary else 0,
+        },
+        "recentReviews": recent_reviews,
         "checklist": [{"key": k, "label": label, "done": done, "href": href} for k, label, done, href in checklist],
     }
 
 
-def my_business(handler, method):
-    # Read the body first so an early 401/403 never leaves unread bytes on the socket.
-    body = read_body(handler, required=True) if method != "GET" else None
-    user = owner(handler)
+def detect_image_mime(raw):
+    if raw.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def read_photo_bytes():
+    length_text = request.headers.get("Content-Length", "0")
+    if not re.fullmatch(r"[0-9]+", length_text):
+        raise ApiError(400, "Geçersiz istek uzunluğu", "photo")
+    length = int(length_text)
+    if length == 0:
+        raise ApiError(400, "Fotoğraf dosyası boş olamaz", "photo")
+    if length > MAX_PHOTO_BYTES:
+        raise ApiError(413, "Fotoğraf en fazla 2 MB olabilir", "photo")
+    return request.get_data(cache=False)
+
+
+def _my_items(method, resource, item_id=None):
+    body = read_body(required=True) if method in ("POST", "PUT") else None
+    user = owner()
+    table, fields_for, to_dict, order = TABLES[resource]
+    with connect() as db:
+        if method != "GET":
+            db.execute("BEGIN IMMEDIATE")
+        business_id = owned_business(db, user)["id"]
+        if item_id is None and method == "GET":
+            rows = db.execute(f"SELECT * FROM {table} WHERE business_id = ? ORDER BY {order}", (business_id,))
+            return json_response([to_dict(row) for row in rows])
+        if item_id is None:
+            fields = fields_for(body)
+            if table == "campaigns":
+                fields["created_at"] = timestamp(utc_now())
+            new_id = db.execute(
+                f"INSERT INTO {table} (business_id, {', '.join(fields)}) VALUES (?, {', '.join('?' for _ in fields)})",
+                (business_id, *fields.values()),
+            ).lastrowid
+            return json_response(to_dict(db.execute(f"SELECT * FROM {table} WHERE id = ?", (new_id,)).fetchone()), 201)
+        if not db.execute(f"SELECT 1 FROM {table} WHERE id = ? AND business_id = ?", (item_id, business_id)).fetchone():
+            raise ApiError(404, "Kayıt bulunamadı")
+        if method == "DELETE":
+            db.execute(f"DELETE FROM {table} WHERE id = ?", (item_id,))
+            return empty_response(204)
+        fields = fields_for(body)
+        db.execute(f"UPDATE {table} SET {', '.join(f'{k} = ?' for k in fields)} WHERE id = ?", (*fields.values(), item_id))
+        return json_response(to_dict(db.execute(f"SELECT * FROM {table} WHERE id = ?", (item_id,)).fetchone()))
+
+
+# ---------- public routes ----------
+
+@bp.get("/config")
+def get_config():
+    return json_response({"googleClientId": google_auth.client_id() or None, "aiEnabled": claude.enabled})
+
+
+@bp.get("/amenities")
+def get_amenities():
+    raw_list = request.args.getlist("categoryId")
+    if not raw_list:
+        return json_response([{"key": key, "label": label} for key, label in catalog.AMENITIES.items()])
+    if len(raw_list) > 1:
+        raise ApiError(400, "categoryId parametresi pozitif bir tam sayı olmalıdır.", "categoryId")
+    raw = raw_list[0]
+    if not raw or raw.strip() != raw or not raw.isdigit() or int(raw) < 1:
+        raise ApiError(400, "categoryId parametresi pozitif bir tam sayı olmalıdır.", "categoryId")
+    category_id = int(raw)
+    if not catalog.category(category_id):
+        raise ApiError(404, "Kategori bulunamadı")
+    present = set()
+    for business in catalog.all_businesses():
+        if business["categoryId"] == category_id:
+            present.update(business.get("amenities") or [])
+    return json_response([{"key": key, "label": label} for key, label in catalog.AMENITIES.items() if key in present])
+
+
+@bp.get("/campaigns")
+def list_campaigns():
+    return json_response(public_campaigns())
+
+
+@bp.get("/businesses/<pos_int:business_id>/extras")
+def business_extras(business_id):
+    business = catalog.get_business(business_id)
+    if not business:
+        raise ApiError(404, "İşletme bulunamadı")
+    if catalog.is_owned(business_id) and request.args.get("track", "1") != "0":
+        user = current_user(required=False)
+        owner_id = None
+        with connect() as db:
+            row = db.execute("SELECT owner_id FROM businesses WHERE id = ?", (business_id,)).fetchone()
+            owner_id = row["owner_id"] if row else None
+        if not user or user["id"] != owner_id:
+            catalog.record([business_id], "view")
+    return json_response({
+        "amenities": business.get("amenities", []),
+        "amenityLabels": catalog.amenity_labels(business.get("amenities", [])),
+        "phone": business.get("phone", ""),
+        "openingHours": business.get("openingHours", ""),
+        "campaigns": catalog.active_campaigns(business_id),
+        "menu": catalog.menu_for(business_id),
+        "photos": catalog.photos_for(business_id),
+    })
+
+
+def review_fields(body):
+    rating = body.get("rating")
+    if isinstance(rating, bool) or not isinstance(rating, int) or not 1 <= rating <= 5:
+        raise ApiError(400, "Puan 1 ile 5 arasında tam sayı olmalı", "rating")
+    comment = text(body, "comment", "Yorum", 500, required=False)
+    return rating, comment
+
+
+def _handle_business_review(business_id):
+    method = request.method
+    body = read_body(required=True) if method in ("POST", "PUT") else (
+        read_body(required=False) if method == "DELETE" else None
+    )
+    if method == "DELETE" and body:
+        raise ApiError(400, "Bu işlem istek gövdesi kabul etmiyor")
+    business = catalog.get_business(business_id)
+    if not business:
+        raise ApiError(404, "İşletme bulunamadı")
+    if method == "GET":
+        viewer = current_user(required=False)
+        data = catalog.reviews_for(business_id, viewer["id"] if viewer else None)
+        is_owner = False
+        if viewer and catalog.is_owned(business_id) and catalog.database_exists():
+            with connect() as db:
+                row = db.execute("SELECT owner_id FROM businesses WHERE id = ?", (business_id,)).fetchone()
+                is_owner = bool(row and row["owner_id"] == viewer["id"])
+        data["canReview"] = bool(viewer) and not is_owner
+        data["isOwner"] = is_owner
+        return json_response(data)
+
+    user = current_user()
+    if method == "DELETE":
+        with connect() as db:
+            db.execute("DELETE FROM business_reviews WHERE business_id = ? AND user_id = ?", (business_id, user["id"]))
+        return empty_response(204)
+
+    if catalog.is_owned(business_id):
+        with connect() as db:
+            row = db.execute("SELECT owner_id FROM businesses WHERE id = ?", (business_id,)).fetchone()
+            if row and row["owner_id"] == user["id"]:
+                raise ApiError(403, "Kendi işletmeni puanlayamazsın")
+
+    rating, comment = review_fields(body)
+    if not review_requests.accept_request(f"user:{user['id']}"):
+        raise ApiError(429, "Çok sık değerlendirme gönderdin. Lütfen biraz sonra tekrar dene.")
+
+    now = timestamp(utc_now())
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        existed = db.execute(
+            "SELECT id FROM business_reviews WHERE business_id = ? AND user_id = ?",
+            (business_id, user["id"]),
+        ).fetchone()
+        db.execute(
+            """INSERT INTO business_reviews (business_id, user_id, rating, comment, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT (business_id, user_id) DO UPDATE SET
+                   rating = excluded.rating,
+                   comment = excluded.comment,
+                   updated_at = excluded.updated_at""",
+            (business_id, user["id"], rating, comment, now, now),
+        )
+        row = db.execute(
+            """SELECT r.*, u.display_name FROM business_reviews AS r
+               JOIN users AS u ON u.id = r.user_id
+               WHERE r.business_id = ? AND r.user_id = ?""",
+            (business_id, user["id"]),
+        ).fetchone()
+        summary = db.execute(
+            "SELECT ROUND(AVG(rating), 1) AS average, COUNT(*) AS count FROM business_reviews WHERE business_id = ?",
+            (business_id,),
+        ).fetchone()
+    return json_response({
+        "review": catalog.review_from_row(row, user["id"]),
+        "average": summary["average"],
+        "count": summary["count"],
+    }, 200 if existed else 201)
+
+
+@bp.route("/businesses/<pos_int:business_id>/reviews", methods=["GET", "POST"])
+def business_reviews(business_id):
+    return _handle_business_review(business_id)
+
+
+@bp.route("/businesses/<pos_int:business_id>/reviews/me", methods=["PUT", "DELETE"])
+def my_business_review(business_id):
+    return _handle_business_review(business_id)
+
+
+@bp.post("/ai/recommend")
+def ai_recommend():
+    body = read_body(required=True)
+    user = current_user(required=False)
+    key = f"user:{user['id']}" if user else f"ip:{request.remote_addr or '127.0.0.1'}"
+    if not ai_requests.accept_request(key):
+        raise ApiError(429, "Saatlik öneri sınırına ulaştın. Biraz sonra tekrar dene.")
+    message = text(body, "message", "Mesaj", 500, required=True)
+    latitude = number(body, "latitude", "Enlem", -90, 90, required=False)
+    longitude = number(body, "longitude", "Boylam", -180, 180, required=False)
+    if latitude is None or longitude is None:
+        latitude = longitude = None
+    history = body.get("history")
+    preferences = None
+    user_history = None
+    if user and catalog.database_exists():
+        with connect() as db:
+            preferences = get_preferences(db, user["id"])
+            user_history = feedback_api.recommendation_history(db, user["id"])
+    result = recommend(
+        message, latitude, longitude, claude,
+        history=history, preferences=preferences, user_history=user_history,
+    )
+    catalog.record([item["business"]["id"] for item in result["recommendations"]], "recommended")
+    return json_response(result)
+
+
+# ---------- saved campaigns routes ----------
+
+@bp.route("/me/campaign-reminders", methods=["GET", "PUT"])
+def saved_campaign_reminders():
+    uid = current_user()["id"]
+    body = read_body(required=True) if request.method == "PUT" else None
+    return json_response(campaign_reminders.handle(uid, body))
+
+
+@bp.get("/me/saved-campaigns")
+def list_saved_campaigns():
+    user_id = current_user()["id"]
+    with connect() as db:
+        active = {item["id"]: item for item in public_campaigns()}
+        rows = db.execute(
+            "SELECT campaign_id FROM saved_campaigns WHERE user_id = ? "
+            "ORDER BY saved_at DESC, campaign_id",
+            (user_id,),
+        )
+        items = [active[cid] for cid, in rows if cid in active]
+    return json_response(items)
+
+
+@bp.put("/me/saved-campaigns/<signed_int:campaign_id>")
+def save_campaign(campaign_id):
+    if read_body(required=False):
+        raise ApiError(400, "Bu işlem istek gövdesi kabul etmiyor")
+    user_id = current_user()["id"]
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if not any(c["id"] == campaign_id for c in catalog.active_campaigns()):
+            raise ApiError(404, "Kampanya bulunamadı veya artık geçerli değil.")
+        db.execute(
+            "INSERT INTO saved_campaigns(user_id, campaign_id, saved_at) VALUES (?, ?, ?) "
+            "ON CONFLICT(user_id, campaign_id) DO NOTHING",
+            (user_id, campaign_id, timestamp(utc_now())),
+        )
+    return empty_response(204)
+
+
+@bp.delete("/me/saved-campaigns/<signed_int:campaign_id>")
+def unsave_campaign(campaign_id):
+    if read_body(required=False):
+        raise ApiError(400, "Bu işlem istek gövdesi kabul etmiyor")
+    user_id = current_user()["id"]
+    with connect() as db:
+        db.execute(
+            "DELETE FROM saved_campaigns WHERE user_id = ? AND campaign_id = ?",
+            (user_id, campaign_id),
+        )
+    return empty_response(204)
+
+
+# ---------- owner routes ----------
+
+@bp.get("/my/dashboard")
+def my_dashboard():
+    user = owner()
+    with connect() as db:
+        row = owned_business(db, user, required=False)
+        payload = dashboard(db, row) if row else {"business": None}
+    return json_response(payload)
+
+
+@bp.route("/my/business", methods=["GET", "POST", "PUT"])
+def my_business():
+    method = request.method
+    body = read_body(required=True) if method != "GET" else None
+    user = owner()
     with connect() as db:
         if method != "GET":
             db.execute("BEGIN IMMEDIATE")
         row = owned_business(db, user, required=False)
         if method == "GET":
-            return 200, {"business": catalog.business_from_row(row, catalog.cover_photo_for(db, row["id"])) if row else None}
+            payload = {"business": catalog.business_from_row(row, catalog.cover_photo_for(db, row["id"])) if row else None}
+            return json_response(payload)
         fields = business_fields(body)
         if method == "POST":
             if row:
@@ -272,111 +550,153 @@ def my_business(handler, method):
             if not row:
                 raise ApiError(404, "Önce işletme bilgilerini kaydet")
             business_id = row["id"]
-            db.execute(f"UPDATE businesses SET {', '.join(f'{k} = ?' for k in fields)} WHERE id = ?",
-                       (*fields.values(), business_id))
+            db.execute(
+                f"UPDATE businesses SET {', '.join(f'{k} = ?' for k in fields)} WHERE id = ?",
+                (*fields.values(), business_id),
+            )
             status = 200
         saved = db.execute("SELECT * FROM businesses WHERE id = ?", (business_id,)).fetchone()
-        return status, {"business": catalog.business_from_row(saved, catalog.cover_photo_for(db, business_id))}
+        return json_response({"business": catalog.business_from_row(saved, catalog.cover_photo_for(db, business_id))}, status)
 
 
-def detect_image_mime(raw):
-    if raw.startswith(b"\xff\xd8\xff"):
-        return "image/jpeg"
-    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "image/png"
-    if len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
-        return "image/webp"
-    return None
+@bp.get("/my/geocode")
+def my_geocode():
+    user = owner()
+    raw = request.args.get("q", "").strip()
+    if len(raw) < 3:
+        raise ApiError(400, "Konum aramak için en az 3 karakterlik adres gir", "address")
+    if len(raw) > 200:
+        raise ApiError(400, "Adres en fazla 200 karakter olabilir", "address")
+    if not geocode_requests.accept_request(f"user:{user['id']}"):
+        raise ApiError(429, "Saatlik adres arama sınırına ulaştın. Haritaya tıklayarak konumu elle seçebilirsin.")
+    try:
+        result = geocoder.geocode_address(raw)
+    except geocoder.GeocodeError:
+        raise ApiError(503, "Adres arama servisi şu an yanıt vermiyor. Haritaya tıklayarak konumu elle seçebilirsin.") from None
+    if not result:
+        raise ApiError(404, "Bu adres haritada bulunamadı. Haritaya tıklayarak konumu elle seçebilirsin.")
+    return json_response(result)
 
 
-def read_photo_bytes(handler):
-    length_text = handler.headers.get("Content-Length", "0")
-    if not re.fullmatch(r"[0-9]+", length_text):
-        raise ApiError(400, "Geçersiz istek uzunluğu", "photo")
-    length = int(length_text)
-    if length == 0:
-        raise ApiError(400, "Fotoğraf dosyası boş olamaz", "photo")
-    if length > MAX_PHOTO_BYTES:
-        raise ApiError(413, "Fotoğraf en fazla 2 MB olabilir", "photo")
-    return handler.rfile.read(length)
+@bp.route("/my/campaigns", methods=["GET", "POST"])
+def my_campaigns():
+    return _my_items(request.method, "campaigns")
 
 
-def my_photos(handler, method, query, photo_id=None):
-    raw = read_photo_bytes(handler) if method == "POST" else None
-    body = read_body(handler, required=True) if method == "PUT" else None
-    user = owner(handler)
-    if method == "POST":
-        declared = handler.headers.get_content_type()
-        if declared not in PHOTO_TYPES:
-            raise ApiError(415, "Yalnızca JPEG, PNG veya WebP fotoğraf yüklenebilir", "photo")
-        detected = detect_image_mime(raw)
-        if detected != declared:
-            raise ApiError(400, "Geçersiz veya bozuk görsel dosyası", "photo")
-        make_cover = (query.get("cover") or ["0"])[0] == "1"
-        replace_cover = (query.get("replaceCover") or ["0"])[0] == "1"
-        ext = PHOTO_TYPES[detected]
-        filename = f"{secrets.token_urlsafe(24)}{ext}"
-        target_dir = uploads_dir()
-        with connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            business_id = owned_business(db, user)["id"]
-            existing = db.execute(
-                "SELECT id, filename, is_cover FROM business_photos WHERE business_id = ? ORDER BY is_cover DESC, id ASC",
-                (business_id,),
-            ).fetchall()
-            old_cover_filename = None
-            if replace_cover and existing:
-                old_cover = next((r for r in existing if r["is_cover"]), existing[0])
-                old_cover_filename = old_cover["filename"]
-                make_cover = True
-            elif len(existing) >= MAX_PHOTOS_PER_BUSINESS:
-                raise ApiError(400, f"En fazla {MAX_PHOTOS_PER_BUSINESS} fotoğraf yükleyebilirsin", "photo")
-            if not existing:
-                make_cover = True
-            target_dir.mkdir(parents=True, exist_ok=True)
-            file_path = target_dir / filename
-            file_path.write_bytes(raw)
-            try:
-                if replace_cover and old_cover_filename:
-                    db.execute("DELETE FROM business_photos WHERE id = ?", (old_cover["id"],))
-                if make_cover:
-                    db.execute("UPDATE business_photos SET is_cover = 0 WHERE business_id = ?", (business_id,))
-                new_id = db.execute(
-                    """INSERT INTO business_photos (business_id, filename, mime_type, is_cover, created_at)
-                       VALUES (?, ?, ?, ?, ?)""",
-                    (business_id, filename, detected, 1 if make_cover else 0, timestamp(utc_now())),
-                ).lastrowid
-                row = db.execute("SELECT * FROM business_photos WHERE id = ?", (new_id,)).fetchone()
-            except Exception:
-                file_path.unlink(missing_ok=True)
-                raise
-        if old_cover_filename:
-            (target_dir / old_cover_filename).unlink(missing_ok=True)
-        return 201, catalog.photo_from_row(row)
+@bp.route("/my/campaigns/<pos_int:item_id>", methods=["PUT", "DELETE"])
+def my_campaign_item(item_id):
+    return _my_items(request.method, "campaigns", item_id)
 
+
+@bp.route("/my/menu", methods=["GET", "POST"])
+def my_menu():
+    return _my_items(request.method, "menu")
+
+
+@bp.route("/my/menu/<pos_int:item_id>", methods=["PUT", "DELETE"])
+def my_menu_item(item_id):
+    return _my_items(request.method, "menu", item_id)
+
+
+@bp.get("/my/photos")
+def list_my_photos():
+    user = owner()
     with connect() as db:
-        if method != "GET":
-            db.execute("BEGIN IMMEDIATE")
         business_id = owned_business(db, user)["id"]
-        if method == "GET":
-            rows = db.execute(
-                "SELECT * FROM business_photos WHERE business_id = ? ORDER BY is_cover DESC, id ASC",
-                (business_id,),
-            )
-            return 200, [catalog.photo_from_row(row) for row in rows]
+        rows = db.execute(
+            "SELECT * FROM business_photos WHERE business_id = ? ORDER BY is_cover DESC, id ASC",
+            (business_id,),
+        )
+        items = [catalog.photo_from_row(row) for row in rows]
+    return json_response(items)
+
+
+@bp.post("/my/photos")
+def upload_my_photo():
+    raw = read_photo_bytes()
+    user = owner()
+    declared = request.mimetype
+    if declared not in PHOTO_TYPES:
+        raise ApiError(415, "Yalnızca JPEG, PNG veya WebP fotoğraf yüklenebilir", "photo")
+    detected = detect_image_mime(raw)
+    if detected != declared:
+        raise ApiError(400, "Geçersiz veya bozuk görsel dosyası", "photo")
+    make_cover = request.args.get("cover", "0") == "1"
+    replace_cover = request.args.get("replaceCover", "0") == "1"
+    ext = PHOTO_TYPES[detected]
+    filename = f"{secrets.token_urlsafe(24)}{ext}"
+    target_dir = uploads_dir()
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        business_id = owned_business(db, user)["id"]
+        existing = db.execute(
+            "SELECT id, filename, is_cover FROM business_photos WHERE business_id = ? ORDER BY is_cover DESC, id ASC",
+            (business_id,),
+        ).fetchall()
+        old_cover_filename = None
+        if replace_cover and existing:
+            old_cover = next((r for r in existing if r["is_cover"]), existing[0])
+            old_cover_filename = old_cover["filename"]
+            make_cover = True
+        elif len(existing) >= MAX_PHOTOS_PER_BUSINESS:
+            raise ApiError(400, f"En fazla {MAX_PHOTOS_PER_BUSINESS} fotoğraf yükleyebilirsin", "photo")
+        if not existing:
+            make_cover = True
+        target_dir.mkdir(parents=True, exist_ok=True)
+        file_path = target_dir / filename
+        file_path.write_bytes(raw)
+        try:
+            if replace_cover and old_cover_filename:
+                db.execute("DELETE FROM business_photos WHERE id = ?", (old_cover["id"],))
+            if make_cover:
+                db.execute("UPDATE business_photos SET is_cover = 0 WHERE business_id = ?", (business_id,))
+            new_id = db.execute(
+                """INSERT INTO business_photos (business_id, filename, mime_type, is_cover, created_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (business_id, filename, detected, 1 if make_cover else 0, timestamp(utc_now())),
+            ).lastrowid
+            row = db.execute("SELECT * FROM business_photos WHERE id = ?", (new_id,)).fetchone()
+        except Exception:
+            file_path.unlink(missing_ok=True)
+            raise
+    if old_cover_filename:
+        (target_dir / old_cover_filename).unlink(missing_ok=True)
+    return json_response(catalog.photo_from_row(row), 201)
+
+
+@bp.put("/my/photos/<pos_int:photo_id>")
+def promote_my_photo(photo_id):
+    body = read_body(required=True)
+    user = owner()
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        business_id = owned_business(db, user)["id"]
         row = db.execute(
             "SELECT * FROM business_photos WHERE id = ? AND business_id = ?",
             (photo_id, business_id),
         ).fetchone()
         if not row:
             raise ApiError(404, "Fotoğraf bulunamadı")
-        if method == "PUT":
-            if body.get("isCover") is not True:
-                raise ApiError(400, "Geçersiz fotoğraf güncellemesi", "isCover")
-            db.execute("UPDATE business_photos SET is_cover = 0 WHERE business_id = ?", (business_id,))
-            db.execute("UPDATE business_photos SET is_cover = 1 WHERE id = ?", (photo_id,))
-            updated = db.execute("SELECT * FROM business_photos WHERE id = ?", (photo_id,)).fetchone()
-            return 200, catalog.photo_from_row(updated)
+        if body.get("isCover") is not True:
+            raise ApiError(400, "Geçersiz fotoğraf güncellemesi", "isCover")
+        db.execute("UPDATE business_photos SET is_cover = 0 WHERE business_id = ?", (business_id,))
+        db.execute("UPDATE business_photos SET is_cover = 1 WHERE id = ?", (photo_id,))
+        updated = db.execute("SELECT * FROM business_photos WHERE id = ?", (photo_id,)).fetchone()
+    return json_response(catalog.photo_from_row(updated))
+
+
+@bp.delete("/my/photos/<pos_int:photo_id>")
+def delete_my_photo(photo_id):
+    user = owner()
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        business_id = owned_business(db, user)["id"]
+        row = db.execute(
+            "SELECT * FROM business_photos WHERE id = ? AND business_id = ?",
+            (photo_id, business_id),
+        ).fetchone()
+        if not row:
+            raise ApiError(404, "Fotoğraf bulunamadı")
         filename = row["filename"]
         was_cover = bool(row["is_cover"])
         db.execute("DELETE FROM business_photos WHERE id = ?", (photo_id,))
@@ -388,121 +708,4 @@ def my_photos(handler, method, query, photo_id=None):
             if next_row:
                 db.execute("UPDATE business_photos SET is_cover = 1 WHERE id = ?", (next_row["id"],))
     (uploads_dir() / filename).unlink(missing_ok=True)
-    return 204, None
-
-
-def my_items(handler, method, resource, item_id=None):
-    body = read_body(handler, required=True) if method in ("POST", "PUT") else None
-    user = owner(handler)
-    table, fields_for, to_dict, order = TABLES[resource]
-    with connect() as db:
-        if method != "GET":
-            db.execute("BEGIN IMMEDIATE")
-        business_id = owned_business(db, user)["id"]
-        if item_id is None and method == "GET":
-            rows = db.execute(f"SELECT * FROM {table} WHERE business_id = ? ORDER BY {order}", (business_id,))
-            return 200, [to_dict(row) for row in rows]
-        if item_id is None:
-            fields = fields_for(body)
-            if table == "campaigns":
-                fields["created_at"] = timestamp(utc_now())
-            new_id = db.execute(
-                f"INSERT INTO {table} (business_id, {', '.join(fields)}) VALUES (?, {', '.join('?' for _ in fields)})",
-                (business_id, *fields.values()),
-            ).lastrowid
-            return 201, to_dict(db.execute(f"SELECT * FROM {table} WHERE id = ?", (new_id,)).fetchone())
-        if not db.execute(f"SELECT 1 FROM {table} WHERE id = ? AND business_id = ?", (item_id, business_id)).fetchone():
-            raise ApiError(404, "Kayıt bulunamadı")
-        if method == "DELETE":
-            db.execute(f"DELETE FROM {table} WHERE id = ?", (item_id,))
-            return 204, None
-        fields = fields_for(body)
-        db.execute(f"UPDATE {table} SET {', '.join(f'{k} = ?' for k in fields)} WHERE id = ?", (*fields.values(), item_id))
-        return 200, to_dict(db.execute(f"SELECT * FROM {table} WHERE id = ?", (item_id,)).fetchone())
-
-
-def my_dashboard(handler):
-    user = owner(handler)
-    with connect() as db:
-        row = owned_business(db, user, required=False)
-        return 200, dashboard(db, row) if row else {"business": None}
-
-
-# ---------- dispatch ----------
-
-def saved_campaigns(handler, method, campaign_id=None):
-    if method != "GET" and read_body(handler, required=False):
-        raise ApiError(400, "Bu işlem istek gövdesi kabul etmiyor")
-    user_id = current_user(handler)["id"]
-    with connect() as db:
-        if method == "GET":
-            active = {item["id"]: item for item in public_campaigns()}
-            rows = db.execute(
-                "SELECT campaign_id FROM saved_campaigns WHERE user_id = ? "
-                "ORDER BY saved_at DESC, campaign_id", (user_id,))
-            return 200, [active[cid] for cid, in rows if cid in active]
-        if method == "DELETE":
-            db.execute("DELETE FROM saved_campaigns WHERE user_id = ? AND campaign_id = ?",
-                       (user_id, campaign_id))
-            return 204, None
-
-        db.execute("BEGIN IMMEDIATE")
-        if not any(c["id"] == campaign_id for c in catalog.active_campaigns()):
-            raise ApiError(404, "Kampanya bulunamadı veya artık geçerli değil.")
-        db.execute("INSERT INTO saved_campaigns(user_id, campaign_id, saved_at) VALUES (?, ?, ?) "
-                   "ON CONFLICT(user_id, campaign_id) DO NOTHING",
-                   (user_id, campaign_id, timestamp(utc_now())))
-        return 204, None
-
-
-def respond(handler, method, path, query):
-    if path == "/api/me/saved-campaigns":
-        return saved_campaigns(handler, method)
-    saved = SAVED_CAMPAIGN.fullmatch(path)
-    if saved:
-        return saved_campaigns(handler, method, int(saved[1]))
-    if method == "GET" and path == "/api/config":
-        return 200, {"googleClientId": google_auth.client_id() or None, "aiEnabled": claude.enabled}
-    if method == "GET" and path == "/api/amenities":
-        return 200, [{"key": key, "label": label} for key, label in catalog.AMENITIES.items()]
-    if method == "GET" and path == "/api/campaigns":
-        return 200, public_campaigns()
-    extras_match = EXTRAS.fullmatch(path)
-    if extras_match:
-        return 200, extras(handler, int(extras_match[1]), query)
-    if path == "/api/ai/recommend":
-        return 200, ai_recommend(handler)
-    if path == "/api/my/dashboard":
-        return my_dashboard(handler)
-    if path == "/api/my/business":
-        return my_business(handler, method)
-    if path in ("/api/my/campaigns", "/api/my/menu"):
-        return my_items(handler, method, path.rsplit("/", 1)[1])
-    if path == "/api/my/photos":
-        return my_photos(handler, method, query)
-    photo = MY_PHOTO.fullmatch(path)
-    if photo:
-        return my_photos(handler, method, query, int(photo[1]))
-    item = MY_ITEM.fullmatch(path)
-    return my_items(handler, method, item[1], int(item[2]))
-
-
-def dispatch(handler, path, query):
-    method = handler.command
-    item = (MY_ITEM.fullmatch(path) or MY_PHOTO.fullmatch(path) or SAVED_CAMPAIGN.fullmatch(path)) if method in ("PUT", "DELETE") else None
-    extras_route = method == "GET" and EXTRAS.fullmatch(path)
-    if (method, path) not in ROUTES and not item and not extras_route:
-        return False
-    try:
-        if method != "GET" and handler.headers.get("X-Onersene-Request") != "1":
-            if path != "/api/my/photos":
-                read_body(handler, required=False)
-            raise ApiError(403, "İstek doğrulanamadı")
-        status, body = respond(handler, method, path, query)
-        send(handler, status, body)
-    except ApiError as error:
-        send(handler, error.status, error.body)
-    except Exception:
-        traceback.print_exc()
-        send(handler, 500, {"message": "Beklenmeyen bir sunucu hatası oluştu"})
-    return True
+    return empty_response(204)

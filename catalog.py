@@ -6,7 +6,9 @@ database already exists, so public GET requests never create files.
 """
 
 import json
-from datetime import date, timedelta
+import statistics
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 from storage import connect, database_exists
@@ -32,7 +34,12 @@ AMENITIES = {
     "open_24h": "7/24 açık",
     "delivery": "Eve teslimat",
     "card": "Kartla ödeme",
+    "vegan_options": "Vegan seçenekler",
+    "vegetarian_options": "Vejetaryen seçenekler",
+    "gluten_free_options": "Glutensiz seçenekler",
 }
+PRICE_LEVEL_LOW_MAX = 150.0
+PRICE_LEVEL_MID_MAX = 300.0
 ACTIVE_SQL = "c.is_active = 1 AND c.starts_on <= ? AND (c.ends_on IS NULL OR c.ends_on >= ?)"
 
 
@@ -86,6 +93,9 @@ def campaign_from_row(row):
         "title": row["title"],
         "description": row["description"],
         "discountText": row["discount_text"],
+        "perUserLimit": row["per_user_limit"],
+        "totalLimit": row["total_limit"],
+        "soldOut": bool(row["total_limit"] and "used" in row.keys() and row["used"] >= row["total_limit"]),
         "startsOn": row["starts_on"],
         "endsOn": row["ends_on"],
         "isActive": bool(row["is_active"]),
@@ -141,38 +151,127 @@ def photos_for(business_id):
         return [photo_from_row(row) for row in rows]
 
 
+def review_from_row(row, viewer_id=None):
+    return {
+        "id": row["id"],
+        "businessId": row["business_id"],
+        "authorName": row["display_name"],
+        "rating": row["rating"],
+        "comment": row["comment"],
+        "createdAt": row["created_at"],
+        "updatedAt": row["updated_at"],
+        "isMine": viewer_id is not None and row["user_id"] == viewer_id,
+    }
+
+
+def review_summaries(db):
+    rows = db.execute(
+        "SELECT business_id, ROUND(AVG(rating), 1) AS average, COUNT(*) AS count "
+        "FROM business_reviews GROUP BY business_id"
+    )
+    return {row["business_id"]: (row["average"], row["count"]) for row in rows}
+
+
+def reviews_for(business_id, viewer_id=None, limit=50):
+    if not database_exists():
+        return {"average": None, "count": 0, "items": [], "mine": None}
+    with connect() as db:
+        summary = db.execute(
+            "SELECT ROUND(AVG(rating), 1) AS average, COUNT(*) AS count FROM business_reviews WHERE business_id = ?",
+            (business_id,),
+        ).fetchone()
+        rows = db.execute(
+            """SELECT r.*, u.display_name FROM business_reviews AS r
+               JOIN users AS u ON u.id = r.user_id
+               WHERE r.business_id = ?
+               ORDER BY r.updated_at DESC, r.id DESC
+               LIMIT ?""",
+            (business_id, limit),
+        ).fetchall()
+        mine_row = None
+        if viewer_id is not None:
+            mine_row = db.execute(
+                """SELECT r.*, u.display_name FROM business_reviews AS r
+                   JOIN users AS u ON u.id = r.user_id
+                   WHERE r.business_id = ? AND r.user_id = ?""",
+                (business_id, viewer_id),
+            ).fetchone()
+        return {
+            "average": summary["average"] if summary and summary["count"] else None,
+            "count": summary["count"] if summary else 0,
+            "items": [review_from_row(row, viewer_id) for row in rows],
+            "mine": review_from_row(mine_row, viewer_id) if mine_row else None,
+        }
+
+
+def _cover_photos_by_business(db):
+    covers = {}
+    for row in db.execute(
+        "SELECT business_id, filename FROM business_photos ORDER BY is_cover DESC, id ASC"
+    ):
+        covers.setdefault(row["business_id"], f"/uploads/{row['filename']}")
+    return covers
+
+
 def owner_businesses():
     if not database_exists():
         return []
     with connect() as db:
-        covers = {}
-        for row in db.execute(
-            "SELECT business_id, filename FROM business_photos ORDER BY is_cover DESC, id ASC"
-        ):
-            covers.setdefault(row["business_id"], f"/uploads/{row['filename']}")
-        return [
-            business_from_row(row, covers.get(row["id"]))
-            for row in db.execute("SELECT * FROM businesses ORDER BY id")
-        ]
+        covers = _cover_photos_by_business(db)
+        summaries = review_summaries(db)
+        result = []
+        for row in db.execute("SELECT * FROM businesses ORDER BY id"):
+            item = business_from_row(row, covers.get(row["id"]))
+            if item["id"] in summaries:
+                avg, count = summaries[item["id"]]
+                item["rating"] = avg
+                item["reviewCount"] = count
+            result.append(item)
+        return result
 
 
 def all_businesses():
-    return DEMO_BUSINESSES + owner_businesses()
+    if not database_exists():
+        return DEMO_BUSINESSES
+    with connect() as db:
+        covers = _cover_photos_by_business(db)
+        summaries = review_summaries(db)
+        owners = []
+        for row in db.execute("SELECT * FROM businesses ORDER BY id"):
+            item = business_from_row(row, covers.get(row["id"]))
+            if item["id"] in summaries:
+                avg, count = summaries[item["id"]]
+                item["rating"] = avg
+                item["reviewCount"] = count
+            owners.append(item)
+    if not summaries:
+        return DEMO_BUSINESSES + owners
+    demos = [
+        {**item, "rating": summaries[item["id"]][0], "reviewCount": summaries[item["id"]][1]}
+        if item["id"] in summaries else item
+        for item in DEMO_BUSINESSES
+    ]
+    return demos + owners
 
 
 def get_business(business_id):
     return next((item for item in all_businesses() if item["id"] == business_id), None)
 
 
+def campaign_day(now=None):
+    zone = ZoneInfo("Europe/Istanbul")
+    return (now or datetime.now(zone)).astimezone(zone).date()
+
+
 def active_campaigns(business_id=None):
-    today = date.today()
+    today = campaign_day()
     campaigns = [
         item for item in demo_campaigns(today)
         if item["startsOn"] <= today.isoformat() <= item["endsOn"]
         and (business_id is None or item["businessId"] == business_id)
     ]
     if database_exists() and (business_id is None or is_owned(business_id)):
-        sql = f"SELECT c.* FROM campaigns AS c WHERE {ACTIVE_SQL}"
+        sql = f"SELECT c.*, (SELECT count(redeemed_at) FROM campaign_redemptions WHERE campaign_id=c.id) AS used FROM campaigns AS c WHERE {ACTIVE_SQL}"
         params = [today.isoformat(), today.isoformat()]
         if business_id is not None:
             sql += " AND c.business_id = ?"
@@ -196,6 +295,45 @@ def menu_for(business_id):
     with connect() as db:
         rows = db.execute("SELECT * FROM menu_items WHERE business_id = ? ORDER BY section, id", (business_id,))
         return [menu_from_row(row) for row in rows]
+
+
+def price_level_from_prices(prices):
+    """Map menu item prices to a coarse budget bucket ('low', 'mid', 'high'), or None if empty."""
+    valid = [float(p) for p in prices if p is not None and float(p) >= 0]
+    if not valid:
+        return None
+    median = statistics.median(valid)
+    if median <= PRICE_LEVEL_LOW_MAX:
+        return "low"
+    if median <= PRICE_LEVEL_MID_MAX:
+        return "mid"
+    return "high"
+
+
+def price_level(business_id):
+    return price_level_from_prices(item["price"] for item in menu_for(business_id))
+
+
+def price_levels_for(business_ids):
+    """Compute budget buckets for a set of businesses in a single DB read when present."""
+    wanted = set(business_ids)
+    if not wanted:
+        return {}
+    by_business = {}
+    for item in DEMO.get("menuItems", []):
+        if item["businessId"] in wanted:
+            by_business.setdefault(item["businessId"], []).append(item["price"])
+    owned_ids = [bid for bid in wanted if is_owned(bid)]
+    if owned_ids and database_exists():
+        placeholders = ",".join("?" for _ in owned_ids)
+        with connect() as db:
+            rows = db.execute(
+                f"SELECT business_id, price FROM menu_items WHERE business_id IN ({placeholders})",
+                owned_ids,
+            )
+            for row in rows:
+                by_business.setdefault(row["business_id"], []).append(row["price"])
+    return {bid: price_level_from_prices(prices) for bid, prices in by_business.items()}
 
 
 # ---------- counters for the owner dashboard ----------
