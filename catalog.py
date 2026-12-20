@@ -176,6 +176,7 @@ def photos_for(business_id):
 
 
 def review_from_row(row, viewer_id=None):
+    keys = row.keys()
     return {
         "id": row["id"],
         "businessId": row["business_id"],
@@ -185,6 +186,8 @@ def review_from_row(row, viewer_id=None):
         "createdAt": row["created_at"],
         "updatedAt": row["updated_at"],
         "isMine": viewer_id is not None and row["user_id"] == viewer_id,
+        "ownerReply": row["owner_reply"] if "owner_reply" in keys else None,
+        "ownerRepliedAt": row["owner_replied_at"] if "owner_replied_at" in keys else None,
     }
 
 
