@@ -255,6 +255,11 @@
         return `<span class="os-open-badge os-open-${escapeHtml(status.state)}${compact ? " os-open-compact" : ""}"><span class="os-open-dot" aria-hidden="true"></span><span>${escapeHtml(text)}</span></span>`;
     }
 
+    function verifiedBadge(business, compact = false) {
+        if (!business || !business.verified) return "";
+        return `<span class="os-verified-badge${compact ? " os-verified-compact" : ""}" title="Doğrulanmış işletme">${icon("check", { size: compact ? 12 : 14 })}<span>${compact ? "Doğrulanmış" : "Doğrulanmış işletme"}</span></span>`;
+    }
+
     function businessCard(business) {
         const category = state.categories.find(item => item.id === business.categoryId);
         const hidden = store.isHidden(business.id);
@@ -282,7 +287,7 @@
                         ? `<span class="discovery-rating discovery-rating-new">Yeni</span>`
                         : `<span class="discovery-rating" aria-label="Puan ${escapeHtml(business.rating)}">${icon("star", { size: 13 })} ${escapeHtml(business.rating)}</span>`}
                 </div>
-                <span class="discovery-card-meta">${escapeHtml(metaLine)}</span>
+                <span class="discovery-card-meta">${escapeHtml(metaLine)}${verifiedBadge(business, true)}</span>
                 <p>${escapeHtml(business.description)}</p>
                 ${state.campaigns.has(business.id) ? `<span class="os-campaign-chip">${icon("percent", { size: 13 })}${escapeHtml(state.campaigns.get(business.id).title)}</span>` : ""}
                 <div class="feedback-card-tools">
@@ -904,7 +909,7 @@
                         <div class="detail-hero-info">
                             <span class="discovery-eyebrow">${escapeHtml(business.categoryName)} · Ankara</span>
                             <h1>${escapeHtml(business.name)}</h1>
-                            <p class="discovery-detail-meta">${business.rating == null ? "Yeni işletme" : `${icon("star", { size: 15 })} ${escapeHtml(business.rating)}`}</p>
+                            <p class="discovery-detail-meta">${business.rating == null ? "Yeni işletme" : `${icon("star", { size: 15 })} ${escapeHtml(business.rating)}`}${verifiedBadge(business)}</p>
                             ${business.description ? `<p class="detail-description">${escapeHtml(business.description)}</p>` : ""}
                             <p class="detail-address-row">${icon("pin", { size: 16 })}<span>${escapeHtml(business.address)}</span></p>
                             <div class="detail-action-bar">

@@ -6063,3 +6063,63 @@ h1, h2, h3,
         flex-wrap: wrap;
     }
 }
+
+/* ---------- Issue #83: İşletme doğrulama rozeti ve panel banner ---------- */
+.os-verification-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.os-verification-info {
+    display: grid;
+    gap: 4px;
+}
+
+.os-verification-info p {
+    margin: 0;
+}
+
+.os-status-approved {
+    background: rgba(16, 185, 129, 0.14);
+    color: #047857;
+}
+
+.os-status-rejected {
+    background: rgba(239, 68, 68, 0.14);
+    color: #b91c1c;
+}
+
+[data-theme="dark"] .os-status-approved {
+    color: #6ee7b7;
+}
+
+[data-theme="dark"] .os-status-rejected {
+    color: #fca5a5;
+}
+
+.os-verified-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: rgba(16, 185, 129, 0.14);
+    color: #047857;
+    vertical-align: middle;
+}
+
+.os-verified-badge.os-verified-compact {
+    padding: 1px 6px;
+    font-size: 11px;
+}
+
+[data-theme="dark"] .os-verified-badge {
+    color: #6ee7b7;
+}
