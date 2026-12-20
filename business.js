@@ -767,6 +767,46 @@
         </li>`;
     }
 
+    function verificationBanner(b) {
+        const status = b.status || (b.verified ? "approved" : "draft");
+        const meta = {
+            approved: {
+                label: "Onaylandı",
+                cls: "os-status-approved",
+                note: "İşletmen doğrulandı ve keşif ekranında doğrulanmış rozetiyle görünüyor.",
+                canSubmit: false
+            },
+            pending: {
+                label: "Onay bekliyor",
+                cls: "os-status-planned",
+                note: "Doğrulama başvurun yönetici incelemesinde. Sonuçlandığında durum burada güncellenir.",
+                canSubmit: false
+            },
+            rejected: {
+                label: "Reddedildi",
+                cls: "os-status-rejected",
+                note: b.statusNote ? `Red gerekçesi: ${b.statusNote}` : "Doğrulama başvurun reddedildi. Bilgilerini güncelleyip tekrar gönderebilirsin.",
+                canSubmit: true
+            },
+            draft: {
+                label: "Taslak",
+                cls: "",
+                note: "İşletmenin keşif ekranında doğrulanmış rozeti alması için başvurunu yönetici onayına gönder.",
+                canSubmit: true
+            }
+        }[status] || { label: status, cls: "", note: "", canSubmit: false };
+        return `<section class="panel os-section os-verification-banner" data-verification-status="${escapeHtml(status)}">
+                <div class="os-verification-info">
+                    <div class="os-row">
+                        <strong>İşletme doğrulama durumu</strong>
+                        <span class="os-status ${meta.cls}">${escapeHtml(meta.label)}</span>
+                    </div>
+                    <p class="os-muted">${escapeHtml(meta.note)}</p>
+                </div>
+                ${meta.canSubmit ? `<button type="button" class="primary-button os-small" data-submit-verification>${status === "rejected" ? "Tekrar doğrulama için gönder" : "Doğrulama için gönder"}</button>` : ""}
+            </section>`;
+    }
+
     function dashboardHtml(d) {
         const b = d.business;
         const done = d.checklist.filter(item => item.done).length;
@@ -783,6 +823,7 @@
                     <a class="outline-button" href="/panel/edit" data-nav>Bilgileri düzenle</a>
                 </div>
             </header>
+            ${verificationBanner(b)}
             <section class="os-stats" aria-label="Son 7 gün">
                 ${statTile("Profil görüntülenme", d.views.last7, deltaText(d.views), "Son 7 günde işletme detay sayfanı açan ziyaretçi sayısı (kendi görüntülemelerin sayılmaz)")}
                 ${statTile("Öneri asistanında", d.recommended.last7, deltaText(d.recommended), "Son 7 günde öneri asistanının seni kaç kez önerdiği")}
@@ -1219,6 +1260,20 @@
                 toast("Fotoğraf silindi.");
                 renderPanelEdit();
             });
+        }
+        if ("submitVerification" in data) {
+            const button = event.target.closest("[data-submit-verification]");
+            if (button) button.disabled = true;
+            api("/api/my/business/submit", "POST", {})
+                .then(() => {
+                    toast("Doğrulama başvurun yönetici onayına gönderildi.", "success");
+                    renderPanel();
+                })
+                .catch(error => {
+                    if (button) button.disabled = false;
+                    toast(error.message, "error");
+                });
+            return;
         }
         if ("deleteReview" in data) {
             const businessId = Number(data.deleteReview);
