@@ -174,29 +174,51 @@ python3 backup.py restore var/backups/onersene-20261218T030000Z.db
 
 Günlük otomatik yedekleme için Linux sunucularda cron (`0 3 * * * cd /srv/onersene && ONERSENE_BACKUP_REMOTE_DIR=/mnt/backups python3 backup.py backup`), Windows'ta Görev Zamanlayıcı kullanılabilir. Şema değişiklikleri `storage.py` içindeki sürümlü `MIGRATIONS` tablosuyla ileriye dönük ve tek seferlik işlem (transaction) olarak uygulanır.
 
-Migrasyon 1 hesap, oturum, kayıt ve tercih tablolarını kurar. Migrasyon 2 listeleri, 3 üyelikleri ve oyları, 4 ziyaretleri, değerlendirmeleri ve gizlemeyi ekler. Migrasyon 5 hesap türünü ve Google bağlantısını (`user_accounts`), işletme sahiplerinin işletmelerini, kampanyalarını, menülerini ve günlük sayaçlarını ekler. Migrasyon 6 kayıtlı kampanyaları, Migrasyon 7 işletme fotoğraflarını (`business_photos`), Migrasyon 8 kullanıcı puan ve yorumlarını (`business_reviews`), Migrasyon 9 kampanya hatırlatmalarını, Migrasyon 10 kupon kullanım tablolarını (`campaign_redemptions`), Migrasyon 11 ise tek kullanımlık şifre sıfırlama jetonlarını (`password_reset_tokens`) ekler; değerlendirmeler 500 karakter uzunluk ve saatlik hız sınırına (`REVIEW_WRITES_PER_HOUR`, varsayılan 20) tabidir. Şifre sıfırlama e-postaları için SMTP ayarları `ONERSENE_SMTP_HOST`, `ONERSENE_SMTP_PORT` (varsayılan 587), `ONERSENE_SMTP_USER`, `ONERSENE_SMTP_PASSWORD`, `ONERSENE_SMTP_FROM`, `ONERSENE_SMTP_TLS` ve `ONERSENE_BASE_URL` ortam değişkenlerinden okunur. İşletme fotoğrafları tahmin edilemez dosya adlarıyla yerel `var/uploads` klasöründe (`ONERSENE_UPLOAD_DIR` ile değiştirilebilir) saklanır; ek paket gerektirmemek için sunucu tarafında yeniden boyutlandırma yerine katı tür (JPEG/PNG/WebP sihirli bayt kontrolü) ve 2 MB boyut sınırı uygulanır. Sahiplerin işletmeleri 1000’den başlayan kimlikler alır; örnek işletmeler, kampanyaları ve menüleri `data/demo.json` dosyasından gelir. Hesap verilerini sıfırlamak için sunucuyu durdur, gerekiyorsa veritabanını yedekle, ardından seçilen veritabanı dosyasını ve varsa yanındaki `-wal` ile `-shm` dosyalarını sil. İlk hesap isteğinde şema yeniden oluşturulur. Tarayıcı verileri Profil’den ayrıca temizlenir.
+Migrasyon 1 hesap, oturum, kayıt ve tercih tablolarını kurar. Migrasyon 2 listeleri, 3 üyelikleri ve oyları, 4 ziyaretleri, değerlendirmeleri ve gizlemeyi ekler. Migrasyon 5 hesap türünü ve Google bağlantısını (`user_accounts`), işletme sahiplerinin işletmelerini, kampanyalarını, menülerini ve günlük sayaçlarını ekler. Migrasyon 6 kayıtlı kampanyaları, Migrasyon 7 işletme fotoğraflarını (`business_photos`), Migrasyon 8 kullanıcı puan ve yorumlarını (`business_reviews`), Migrasyon 9 kampanya hatırlatmalarını, Migrasyon 10 kupon kullanım tablolarını (`campaign_redemptions`), Migrasyon 11 tek kullanımlık şifre sıfırlama jetonlarını (`password_reset_tokens`), Migrasyon 12 yönetici rolü (`admin`), hesap askıya alma (`user_accounts.suspended_at`), içerik kaldırma (`removed_at`) ve denetim kaydını (`admin_actions`), Migrasyon 13 işletme doğrulama durumlarını (`status`, `status_note`, `submitted_at`, `reviewed_at`, `reviewed_by`), Migrasyon 14 ise kampanya görselleri (`image_filename`) ile kampanya bazlı istatistikleri (`campaign_stats`) ekler; değerlendirmeler 500 karakter uzunluk ve saatlik hız sınırına (`REVIEW_WRITES_PER_HOUR`, varsayılan 20) tabidir. Şifre sıfırlama e-postaları için SMTP ayarları `ONERSENE_SMTP_HOST`, `ONERSENE_SMTP_PORT` (varsayılan 587), `ONERSENE_SMTP_USER`, `ONERSENE_SMTP_PASSWORD`, `ONERSENE_SMTP_FROM`, `ONERSENE_SMTP_TLS` ve `ONERSENE_BASE_URL` ortam değişkenlerinden okunur. İşletme fotoğrafları tahmin edilemez dosya adlarıyla yerel `var/uploads` klasöründe (`ONERSENE_UPLOAD_DIR` ile değiştirilebilir) saklanır; ek paket gerektirmemek için sunucu tarafında yeniden boyutlandırma yerine katı tür (JPEG/PNG/WebP sihirli bayt kontrolü) ve 2 MB boyut sınırı uygulanır. Sahiplerin işletmeleri 1000’den başlayan kimlikler alır; örnek işletmeler, kampanyaları ve menüleri `data/demo.json` dosyasından gelir. Hesap verilerini sıfırlamak için sunucuyu durdur, gerekiyorsa veritabanını yedekle, ardından seçilen veritabanı dosyasını ve varsa yanındaki `-wal` ile `-shm` dosyalarını sil. İlk hesap isteğinde şema yeniden oluşturulur. Tarayıcı verileri Profil’den ayrıca temizlenir.
+
+## Yönetici paneli ve işletme doğrulama
+
+Kayıtlı bir hesaba yönetici yetkisi vermek için:
+
+```sh
+python3 server.py --make-admin yonetici@ornek.com
+```
+
+Yönetici rolüne sahip kullanıcılar profil yan menüsünden veya doğrudan `/admin` adresinden yönetici paneline erişebilir. Panelde:
+- **Özet:** Toplam kullanıcı, askıdaki hesap, işletme ve onay bekleyen başvuru sayıları.
+- **Başvurular:** İşletme sahiplerinin `/panel` üzerinden doğrulama için gönderdiği (`POST /api/my/business/submit`) taslak/reddedilmiş işletmeleri onaylama veya gerekçeli reddetme; onaylı işletmeler keşif kartlarında ve detayda **Doğrulanmış işletme** rozeti alır.
+- **İşletmeler, Kampanyalar, Kullanıcılar:** Anlık arama filtresi, erişilebilir gerekçe modalıyla yayından kaldırma/geri alma ve hesap askıya alma.
+- **İşlem kaydı:** Tüm yönetici işlemlerinin tarihçe ve gerekçe denetim kaydı (`admin_actions`).
 
 ## Güvenlik ve gizlilik
 
 Şifreler rastgele salt ile scrypt, bu işlev yoksa 600.000 yinelemeli PBKDF2-SHA256 kullanılarak özetlenir. Scrypt ile oluşturulan hesaplar için scrypt destekli bir Python gerekir. Oturum çerezi `HttpOnly` ve `SameSite=Lax` kullanır. Veritabanında token’ın SHA-256 özeti saklanır. HTTPS için `ONERSENE_SECURE_COOKIE=1` ayarlanabilir. Kayıt, hatalı giriş ve hesap silme doğrulaması hız sınırına tabidir. Kullanıcıya özel veriye yetkisiz erişim `404` döndürür.
+
+Tüm HTTP yanıtlarına `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` ve `Permissions-Policy` başlıkları; HTML yanıtlarına ek olarak `Content-Security-Policy` başlığı eklenir. Üretim `Dockerfile` dosyası konteyneri `root` olmayan `appuser` kullanıcısıyla çalıştırır ve `/api/health` uç noktası üzerinden `HEALTHCHECK` tanımlar. Uygulama temel PWA desteği için `/favicon.svg` (`/favicon.ico`) ve `/manifest.json` dosyalarını sunar.
 
 Konum sunucuda saklanmaz veya erişim günlüğüne yazılmaz. Dışa aktarılan JSON; şifre özeti, oturum, paylaşım ve davet token’ları ile başka kişilerin kimliğini içermez. Hesap silindiğinde tüm oturumlar ve hesaba bağlı kayıtlar silinir. Başkalarının ortak listelerine eklenen mekânlar **Silinmiş kullanıcı** etiketiyle kalır. Yerel veri temizliği tema tercihini korur. [Gizlilik bilgilendirmesini aç](/privacy).
 
 ## Test
 
 ```text
+# Birim ve entegrasyon testleri
 py -B -m unittest discover -s tests -v
 python3 -B -m unittest discover -s tests -v
+
+# Tarayıcı uçtan uca (Playwright E2E) testleri
+python3 -B -m unittest discover -s tests/e2e -v
 ```
 
 | Test dosyası | Kapsam |
 |---|---|
 | `test_demo_api.py`, `test_demo_data.py` | Keşif, arama ve örnek veri tutarlılığı |
-| `test_existing_contract.py` | Mevcut HTTP yanıtları, statik dosyalar ve SPA rotaları |
+| `test_existing_contract.py`, `test_security_headers.py`, `test_pwa_assets.py` | HTTP sözleşmesi, güvenlik başlıkları, Docker sertleştirmesi, favicon ve PWA manifest |
 | `test_auth_api.py`, `test_saved_api.py` | Kimlik doğrulama, uyumluluk, kayıt, tercihler ve aktarım |
 | `test_feedback_api.py`, `test_insights_api.py` | Ziyaret, değerlendirme, gizleme ve içgörüler |
 | `test_privacy_api.py` | Dışa aktarma, hesap silme ve süresi dolmuş oturumlar |
-| `test_business_api.py` | İşletme hesapları, Google ile giriş, kampanya ve menü yönetimi, özet sayaçları ve AI önerileri |
+| `test_business_api.py`, `test_business_verification.py`, `test_verification_ui.py` | İşletme hesapları, doğrulama akışı, kampanya/menü yönetimi, görseller ve AI önerileri |
+| `test_admin_api.py`, `test_admin_ui.py` | Yönetici paneli, moderasyon, askıya alma ve işlem kaydı |
+| `tests/e2e/test_e2e_flows.py` | Chromium üzerinde ana sayfa, filtreler, profil, işletme paneli, yönetici paneli ve mobil taşma kontrolü |
 
 ## Sınırlar
 
