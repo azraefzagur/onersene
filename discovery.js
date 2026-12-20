@@ -6,7 +6,78 @@
     let showHidden = false;
     let hiddenKey = "";
     let leaveAccount = null;
-    const state = { categories: [], amenities: [], businesses: [], campaigns: new Map(), recommended: new Map(), selectedId: null, request: 0 };
+    const state = { categories: [], amenities: [], businesses: [], campaigns: new Map(), openStatuses: new Map(), recommended: new Map(), selectedId: null, mapFilter: "", request: 0 };
+    const ANKARA_REF = { latitude: 39.924, longitude: 32.8458 };
+    const CATEGORY_PHOTOS = {
+        1: [
+            "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80"
+        ],
+        2: [
+            "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1445116572660-236099ec97a0?auto=format&fit=crop&w=800&q=80"
+        ],
+        7: [
+            "https://images.unsplash.com/photo-1604719312566-8912e9227c6a?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1578916171728-46686eac8d58?auto=format&fit=crop&w=800&q=80"
+        ],
+        8: [
+            "https://images.unsplash.com/photo-1587854692152-cbe660dbde88?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1586015555751-63bb77f4322a?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1631549916768-4119b2e5f926?auto=format&fit=crop&w=800&q=80"
+        ],
+        9: [
+            "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1517433670267-08bbd4be890f?auto=format&fit=crop&w=800&q=80"
+        ],
+        10: [
+            "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1456735190827-d1262f71b8a3?auto=format&fit=crop&w=800&q=80"
+        ],
+        11: [
+            "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1540497077202-7c8a3999166f?auto=format&fit=crop&w=800&q=80"
+        ]
+    };
+
+    function getBusinessPhoto(business) {
+        if (business?.coverPhoto) return business.coverPhoto;
+        const pool = CATEGORY_PHOTOS[business?.categoryId] || CATEGORY_PHOTOS[2];
+        // Spread consecutive IDs in the same category across distinct photos
+        const id = Math.abs(Number(business?.id) || 0);
+        const index = ((id * 2654435761) >>> 0) % pool.length;
+        return pool[index];
+    }
+
+    function getCampaignPhoto(campaign, business) {
+        if (campaign?.imageUrl) return campaign.imageUrl;
+        return getBusinessPhoto(business);
+    }
+
+    function shortNeighborhood(address) {
+        if (!address) return "";
+        return String(address).split(",")[0].trim();
+    }
+
+    function formatDistance(km) {
+        if (km == null || !Number.isFinite(km)) return "";
+        return km < 1 ? `${Math.max(50, Math.round(km * 100) * 10)} m` : `${km.toFixed(1).replace(".", ",")} km`;
+    }
+
+    function businessDistanceText(business) {
+        if (!Number.isFinite(business?.latitude) || !Number.isFinite(business?.longitude)) return "";
+        const ref = window.OnerseneBusiness?.currentLocation?.() || ANKARA_REF;
+        const km = distanceKm(ref, business);
+        return km <= 50 ? formatDistance(km) : "";
+    }
     let navRole = null;
     const discoveryMap = window.DiscoveryMap?.create({
         containerId: "discovery-map",
@@ -175,42 +246,56 @@
         </button>`;
     }
 
-    function openStatusBadge(businessId) {
+    function openStatusBadge(businessId, compact = false) {
         const status = state.openStatuses?.get(String(businessId));
         if (!status || status.state === "unknown") return "";
-        return `<span class="os-open-badge os-open-${escapeHtml(status.state)}">${icon("clock", { size: 13 })}<span>${escapeHtml(status.label)}</span></span>`;
+        const text = compact && status.state === "open" ? "Açık"
+            : compact && status.state === "closed" ? "Kapalı"
+            : status.label;
+        return `<span class="os-open-badge os-open-${escapeHtml(status.state)}${compact ? " os-open-compact" : ""}"><span class="os-open-dot" aria-hidden="true"></span><span>${escapeHtml(text)}</span></span>`;
     }
 
     function businessCard(business) {
         const category = state.categories.find(item => item.id === business.categoryId);
         const hidden = store.isHidden(business.id);
+        const photoUrl = getBusinessPhoto(business);
+        const district = shortNeighborhood(business.address);
+        const dist = businessDistanceText(business);
+        const metaLine = [business.categoryName, district, dist].filter(Boolean).join(" · ");
         return `<article class="discovery-card${hidden ? " feedback-hidden-card" : ""}" data-business-id="${business.id}">
-            <div class="saved-card-row">
-                <a class="discovery-card-select" href="/business-detail?id=${business.id}" data-nav aria-label="${escapeHtml(business.name)} işletme detayı">
-                    <span class="discovery-card-icon${business.coverPhoto ? " discovery-card-photo-wrap" : ""}">${business.coverPhoto
-                        ? `<img class="discovery-card-photo" src="${escapeHtml(business.coverPhoto)}" alt="${escapeHtml(business.name)}" loading="lazy">`
-                        : categoryIcon(category)}</span>
-                    <span class="discovery-card-main">
-                        <strong>${escapeHtml(business.name)}</strong>
-                        <span class="discovery-card-meta">${business.rating == null ? `<span class="discovery-rating">Yeni</span>` : `<span class="discovery-rating" aria-label="Puan ${escapeHtml(business.rating)}">${icon("star", { size: 14 })} ${escapeHtml(business.rating)}</span>`}
-                            <span>${escapeHtml(business.categoryName)} · ${escapeHtml(business.address)}</span></span>
-                    </span>
+            <div class="discovery-card-media">
+                <a class="discovery-card-media-link" href="/business-detail?id=${business.id}" data-nav aria-label="${escapeHtml(business.name)} işletme detayı">
+                    <span class="discovery-card-fallback" aria-hidden="true">${categoryIcon(category, { size: 28 })}</span>
+                    <img class="discovery-card-cover" src="${escapeHtml(photoUrl)}" alt="${escapeHtml(business.name)}" loading="lazy" onerror="this.parentElement.classList.add('img-fallback');this.remove()">
                 </a>
-                ${renderSaveButton(business)}
+                <div class="discovery-card-media-top">
+                    <div class="discovery-card-status-slot">${openStatusBadge(business.id, true)}</div>
+                    ${renderSaveButton(business)}
+                </div>
             </div>
-            <p>${escapeHtml(business.description)}</p>
-            ${openStatusBadge(business.id)}
-            ${state.campaigns.has(business.id) ? `<span class="os-campaign-chip">${icon("percent", { size: 14 })}${escapeHtml(state.campaigns.get(business.id).title)}</span>` : ""}
-            <div class="feedback-card-tools">
-                <a class="discovery-detail-link" href="/business-detail?id=${business.id}" data-nav>İşletme detayını gör ${icon("arrow-right", { size: 16 })}</a>
-                ${hidden ? `<button type="button" class="saved-control" data-unhide-place="${business.id}">Gizlemeyi kaldır</button>` :
-                    `<div class="feedback-place-menu">
-                        <button type="button" class="saved-control" data-place-menu aria-label="${escapeHtml(business.name)} seçenekleri"
-                            aria-haspopup="menu" aria-expanded="false" aria-controls="feedback-menu-${business.id}" ${store.isAvailable() ? "" : "disabled"}>${icon("more")}</button>
-                        <div class="feedback-menu-options" id="feedback-menu-${business.id}" role="menu" aria-label="Mekân seçenekleri" hidden>
-                            <button type="button" class="saved-control" role="menuitem" data-hide-place="${business.id}">Bu mekânı gizle</button>
-                        </div>
-                    </div>`}
+            <div class="discovery-card-body">
+                <div class="discovery-card-title-row">
+                    <a class="discovery-card-select" href="/business-detail?id=${business.id}" data-nav>
+                        <strong>${escapeHtml(business.name)}</strong>
+                    </a>
+                    ${business.rating == null
+                        ? `<span class="discovery-rating discovery-rating-new">Yeni</span>`
+                        : `<span class="discovery-rating" aria-label="Puan ${escapeHtml(business.rating)}">${icon("star", { size: 13 })} ${escapeHtml(business.rating)}</span>`}
+                </div>
+                <span class="discovery-card-meta">${escapeHtml(metaLine)}</span>
+                <p>${escapeHtml(business.description)}</p>
+                ${state.campaigns.has(business.id) ? `<span class="os-campaign-chip">${icon("percent", { size: 13 })}${escapeHtml(state.campaigns.get(business.id).title)}</span>` : ""}
+                <div class="feedback-card-tools">
+                    <a class="discovery-detail-link" href="/business-detail?id=${business.id}" data-nav>Detayı gör ${icon("arrow-right", { size: 15 })}</a>
+                    ${hidden ? `<button type="button" class="saved-control" data-unhide-place="${business.id}">Gizlemeyi kaldır</button>` :
+                        `<div class="feedback-place-menu">
+                            <button type="button" class="saved-control" data-place-menu aria-label="${escapeHtml(business.name)} seçenekleri"
+                                aria-haspopup="menu" aria-expanded="false" aria-controls="feedback-menu-${business.id}" ${store.isAvailable() ? "" : "disabled"}>${icon("more")}</button>
+                            <div class="feedback-menu-options" id="feedback-menu-${business.id}" role="menu" aria-label="Mekân seçenekleri" hidden>
+                                <button type="button" class="saved-control" role="menuitem" data-hide-place="${business.id}">Bu mekânı gizle</button>
+                            </div>
+                        </div>`}
+                </div>
             </div>
         </article>`;
     }
@@ -229,7 +314,7 @@
     }
 
     function moreFilters(filters) {
-        const count = filters.amenities.length + (filters.minRating ? 1 : 0) + (filters.sort ? 1 : 0);
+        const count = filters.amenities.length + (filters.minRating ? 1 : 0);
         const wide = window.matchMedia("(min-width: 901px)").matches;
         return `<details class="discovery-more-filters" ${count || wide ? "open" : ""}>
             <summary>${icon("plus", { size: 16 })}Daha fazla filtre${count ? ` <span class="discovery-filter-count">${count}</span>` : ""}</summary>
@@ -240,7 +325,6 @@
                 </fieldset>
                 <div class="discovery-selects">
                     ${selectControl("rating", "En düşük puan", RATING_OPTIONS, filters.minRating)}
-                    ${selectControl("sort", "Sırala", SORT_OPTIONS, filters.sort)}
                 </div>
                 ${filters.minRating ? `<label class="os-check discovery-include-new">
                     <input type="checkbox" data-include-new ${filters.includeNew ? "checked" : ""}>
@@ -258,19 +342,97 @@
         </main>`;
     }
 
+    const MAP_FILTERS = [
+        ["", "Tümü"],
+        ["2", "Kafe"],
+        ["1", "Restoran"],
+        ["7", "Market"],
+        ["campaign", "Kampanyalı"]
+    ];
+
     function mapSection() {
         return `<section class="map-section discovery-map-section" aria-label="İşletme haritası">
                 <div class="map-frame discovery-map-frame">
                     <div id="discovery-map"></div>
+                    <div class="map-floating-filters" role="group" aria-label="Harita filtreleri">
+                        ${MAP_FILTERS.map(([key, label]) => `<button type="button" class="map-filter-pill${state.mapFilter === key ? " active" : ""}" data-map-filter="${key}" aria-pressed="${state.mapFilter === key}">${label}</button>`).join("")}
+                    </div>
                     <p class="discovery-map-message" id="discovery-map-message" hidden></p>
-                    <p class="os-map-legend"><span class="os-legend-dot" aria-hidden="true"></span>Kampanyası var
-                        <span class="os-legend-closed"><span class="os-legend-dot os-legend-dot-closed" aria-hidden="true"></span>Şu an kapalı</span>
-                        <span class="os-legend-rec" data-legend-rec hidden><span class="os-legend-dot os-legend-dot-rec" aria-hidden="true"></span>Önerilen</span></p>
-                </div>
-                <div class="discovery-map-actions">
-                    <button type="button" class="outline-button" data-locate>${icon("locate", { size: 16 })} Konumuma dön</button>
+                    <div class="map-preview-card" id="discovery-map-preview" hidden></div>
+                    <div class="map-bottom-bar">
+                        <p class="os-map-legend"><span class="os-legend-dot" aria-hidden="true"></span>Kampanyalı
+                            <span class="os-legend-closed"><span class="os-legend-dot os-legend-dot-closed" aria-hidden="true"></span>Kapalı</span>
+                            <span class="os-legend-rec" data-legend-rec hidden><span class="os-legend-dot os-legend-dot-rec" aria-hidden="true"></span>Önerilen</span></p>
+                        <button type="button" class="map-locate-btn" data-locate>${icon("locate", { size: 15 })}<span>Konumuma dön</span></button>
+                    </div>
                 </div>
             </section>`;
+    }
+
+    function mapFilteredBusinesses() {
+        const base = state.businesses || [];
+        if (!state.mapFilter) return base;
+        if (state.mapFilter === "campaign") return base.filter(item => state.campaigns.has(item.id));
+        return base.filter(item => String(item.categoryId) === state.mapFilter);
+    }
+
+    function syncMapFilterPills() {
+        document.querySelectorAll("[data-map-filter]").forEach(btn => {
+            const active = btn.dataset.mapFilter === state.mapFilter;
+            btn.classList.toggle("active", active);
+            btn.setAttribute("aria-pressed", String(active));
+        });
+    }
+
+    function applyMapFilter(filterKey) {
+        state.mapFilter = filterKey;
+        if (state.recommended.size && filterKey !== "") {
+            state.recommended = new Map();
+            const legend = document.querySelector("[data-legend-rec]");
+            if (legend) legend.hidden = true;
+        }
+        syncMapFilterPills();
+        const items = mapFilteredBusinesses();
+        if (state.selectedId && !items.some(item => item.id === state.selectedId)) {
+            state.selectedId = null;
+            renderMapPreview(null);
+        }
+        discoveryMap.setBusinesses?.(items, mapHandlers);
+        if (items.length && filterKey !== "") discoveryMap.fitTo?.(items);
+    }
+
+    function renderMapPreview(business) {
+        const card = document.getElementById("discovery-map-preview");
+        if (!card) return;
+        if (!business) {
+            card.hidden = true;
+            card.innerHTML = "";
+            return;
+        }
+        const category = state.categories.find(item => item.id === business.categoryId);
+        const photoUrl = getBusinessPhoto(business);
+        const district = shortNeighborhood(business.address);
+        const campaign = state.campaigns.get(business.id);
+        const status = openStatusBadge(business.id, false);
+        card.innerHTML = `
+            <button type="button" class="map-preview-close" data-map-preview-close aria-label="Önizlemeyi kapat">${icon("x", { size: 14 })}</button>
+            <div class="map-preview-media">
+                <span class="discovery-card-fallback" aria-hidden="true">${categoryIcon(category, { size: 22 })}</span>
+                <img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(business.name)}" loading="lazy" onerror="this.parentElement.classList.add('img-fallback');this.remove()">
+            </div>
+            <div class="map-preview-body">
+                <strong>${escapeHtml(business.name)}</strong>
+                <span class="map-preview-meta">${business.rating == null ? "Yeni" : `<span class="discovery-rating">${icon("star", { size: 12 })} ${escapeHtml(business.rating)}</span>`} · ${escapeHtml(business.categoryName)}${district ? ` · ${escapeHtml(district)}` : ""}</span>
+                <div class="map-preview-badges">
+                    ${status}
+                    ${campaign ? `<span class="os-campaign-chip">${String(campaign.discountText || "").startsWith("%") ? "" : icon("percent", { size: 12 })}${escapeHtml(campaign.discountText || campaign.title)}</span>` : ""}
+                </div>
+            </div>
+            <div class="map-preview-actions">
+                ${renderSaveButton(business)}
+                <a class="primary-button map-preview-detail" href="/business-detail?id=${business.id}" data-nav>Detay</a>
+            </div>`;
+        card.hidden = false;
     }
 
     // Kategoriler: haritasız katalog. Solda filtreler, sağda işletme kartları; kart detay sayfasını açar.
@@ -279,17 +441,22 @@
             <div class="catalog-wrap">
                 <header class="catalog-head">
                     <div>
-                        <span class="discovery-eyebrow">Ankara · Örnek veriler</span>
+                        <span class="discovery-eyebrow">Ankara · Çankaya</span>
                         <h1>Mekânları keşfet</h1>
                         <p>Kategori seç, ara ve filtrele. Bir karta tıklayınca işletmenin detayı açılır.</p>
                     </div>
-                    <form id="discovery-search" class="catalog-search" role="search">
-                        <label class="os-visually-hidden" for="discovery-query">Mekân ara</label>
-                        <div class="discovery-search-row">
-                            <input id="discovery-query" name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="İsim, kategori veya semt ara" autocomplete="off">
-                            <button class="primary-button" type="submit" aria-label="Ara">${icon("search")}</button>
+                    <div class="catalog-head-controls">
+                        <form id="discovery-search" class="catalog-search" role="search">
+                            <label class="os-visually-hidden" for="discovery-query">Mekân ara</label>
+                            <div class="discovery-search-row">
+                                <input id="discovery-query" name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="İsim, kategori veya semt ara" autocomplete="off">
+                                <button class="primary-button" type="submit" aria-label="Ara">${icon("search")}</button>
+                            </div>
+                        </form>
+                        <div class="catalog-sort-control">
+                            ${selectControl("sort", "Sırala", SORT_OPTIONS, filters.sort)}
                         </div>
-                    </form>
+                    </div>
                 </header>
                 <div class="catalog-body">
                     <aside class="catalog-filters" aria-label="Filtreler">
@@ -366,6 +533,7 @@
             card.classList.toggle("selected", Number(card.dataset.businessId) === id));
         document.querySelector(`.discovery-card[data-business-id="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
         discoveryMap.selectBusiness(business);
+        renderMapPreview(business);
     }
 
     const mapHandlers = {
@@ -415,7 +583,21 @@
 
     function refreshSavedCards(force = false) {
         const alert = document.querySelector("[data-save-alert]");
-        if (!alert) return;
+        if (!alert) {
+            if (discoveryItems && document.getElementById("discovery-map-preview")) {
+                const byId = new Map((discoveryItems || []).map(item => [item.id, item]));
+                document.querySelectorAll("#discovery-map-preview [data-save-id]").forEach(button => {
+                    const id = Number(button.dataset.saveId);
+                    const business = byId.get(id);
+                    const entry = store.getSaved(id);
+                    button.disabled = !store.isAvailable();
+                    button.setAttribute("aria-label", saveButtonLabel(business, entry));
+                    button.setAttribute("aria-pressed", String(Boolean(entry)));
+                    button.innerHTML = statusIcon(entry);
+                });
+            }
+            return;
+        }
         alert.textContent = store.isAvailable() ? "" : store.unavailableMessage;
         if (!discoveryItems) return;
         const filtered = filteredBusinesses();
@@ -575,10 +757,14 @@
     // Asistanın önerdiği işletmeler haritada sıra numarasıyla öne çıkar, diğerleri soluklaşır.
     function showRecommendations(recommendations) {
         state.recommended = new Map(recommendations.map((item, index) => [item.business.id, index + 1]));
+        if (state.recommended.size && state.mapFilter) {
+            state.mapFilter = "";
+            syncMapFilterPills();
+        }
         const legend = document.querySelector("[data-legend-rec]");
         if (legend) legend.hidden = !state.recommended.size;
         if (!discoveryItems) return; // Harita yüklenince renderHome vurguyu uygular.
-        discoveryMap.setBusinesses?.(state.businesses, mapHandlers);
+        discoveryMap.setBusinesses?.(mapFilteredBusinesses(), mapHandlers);
         fitRecommended();
     }
 
@@ -623,6 +809,7 @@
     async function renderHome() {
         const request = ++state.request;
         state.selectedId = null;
+        state.mapFilter = "";
         state.recommended = new Map();
         discoveryItems = null;
         discoveryMap.clear();
@@ -636,7 +823,7 @@
             discoveryItems = data.businesses;
             state.businesses = visibleBusinesses(data.businesses);
             const known = window.OnerseneBusiness.currentLocation();
-            discoveryMap.render(state.businesses, mapHandlers,
+            discoveryMap.render(mapFilteredBusinesses(), mapHandlers,
                 known ? { center: [known.longitude, known.latitude], zoom: 13 } : null);
             discoveryMap.showUser?.(known);
             fitRecommended();
@@ -864,17 +1051,32 @@
     function navigate(url, detail = false) {
         const destination = new URL(url, location.origin);
         if (destination.pathname + destination.search === location.pathname + location.search) return;
+        const pathChanged = destination.pathname !== location.pathname;
         const stateForHistory = detail ? { returnTo: location.pathname + location.search } : {};
         history.pushState(stateForHistory, "", destination.pathname + destination.search);
         route();
+        if (pathChanged) window.scrollTo({ top: 0, behavior: "instant" });
     }
 
     function replaceRoute(url) {
         history.replaceState({}, "", url);
         route();
+        window.scrollTo({ top: 0, behavior: "instant" });
     }
 
-    window.OnerseneDiscovery = { shell, escapeHtml, navigate, categoryIcon, replaceRoute, filterAndSortBusinesses };
+    window.OnerseneDiscovery = {
+        shell,
+        escapeHtml,
+        navigate,
+        categoryIcon,
+        replaceRoute,
+        filterAndSortBusinesses,
+        getBusinessPhoto,
+        getCampaignPhoto,
+        formatDistance,
+        shortNeighborhood,
+        getOpenStatus: id => state.openStatuses?.get(String(id)) || null
+    };
 
     document.addEventListener("keydown", event => {
         if (event.key === "Escape" && document.querySelector('[data-place-menu][aria-expanded="true"]')) {
@@ -968,6 +1170,17 @@
         }
         if (event.target.closest("[data-retry]")) {
             route();
+            return;
+        }
+        if (event.target.closest("[data-map-preview-close]")) {
+            state.selectedId = null;
+            renderMapPreview(null);
+            discoveryMap.selectBusiness(null);
+            return;
+        }
+        const mapFilterBtn = event.target.closest("[data-map-filter]");
+        if (mapFilterBtn) {
+            applyMapFilter(mapFilterBtn.dataset.mapFilter);
             return;
         }
         if (event.target.closest("[data-locate]")) {
