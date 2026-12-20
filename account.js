@@ -821,6 +821,7 @@
                     <nav class="profile-menu" aria-label="Profil bölümleri">
                         ${PROFILE_SECTIONS.map(([key, iconName, title]) => `<button type="button" class="profile-menu-item" data-profile-tab="${key}"
                             ${key === current ? 'aria-current="page"' : ""}>${icon(iconName, { size: 18 })}<span>${title}</span>${key === "saved" ? '<span class="profile-menu-count" data-profile-saved-count></span>' : ""}</button>`).join("")}
+                        <a class="profile-menu-item" href="/admin" data-nav data-admin-nav-link hidden>${icon("dashboard", { size: 18 })}<span>Yönetici Paneli</span></a>
                     </nav>
                 </aside>
                 <div class="profile-content">
@@ -907,6 +908,7 @@
         const account = page.querySelector("[data-profile-account]");
         const preferencesWrap = page.querySelector("[data-profile-preferences-wrap]");
         const identity = page.querySelector("[data-profile-identity]");
+        const adminNavLink = page.querySelector("[data-admin-nav-link]");
         const storageInfo = page.querySelector("[data-profile-storage]");
         const upcomingBox = page.querySelector("[data-profile-upcoming]");
         const quickRecBox = page.querySelector("[data-profile-quick-rec]");
@@ -1039,6 +1041,7 @@
                     <span class="profile-identity-text"><strong>${escapeHtml(user.displayName)}</strong><span>${escapeHtml(user.email)}</span></span>`
                 : `<span class="profile-avatar" aria-hidden="true">${window.OnerseneIcons.icon("user")}</span>
                     <span class="profile-identity-text"><strong>Misafir</strong><a href="${escapeHtml(authLink("/profile"))}" data-nav>Giriş yap</a></span>`;
+            if (adminNavLink) adminNavLink.hidden = user?.role !== "admin";
             if (!user) {
                 const signup = `<p class="account-info profile-card">Kaydettiklerini kaybetme, telefonunda da gör.
                     <a href="${escapeHtml(authLink("/profile"))}&amp;mode=register" data-nav>Hesap oluştur</a></p>`;
