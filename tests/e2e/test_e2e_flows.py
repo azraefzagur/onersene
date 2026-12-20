@@ -13,6 +13,7 @@ except ImportError:
     sync_playwright = None
     expect = None
 
+import admin_api
 from auth import reset_rate_limits
 from server import make_server
 
@@ -53,9 +54,9 @@ class BrowserE2EFlowTests(unittest.TestCase):
         self.browser = self.pw.chromium.launch(headless=True)
         self.addCleanup(self.browser.close)
 
-    def new_page(self):
+    def new_page(self, viewport=None):
         context = self.browser.new_context(
-            viewport={"width": 1280, "height": 800},
+            viewport=viewport or {"width": 1280, "height": 800},
             geolocation=ANKARA_COORDS,
             permissions=["geolocation"],
         )
@@ -130,6 +131,55 @@ class BrowserE2EFlowTests(unittest.TestCase):
         page.locator("[data-business-form='business'] button[type='submit']").click()
 
         expect(page.locator("h1")).to_contain_text("Test E2E Kafe", timeout=15000)
+
+    def test_admin_panel_access_and_tabs(self):
+        page = self.new_page()
+        page.goto(self.base + "/auth?mode=register", wait_until="domcontentloaded")
+        page.fill("#account-displayName", "E2E Yönetici")
+        page.fill("#account-email", "e2e-admin@example.test")
+        page.fill("#account-password", "AdminSifre123")
+        page.locator(".account-auth-form button[type='submit']").click()
+
+        skip = page.locator("[data-account-skip]")
+        skip.wait_for(state="visible", timeout=10000)
+        skip.click()
+        expect(page).to_have_url(f"{self.base}/profile", timeout=10000)
+
+        admin_api.make_admin("e2e-admin@example.test")
+        page.goto(self.base + "/admin", wait_until="domcontentloaded")
+        expect(page.locator("h1")).to_contain_text("Yönetici Paneli", timeout=10000)
+        expect(page.locator(".os-stat").first).to_be_visible(timeout=10000)
+
+        for tab in ("applications", "businesses", "campaigns", "users", "actions"):
+            page.locator(f"[data-admin-tab='{tab}']").click()
+            expect(page.locator(f"[data-admin-tab='{tab}']")).to_have_attribute("aria-pressed", "true")
+            expect(page.locator("[data-admin-error]")).to_have_text("")
+
+    def test_business_detail_and_campaigns_pages(self):
+        page = self.new_page()
+        page.goto(self.base + "/campaigns", wait_until="domcontentloaded")
+        expect(page.locator("h1")).to_be_visible()
+
+        page.goto(self.base + "/business-detail?id=1", wait_until="domcontentloaded")
+        expect(page.locator("h1")).to_be_visible()
+        expect(page.locator("[data-save-id='1']")).to_be_visible()
+        directions = page.locator("[data-visit-directions='1']")
+        expect(directions).to_be_visible()
+        self.assertIn("google.com/maps", directions.get_attribute("href") or "")
+
+    def test_mobile_viewport_no_horizontal_overflow(self):
+        page = self.new_page(viewport={"width": 390, "height": 844})
+        for path in ("/", "/categories", "/campaigns", "/business-detail?id=1"):
+            page.goto(self.base + path, wait_until="domcontentloaded")
+            page.wait_for_timeout(400)
+            overflow = page.evaluate(
+                "() => document.documentElement.scrollWidth - window.innerWidth"
+            )
+            self.assertLessEqual(
+                overflow,
+                2,
+                f"Mobil yatay taşma tespit edildi ({path}): {overflow}px",
+            )
 
 
 if __name__ == "__main__":
