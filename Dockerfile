@@ -12,7 +12,14 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt gunicorn
 
 COPY . .
-RUN mkdir -p /data/uploads
+RUN adduser --disabled-password --gecos "" appuser \
+    && mkdir -p /data/uploads \
+    && chown -R appuser:appuser /app /data
+
+USER appuser
 
 EXPOSE 5050
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"5050\")}/api/health', timeout=3)" || exit 1
+
 CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:${PORT} --workers 2 --threads 4 --timeout 60 wsgi:app"]
