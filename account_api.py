@@ -341,6 +341,35 @@ def auth_logout():
     return auth.set_session_cookie(empty_response(204))
 
 
+@bp.get("/auth/sessions")
+def auth_sessions():
+    with connect() as db:
+        user = require_session(db)
+        now = timestamp(utc_now())
+        row = db.execute(
+            "SELECT COUNT(*) AS cnt FROM sessions WHERE user_id = ? AND expires_at > ?",
+            (user["id"], now),
+        ).fetchone()
+    return json_response({"activeSessions": int(row["cnt"])}, 200)
+
+
+@bp.post("/auth/logout-all")
+def auth_logout_all():
+    body = read_body(required=False)
+    keep_current = bool(body.get("keepCurrent")) if isinstance(body, dict) else False
+    token = auth.read_token(request.headers)
+    with connect() as db:
+        user = require_session(db)
+        if keep_current and token:
+            cursor = db.execute(
+                "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?",
+                (user["id"], auth.token_hash(token)),
+            )
+            return json_response({"revoked": cursor.rowcount, "activeSessions": 1}, 200)
+        cursor = db.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],))
+    return auth.set_session_cookie(json_response({"revoked": cursor.rowcount, "activeSessions": 0}, 200))
+
+
 @bp.post("/auth/google")
 def auth_google():
     import google_auth
