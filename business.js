@@ -346,7 +346,28 @@
         return formatDate(iso.slice(0, 10));
     }
 
-    function reviewItemHtml(item) {
+    function reviewItemHtml(item, options = {}) {
+        const replyBlock = item.ownerReply
+            ? `<div class="os-owner-reply">
+                <div class="os-review-head">
+                    <strong>İşletme yanıtı</strong>
+                    ${item.ownerRepliedAt ? `<small class="os-muted">${formatReviewDate(item.ownerRepliedAt)}</small>` : ""}
+                </div>
+                <p class="os-review-comment">${escapeHtml(item.ownerReply)}</p>
+            </div>`
+            : "";
+        const replyForm = options.allowReply
+            ? `<form class="os-owner-reply-form" data-business-form="ownerReply" data-review-id="${item.id}">
+                <label class="os-muted">İşletme yanıtın
+                    <input type="text" name="reply" maxlength="500" required value="${escapeHtml(item.ownerReply || "")}" placeholder="Müşterine kısa ve nazik bir yanıt yaz…">
+                </label>
+                <p class="os-form-error" role="alert" hidden></p>
+                <div class="os-row">
+                    <button type="submit" class="outline-button os-small">${item.ownerReply ? "Yanıtı güncelle" : "Yanıtla"}</button>
+                    ${item.ownerReply ? `<button type="button" class="outline-button os-small os-danger" data-delete-owner-reply="${item.id}">Yanıtı sil</button>` : ""}
+                </div>
+            </form>`
+            : "";
         return `<li class="os-review-item">
             <div class="os-review-head">
                 <strong>${escapeHtml(item.authorName)}</strong>
@@ -354,6 +375,8 @@
                 <small class="os-muted">${formatReviewDate(item.updatedAt)}</small>
             </div>
             ${item.comment ? `<p class="os-review-comment">${escapeHtml(item.comment)}</p>` : ""}
+            ${replyBlock}
+            ${replyForm}
         </li>`;
     }
 
@@ -852,7 +875,7 @@
                     <h2>Son yorumlar</h2>
                     <span class="os-muted">${d.reviewSummary?.count ? `${d.reviewSummary.average} / 5 · ${d.reviewSummary.count} değerlendirme` : "Henüz yorum yok"}</span>
                 </div>
-                ${(d.recentReviews || []).length ? `<ul class="os-review-list">${d.recentReviews.map(reviewItemHtml).join("")}</ul>`
+                ${(d.recentReviews || []).length ? `<ul class="os-review-list">${d.recentReviews.map(item => reviewItemHtml(item, { allowReply: true })).join("")}</ul>`
                     : `<p class="os-muted">Kullanıcılar işletmeni değerlendirdikçe son yorumlar burada görünür.</p>`}
             </section>
             <section class="panel os-section">
@@ -1142,6 +1165,13 @@
             toast(id ? "Ürün güncellendi." : "Ürün eklendi.", "success");
             renderPanelMenu();
         },
+        async ownerReply(form) {
+            const reviewId = Number(form.dataset.reviewId);
+            const reply = (form.elements.reply?.value || "").trim();
+            await api(`/api/my/reviews/${reviewId}/reply`, "PUT", { reply });
+            toast("Yoruma yanıtın kaydedildi.", "success");
+            renderPanel();
+        },
         async review(form) {
             const businessId = Number(form.dataset.businessId);
             const selected = form.querySelector('input[name="rating"]:checked');
@@ -1274,6 +1304,14 @@
                     toast(error.message, "error");
                 });
             return;
+        }
+        if ("deleteOwnerReply" in data) {
+            const reviewId = Number(data.deleteOwnerReply);
+            return confirmAndRun("İşletme yanıtın silinsin mi?", async () => {
+                await api(`/api/my/reviews/${reviewId}/reply`, "DELETE");
+                toast("İşletme yanıtı silindi.");
+                renderPanel();
+            });
         }
         if ("deleteReview" in data) {
             const businessId = Number(data.deleteReview);
