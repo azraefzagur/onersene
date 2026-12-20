@@ -1051,8 +1051,15 @@
             }
             account.innerHTML = `<section class="profile-card account-profile-panel" aria-label="Hesap bilgileri">
                 <h2>Hesap</h2>
-                <dl class="profile-facts"><div><dt>Ad</dt><dd>${escapeHtml(user.displayName)}</dd></div><div><dt>E-posta</dt><dd>${escapeHtml(user.email)}</dd></div></dl>
-                <button type="button" class="saved-control" data-account-logout aria-label="Çıkış yap">Çıkış yap</button>
+                <dl class="profile-facts">
+                    <div><dt>Ad</dt><dd>${escapeHtml(user.displayName)}</dd></div>
+                    <div><dt>E-posta</dt><dd>${escapeHtml(user.email)}</dd></div>
+                    <div><dt>Aktif oturum</dt><dd data-active-sessions>—</dd></div>
+                </dl>
+                <div class="saved-actions">
+                    <button type="button" class="saved-control" data-account-logout aria-label="Çıkış yap">Çıkış yap</button>
+                    <button type="button" class="saved-control" data-account-logout-all aria-label="Tüm cihazlardan çıkış yap">Tüm cihazlardan çıkış yap</button>
+                </div>
                 <p class="saved-message" data-logout-error role="alert"></p>
             </section>`;
             preferencesWrap.innerHTML = `<section class="profile-card account-profile-panel" aria-label="Tercihler" id="account-preferences" tabindex="-1">
@@ -1063,6 +1070,16 @@
 
             const preferences = preferencesWrap.querySelector("[data-profile-preferences]");
             bindReminderPreference(preferences);
+            const sessionsEl = account.querySelector("[data-active-sessions]");
+            fetch("/api/auth/sessions", { credentials: "same-origin" })
+                .then(res => res.ok ? res.json() : null)
+                .then(data => {
+                    if (sessionsEl && sessionsEl.isConnected && data) {
+                        sessionsEl.textContent = `${data.activeSessions} cihaz`;
+                    }
+                })
+                .catch(() => {});
+
             const logout = account.querySelector("[data-account-logout]");
             logout.addEventListener("click", async () => {
                 logout.disabled = true;
@@ -1074,6 +1091,30 @@
                 } catch (failure) {
                     error.textContent = failure.message;
                     logout.disabled = false;
+                }
+            });
+
+            const logoutAll = account.querySelector("[data-account-logout-all]");
+            logoutAll.addEventListener("click", async () => {
+                logoutAll.disabled = true;
+                const error = account.querySelector("[data-logout-error]");
+                error.textContent = "";
+                try {
+                    const res = await fetch("/api/auth/logout-all", {
+                        method: "POST",
+                        credentials: "same-origin",
+                        headers: { "Content-Type": "application/json", "X-Onersene-Request": "1" },
+                        body: "{}"
+                    });
+                    if (!res.ok) {
+                        const payload = await res.json().catch(() => ({}));
+                        throw new Error(payload.message || "Oturumlar kapatılamadı.");
+                    }
+                    await store.logout().catch(() => {});
+                    if (page.isConnected) identity.querySelector("a")?.focus({ preventScroll: true });
+                } catch (failure) {
+                    error.textContent = failure.message;
+                    logoutAll.disabled = false;
                 }
             });
 
