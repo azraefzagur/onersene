@@ -33,6 +33,8 @@ PUBLIC_FILES = {
     "/index.html": "text/html; charset=utf-8",
     "/brand-logo-light.png": "image/png",
     "/brand-logo-dark.png": "image/png",
+    "/favicon.svg": "image/svg+xml; charset=utf-8",
+    "/manifest.json": "application/manifest+json; charset=utf-8",
     "/saved-store.js": "application/javascript; charset=utf-8",
     "/account.js": "application/javascript; charset=utf-8",
     "/admin.js": "application/javascript; charset=utf-8",
@@ -284,7 +286,10 @@ def create_app():
         path = "/" + subpath if subpath else "/"
         if path.startswith("/api/"):
             return json_response({"message": "Bu API demo sunucusunda bulunmuyor"}, 404)
-        if path in PUBLIC_FILES:
+        if path == "/favicon.ico":
+            file_path = ROOT / "favicon.svg"
+            content_type = "image/svg+xml; charset=utf-8"
+        elif path in PUBLIC_FILES:
             file_path = ROOT / path.lstrip("/")
             content_type = PUBLIC_FILES[path]
         elif path in SPA_ROUTES:
