@@ -162,7 +162,7 @@
     }
 
     const RATING_OPTIONS = [["", "Tümü"], ["4", "4,0 ve üzeri"], ["4.5", "4,5 ve üzeri"]];
-    const SORT_OPTIONS = [["", "Önerilen"], ["rating", "Puana göre"], ["name", "Ada göre"]];
+    const SORT_OPTIONS = [["", "Önerilen"], ["distance", "En yakına göre"], ["rating", "Puana göre"], ["name", "Ada göre"]];
 
     function queryState() {
         const params = new URLSearchParams(location.search);
@@ -513,7 +513,15 @@
         } else {
             const filters = queryState();
             let cardsHtml;
-            if (filters.sort === "rating") {
+            if (filters.sort === "distance") {
+            const ref = options.location || window.OnerseneBusiness?.currentLocation?.() || ANKARA_REF;
+            items.sort((a, b) => {
+                const da = (Number.isFinite(a.latitude) && Number.isFinite(a.longitude)) ? distanceKm(ref, a) : Infinity;
+                const db = (Number.isFinite(b.latitude) && Number.isFinite(b.longitude)) ? distanceKm(ref, b) : Infinity;
+                return da - db || a.name.localeCompare(b.name, "tr");
+            });
+        }
+        if (filters.sort === "rating") {
                 const rated = items.filter(item => item.rating != null);
                 const unrated = items.filter(item => item.rating == null);
                 cardsHtml = rated.map(businessCard).join("") + (unrated.length
@@ -566,6 +574,14 @@
             (!filters.openOnly || getOpenStatus(item.id)?.isOpen === true) &&
             (filters.amenities || []).every(key => (item.amenities || []).includes(key)) &&
             (!minRating || (item.rating == null ? includeNew : item.rating >= minRating)));
+        if (filters.sort === "distance") {
+            const ref = options.location || window.OnerseneBusiness?.currentLocation?.() || ANKARA_REF;
+            items.sort((a, b) => {
+                const da = (Number.isFinite(a.latitude) && Number.isFinite(a.longitude)) ? distanceKm(ref, a) : Infinity;
+                const db = (Number.isFinite(b.latitude) && Number.isFinite(b.longitude)) ? distanceKm(ref, b) : Infinity;
+                return da - db || a.name.localeCompare(b.name, "tr");
+            });
+        }
         if (filters.sort === "rating") {
             items.sort((a, b) => {
                 if (a.rating == null && b.rating == null) return a.name.localeCompare(b.name, "tr");
@@ -915,6 +931,7 @@
                             <div class="detail-action-bar">
                                 <button type="button" class="saved-control detail-save-btn" data-save-id="${business.id}" aria-pressed="${saved}">${icon("bookmark", { size: 16 })}<span>${saved ? "Kaydedildi" : "Kaydet"}</span></button>
                                 <a class="saved-control saved-directions" data-visit-directions="${business.id}" href="https://www.google.com/maps/dir/?api=1&amp;destination=${escapeHtml(business.latitude)},${escapeHtml(business.longitude)}" target="_blank" rel="noopener noreferrer">${icon("locate", { size: 16 })}Yol tarifi al</a>
+                                <button type="button" class="saved-control detail-share-btn" data-share-business="${business.id}" data-share-title="${escapeHtml(business.name)}">${icon("compass", { size: 16 })}<span>Paylaş</span></button>
                                 <a class="primary-button" href="/?focus=${business.id}" data-nav>${icon("pin", { size: 16 })}Haritada gör</a>
                             </div>
                         </div>
@@ -1166,6 +1183,28 @@
         }
         if (event.target.closest("[data-clear-filters]")) {
             navigate(location.pathname);
+            return;
+        }
+        const shareButton = event.target.closest("[data-share-business]");
+        if (shareButton) {
+            const id = shareButton.dataset.shareBusiness;
+            const title = shareButton.dataset.shareTitle || "Önersene";
+            const shareUrl = `${location.origin}/business-detail?id=${encodeURIComponent(id)}`;
+            const label = shareButton.querySelector("span");
+            const showCopied = () => {
+                if (!label) return;
+                label.textContent = "Bağlantı kopyalandı";
+                if (typeof setTimeout === "function") {
+                    setTimeout(() => { label.textContent = "Paylaş"; }, 2200);
+                }
+            };
+            if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+                navigator.share({ title: `${title} · Önersene`, url: shareUrl }).catch(() => {});
+            } else if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+                navigator.clipboard.writeText(shareUrl).then(showCopied).catch(() => {});
+            } else {
+                showCopied();
+            }
             return;
         }
         const saveButton = event.target.closest("[data-save-id]");
