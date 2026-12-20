@@ -75,6 +75,8 @@ PUBLIC_FILES = {
     "/index.html": "text/html; charset=utf-8",
     "/brand-logo-light.png": "image/png",
     "/brand-logo-dark.png": "image/png",
+    "/favicon.svg": "image/svg+xml; charset=utf-8",
+    "/manifest.json": "application/manifest+json; charset=utf-8",
     "/saved-store.js": "application/javascript; charset=utf-8",
     "/account.js": "application/javascript; charset=utf-8",
     "/admin.js": "application/javascript; charset=utf-8",
