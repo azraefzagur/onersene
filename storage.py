@@ -297,6 +297,10 @@ MIGRATIONS = (
             PRIMARY KEY (campaign_id, day, kind)
         )""",
     )),
+    (15, (
+        "ALTER TABLE business_reviews ADD COLUMN owner_reply TEXT",
+        "ALTER TABLE business_reviews ADD COLUMN owner_replied_at TEXT",
+    )),
 )
 
 
