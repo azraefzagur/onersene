@@ -817,3 +817,59 @@ def delete_my_photo(photo_id):
                 db.execute("UPDATE business_photos SET is_cover = 1 WHERE id = ?", (next_row["id"],))
     (uploads_dir() / filename).unlink(missing_ok=True)
     return empty_response(204)
+
+
+@bp.put("/my/reviews/<pos_int:review_id>/reply")
+def put_owner_review_reply(review_id):
+    user = owner()
+    if not review_requests.accept_request(f"reply:{user['id']}"):
+        raise ApiError(429, "Çok fazla yanıt isteği gönderdiniz, lütfen biraz bekleyin.")
+    body = read_body()
+    raw = body.get("reply")
+    if not isinstance(raw, str):
+        raise ApiError(400, "Yanıt metni gerekli.", "reply")
+    reply = raw.strip()
+    if not reply:
+        raise ApiError(400, "Yanıt boş olamaz.", "reply")
+    if len(reply) > 500:
+        raise ApiError(400, "Yanıt en fazla 500 karakter olabilir.", "reply")
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        business_id = owned_business(db, user)["id"]
+        existing = db.execute(
+            "SELECT id FROM business_reviews WHERE id = ? AND business_id = ?",
+            (review_id, business_id),
+        ).fetchone()
+        if not existing:
+            raise ApiError(404, "Yorum bulunamadı")
+        now = timestamp(utc_now())
+        db.execute(
+            "UPDATE business_reviews SET owner_reply = ?, owner_replied_at = ? WHERE id = ?",
+            (reply, now, review_id),
+        )
+        row = db.execute(
+            """SELECT r.*, u.display_name FROM business_reviews AS r
+               JOIN users AS u ON u.id = r.user_id
+               WHERE r.id = ?""",
+            (review_id,),
+        ).fetchone()
+    return json_response(catalog.review_from_row(row), 200)
+
+
+@bp.delete("/my/reviews/<pos_int:review_id>/reply")
+def delete_owner_review_reply(review_id):
+    user = owner()
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        business_id = owned_business(db, user)["id"]
+        existing = db.execute(
+            "SELECT id FROM business_reviews WHERE id = ? AND business_id = ?",
+            (review_id, business_id),
+        ).fetchone()
+        if not existing:
+            raise ApiError(404, "Yorum bulunamadı")
+        db.execute(
+            "UPDATE business_reviews SET owner_reply = NULL, owner_replied_at = NULL WHERE id = ?",
+            (review_id,),
+        )
+    return empty_response(204)

@@ -6123,3 +6123,23 @@ h1, h2, h3,
 [data-theme="dark"] .os-verified-badge {
     color: #6ee7b7;
 }
+
+/* ---------- Issue #93: İşletme yorum yanıtı ---------- */
+.os-owner-reply {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-left: 3px solid var(--ui-ink, #1e3a5f);
+    border-radius: 8px;
+    background: var(--ui-surface-2, rgba(15, 23, 42, 0.04));
+}
+
+.os-owner-reply-form {
+    margin-top: 10px;
+    display: grid;
+    gap: 8px;
+}
+
+.os-owner-reply-form input[type="text"] {
+    width: 100%;
+    margin-top: 4px;
+}
