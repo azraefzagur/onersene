@@ -7,6 +7,9 @@
     const USER_ZOOM = 13;
     const DEFAULT_STYLE = "https://tiles.openfreemap.org/styles/positron";
 
+    const CLUSTER_RADIUS = 44;
+    const CLUSTER_MAX_ZOOM = 14.2;
+
     function create(options = {}) {
         const containerId = options.containerId || "discovery-map";
         const messageId = options.messageId || "discovery-map-message";
@@ -18,6 +21,9 @@
         let map = null;
         let popup = null;
         let markers = new Map();
+        let clusterMarkers = [];
+        let allItems = [];
+        let lastHandlers = {};
         let selectedId = null;
         let generation = 0;
         let userMarker = null;
@@ -34,11 +40,17 @@
                 entry.marker.remove();
             }
             markers.clear();
+            for (const marker of clusterMarkers) {
+                marker.remove();
+            }
+            clusterMarkers = [];
         }
 
         function clear() {
             generation += 1;
             selectedId = null;
+            allItems = [];
+            lastHandlers = {};
             popup?.remove();
             popup = null;
             clearMarkers();
@@ -57,33 +69,95 @@
             }
         }
 
-        function setBusinesses(items, { getIcon, getIconHtml, getClass, onSelect } = {}) {
+        function createBusinessMarker(business, { getIcon, getIconHtml, getClass, onSelect } = {}) {
+            const pin = document.createElement("button");
+            pin.type = "button";
+            pin.className = "discovery-pin";
+            pin.title = business.name;
+            pin.setAttribute("aria-label", business.name + " işletmesini seç");
+            if (typeof getIconHtml === "function") pin.innerHTML = getIconHtml(business);
+            else if (typeof getIcon === "function") pin.textContent = getIcon(business);
+            else pin.innerHTML = window.OnerseneIcons.icon("pin", { size: 18 });
+            const extraClass = typeof getClass === "function" ? getClass(business) : "";
+            if (extraClass) pin.classList.add(...extraClass.split(/\s+/).filter(Boolean));
+            if (business.id === selectedId) pin.classList.add("selected");
+            if (typeof onSelect === "function") {
+                pin.addEventListener("click", () => onSelect(business.id));
+            }
+            const marker = new window.maplibregl.Marker({ element: pin, anchor: "bottom", offset: [0, -7] })
+                .setLngLat([business.longitude, business.latitude])
+                .addTo(map);
+            markers.set(business.id, { marker, pin, business });
+        }
+
+        function renderVisibleMarkers() {
             clearMarkers();
+            if (!map || !window.maplibregl) return;
+            const handlers = lastHandlers || {};
+            const shouldCluster = map.getZoom() < CLUSTER_MAX_ZOOM;
+            if (!shouldCluster) {
+                for (const business of allItems) createBusinessMarker(business, handlers);
+                return;
+            }
+
+            const singles = [];
+            const clusters = [];
+            for (const business of allItems) {
+                const extraClass = typeof handlers.getClass === "function" ? handlers.getClass(business) : "";
+                const pinned = business.id === selectedId || extraClass.split(/\s+/).includes("is-recommended");
+                if (pinned) {
+                    singles.push(business);
+                    continue;
+                }
+                const pt = map.project([business.longitude, business.latitude]);
+                let target = null;
+                for (const cluster of clusters) {
+                    const dx = pt.x - cluster.x;
+                    const dy = pt.y - cluster.y;
+                    if (dx * dx + dy * dy <= CLUSTER_RADIUS * CLUSTER_RADIUS) {
+                        target = cluster;
+                        break;
+                    }
+                }
+                if (target) {
+                    const n = target.items.length;
+                    target.x = (target.x * n + pt.x) / (n + 1);
+                    target.y = (target.y * n + pt.y) / (n + 1);
+                    target.lng = (target.lng * n + business.longitude) / (n + 1);
+                    target.lat = (target.lat * n + business.latitude) / (n + 1);
+                    target.items.push(business);
+                } else {
+                    clusters.push({ x: pt.x, y: pt.y, lng: business.longitude, lat: business.latitude, items: [business] });
+                }
+            }
+
+            for (const cluster of clusters) {
+                if (cluster.items.length === 1) {
+                    createBusinessMarker(cluster.items[0], handlers);
+                    continue;
+                }
+                const el = document.createElement("button");
+                el.type = "button";
+                el.className = "discovery-cluster-pin";
+                el.textContent = String(cluster.items.length);
+                el.setAttribute("aria-label", `${cluster.items.length} işletme, yakınlaştırmak için tıkla`);
+                const lngLat = [cluster.lng, cluster.lat];
+                el.addEventListener("click", () => {
+                    map?.flyTo({ center: lngLat, zoom: Math.min(map.getZoom() + 2, 15.5), essential: true });
+                });
+                clusterMarkers.push(new window.maplibregl.Marker({ element: el, anchor: "center" }).setLngLat(lngLat).addTo(map));
+            }
+            for (const business of singles) createBusinessMarker(business, handlers);
+        }
+
+        function setBusinesses(items, handlers = {}) {
+            allItems = Array.isArray(items) ? items : [];
+            lastHandlers = handlers || {};
             popup?.remove();
             popup = null;
-            selectedId = null;
+            if (selectedId && !allItems.some(item => item.id === selectedId)) selectedId = null;
             if (!map || !window.maplibregl) return;
-
-            for (const business of items) {
-                const pin = document.createElement("button");
-                pin.type = "button";
-                pin.className = "discovery-pin";
-                pin.title = business.name;
-                pin.setAttribute("aria-label", business.name + " işletmesini seç");
-                if (typeof getIconHtml === "function") pin.innerHTML = getIconHtml(business);
-                else if (typeof getIcon === "function") pin.textContent = getIcon(business);
-                else pin.innerHTML = window.OnerseneIcons.icon("pin", { size: 18 });
-                const extraClass = typeof getClass === "function" ? getClass(business) : "";
-                if (extraClass) pin.classList.add(...extraClass.split(/\s+/).filter(Boolean));
-                if (typeof onSelect === "function") {
-                    pin.addEventListener("click", () => onSelect(business.id));
-                }
-                // The pin's pointer sits 7px below the button, so lift it to touch the location.
-                const marker = new window.maplibregl.Marker({ element: pin, anchor: "bottom", offset: [0, -7] })
-                    .setLngLat([business.longitude, business.latitude])
-                    .addTo(map);
-                markers.set(business.id, { marker, pin, business });
-            }
+            renderVisibleMarkers();
         }
 
         // view: { center: [lng, lat], zoom } ile harita kullanıcının konumundan başlayabilir.
@@ -117,6 +191,10 @@
                     if (currentGeneration !== generation || !tileError) return;
                     setMessage("");
                 });
+                map.on("zoomend", () => {
+                    if (currentGeneration !== generation) return;
+                    renderVisibleMarkers();
+                });
                 setBusinesses(items, handlers);
                 return true;
             } catch (error) {
@@ -131,21 +209,20 @@
                 syncSelectionHighlight(null);
                 popup?.remove();
                 popup = null;
+                if (map) renderVisibleMarkers();
                 return;
             }
-            syncSelectionHighlight(business.id);
+            selectedId = business.id;
+            popup?.remove();
+            popup = null;
             if (!map || !window.maplibregl) return;
 
+            renderVisibleMarkers();
             map.flyTo({
                 center: [business.longitude, business.latitude],
-                zoom: selectZoom,
+                zoom: Math.max(map.getZoom(), selectZoom),
                 essential: true
             });
-            popup?.remove();
-            popup = new window.maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 28 })
-                .setLngLat([business.longitude, business.latitude])
-                .setText(business.name)
-                .addTo(map);
         }
 
         // Verilen işletmelerin hepsi görünecek şekilde haritayı kaydırır (öneri sonuçları için).

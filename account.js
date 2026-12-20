@@ -603,7 +603,25 @@
         return unsubscribe;
     }
 
-    function profileItem(entry, business) {
+    function profileInitials(name) {
+        if (!name) return "";
+        const parts = String(name).trim().split(/\s+/).filter(Boolean);
+        if (parts.length >= 2) {
+            return (Array.from(parts[0])[0] + Array.from(parts[parts.length - 1])[0]).toLocaleUpperCase("tr");
+        }
+        return Array.from(parts[0]).slice(0, 2).join("").toLocaleUpperCase("tr");
+    }
+
+    function campaignDaysLeftText(endsOn) {
+        if (!endsOn) return "Süresiz";
+        const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(new Date());
+        const diff = Math.max(0, Math.round((Date.parse(endsOn) - Date.parse(today)) / 86400000));
+        if (diff === 0) return "Bugün son gün";
+        if (diff === 1) return "Yarın bitiyor";
+        return `${diff} gün kaldı`;
+    }
+
+    function profileItem(entry, business, openStatuses, campaignByBusiness) {
         if (!business) return `
             <li class="account-item">
                 <strong>Bu mekân artık listede yok</strong>
@@ -613,16 +631,32 @@
             </li>`;
 
         const status = store.statuses[entry.status] || store.statuses.want;
+        const photoUrl = window.OnerseneDiscovery.getBusinessPhoto(business);
+        const district = window.OnerseneDiscovery.shortNeighborhood?.(business.address) || business.address;
+        const openInfo = openStatuses?.get(String(business.id));
+        const campaign = campaignByBusiness?.get(business.id);
         return `<li class="account-item profile-item">
+            <a class="profile-item-thumb" href="/business-detail?id=${entry.businessId}" data-nav aria-hidden="true" tabindex="-1">
+                <img src="${escapeHtml(photoUrl)}" alt="" loading="lazy" onerror="this.parentElement.classList.add('img-fallback');this.remove()">
+            </a>
             <div class="profile-item-main">
-                <a class="profile-item-name" href="/business-detail?id=${entry.businessId}" data-nav>${escapeHtml(business.name)}</a>
-                <span class="profile-item-meta"><span class="profile-status">${window.OnerseneIcons.icon(status.icon, { size: 14 })}${escapeHtml(status.label)}</span>
-                    ${escapeHtml(business.categoryName)} · ${escapeHtml(business.address)}</span>
+                <div class="profile-item-top">
+                    <a class="profile-item-name" href="/business-detail?id=${entry.businessId}" data-nav>${escapeHtml(business.name)}</a>
+                    <div class="profile-item-badges">
+                        ${openInfo?.state === "open" ? `<span class="os-open-badge os-open-open os-open-compact"><span class="os-open-dot" aria-hidden="true"></span>Açık</span>` : ""}
+                        ${campaign ? `<span class="os-campaign-chip">${escapeHtml(campaign.discountText || "Fırsat")}</span>` : ""}
+                    </div>
+                </div>
+                <span class="profile-item-meta">
+                    ${business.rating == null ? `<span>Yeni</span>` : `<span class="discovery-rating">${window.OnerseneIcons.icon("star", { size: 12 })} ${escapeHtml(business.rating)}</span>`}
+                    <span>· ${escapeHtml(district)}</span>
+                    <span class="profile-status">${window.OnerseneIcons.icon(status.icon, { size: 13 })}${escapeHtml(status.label)}</span>
+                </span>
                 ${entry.note ? `<p class="account-note">${escapeHtml(entry.note)}</p>` : ""}
             </div>
             <div class="profile-item-actions">
                 <a class="saved-control" href="/business-detail?id=${entry.businessId}" data-nav>Detay</a>
-                <button type="button" class="saved-control" data-account-remove="${entry.businessId}">Kaydı kaldır</button>
+                <button type="button" class="saved-control profile-item-remove" data-account-remove="${entry.businessId}" aria-label="${escapeHtml(business.name)} kaydını kaldır">Kaldır</button>
             </div>
         </li>`;
     }
@@ -759,7 +793,7 @@
 
     // Profil bölümleri: solda menü, sağda tek bölüm. Seçili bölüm adres çubuğunda ?tab= olarak tutulur.
     const PROFILE_SECTIONS = [
-        ["saved", "bookmark", "Kaydedilenler", "Kaydettiğin mekânlar ve geçerli kampanyalar."],
+        ["saved", "dashboard", "Genel Bakış", "Kayıtlı mekânların, yaklaşan kuponların ve sana özel keşif özetin."],
         ["history", "clock", "Geçmiş", "Ziyaretlerin, değerlendirmelerin ve gizlediğin mekânlar."],
         ["preferences", "sparkles", "Tercihler", "Öneriler için tercihlerin ve Önersene'nin seni nasıl tanıdığı."],
         ["account", "user", "Hesap ve gizlilik", "Hesap bilgilerin, verilerini indirme ve silme."]
@@ -776,7 +810,7 @@
         const pane = (key, body) => {
             const [, , title, lead] = PROFILE_SECTIONS.find(([name]) => name === key);
             return `<section class="profile-pane" data-profile-pane="${key}" aria-labelledby="profile-title-${key}" ${key === current ? "" : "hidden"}>
-                <header class="profile-pane-head"><h1 id="profile-title-${key}">${title}</h1><p>${lead}</p></header>
+                <header class="profile-pane-head"><h1 id="profile-title-${key}" data-pane-heading="${key}">${title}</h1><p>${lead}</p></header>
                 ${body}
             </section>`;
         };
@@ -791,24 +825,70 @@
                 </aside>
                 <div class="profile-content">
                     ${pane("saved", `
+                        <section class="profile-kpi-grid" aria-label="Keşif özetin">
+                            <div class="profile-kpi-card">
+                                <span class="profile-kpi-icon">${icon("bookmark", { size: 18 })}</span>
+                                <strong data-kpi-saved>0</strong>
+                                <span>Kayıtlı Mekân</span>
+                            </div>
+                            <div class="profile-kpi-card">
+                                <span class="profile-kpi-icon">${icon("percent", { size: 18 })}</span>
+                                <strong data-kpi-coupons>—</strong>
+                                <span data-kpi-coupons-label>Aktif Kupon</span>
+                            </div>
+                            <div class="profile-kpi-card">
+                                <span class="profile-kpi-icon">${icon("pin", { size: 18 })}</span>
+                                <strong data-kpi-visits>0</strong>
+                                <span>Ziyaret</span>
+                            </div>
+                            <div class="profile-kpi-card">
+                                <span class="profile-kpi-icon">${icon("coffee", { size: 18 })}</span>
+                                <strong data-kpi-category>—</strong>
+                                <span>Favori Kategori</span>
+                            </div>
+                        </section>
+                        <div class="profile-dash-grid">
+                            <section class="profile-card profile-saved-card">
+                                <div class="profile-card-head">
+                                    <h2>Kaydedilen Mekânlar</h2>
+                                    <a class="profile-card-link" href="/categories" data-nav>Keşfet ${icon("arrow-right", { size: 14 })}</a>
+                                </div>
+                                <p class="account-info" data-profile-storage>Kayıtların yalnızca bu tarayıcıda saklanıyor.</p>
+                                <div class="saved-actions" role="group" aria-label="Kayıt sekmeleri">
+                                    ${Object.entries(profileTabs).map(([status, label]) => `
+                                        <button type="button" class="saved-control" data-account-tab="${status}" aria-pressed="false" aria-label="${label}">
+                                            ${label} <span data-account-count></span>
+                                        </button>`).join("")}
+                                </div>
+                                <p class="saved-message" data-account-error role="alert"></p>
+                                <div class="account-results" data-account-results aria-live="polite">
+                                    <p class="discovery-status">İşletmeler yükleniyor…</p>
+                                </div>
+                            </section>
+                            <div class="profile-dash-side">
+                                <section class="profile-card">
+                                    <div class="profile-card-head">
+                                        <h2>Süresi Yaklaşan Kuponlar</h2>
+                                        <a class="profile-card-link" href="/campaigns" data-nav>Tümü ${icon("arrow-right", { size: 14 })}</a>
+                                    </div>
+                                    <div class="profile-upcoming-list" data-profile-upcoming>
+                                        <p class="os-muted">Kuponlar yükleniyor…</p>
+                                    </div>
+                                </section>
+                                <section class="profile-card">
+                                    <div class="profile-card-head">
+                                        <h2>Sana Özel Hızlı Öneriler</h2>
+                                    </div>
+                                    <div class="profile-quick-rec-wrap" data-profile-quick-rec>
+                                        <p class="os-muted">Öneriler hazırlanıyor…</p>
+                                    </div>
+                                </section>
+                            </div>
+                        </div>
                         <section class="profile-card" data-coupon-history hidden></section>
                         <section class="profile-card" data-campaign-section hidden>
-                            <h2>Geçerli kampanyalar</h2>
+                            <h2>Geçerli kayıtlı kampanyalar</h2>
                             <div class="os-campaign-grid" data-profile-campaigns aria-live="polite"></div>
-                        </section>
-                        <section class="profile-card">
-                            <h2>Mekânlar</h2>
-                            <p class="account-info" data-profile-storage>Kayıtların yalnızca bu tarayıcıda saklanıyor.</p>
-                            <div class="saved-actions" role="group" aria-label="Kayıt sekmeleri">
-                                ${Object.entries(profileTabs).map(([status, label]) => `
-                                    <button type="button" class="saved-control" data-account-tab="${status}" aria-pressed="false" aria-label="${label}">
-                                        ${label} <span data-account-count></span>
-                                    </button>`).join("")}
-                            </div>
-                            <p class="saved-message" data-account-error role="alert"></p>
-                            <div class="account-results" data-account-results aria-live="polite">
-                                <p class="discovery-status">İşletmeler yükleniyor…</p>
-                            </div>
                         </section>`)}
                     ${pane("history", `<div class="profile-history" data-profile-history></div>`)}
                     ${pane("preferences", `<div data-profile-preferences-wrap></div>
@@ -828,22 +908,134 @@
         const preferencesWrap = page.querySelector("[data-profile-preferences-wrap]");
         const identity = page.querySelector("[data-profile-identity]");
         const storageInfo = page.querySelector("[data-profile-storage]");
+        const upcomingBox = page.querySelector("[data-profile-upcoming]");
+        const quickRecBox = page.querySelector("[data-profile-quick-rec]");
+        const greetingHeading = page.querySelector('[data-pane-heading="saved"]');
         let selected = "all";
         let businesses;
+        let allCampaigns = [];
+        let campaignByBusiness = new Map();
+        let openStatuses = new Map();
+        let savedCampaignCount = null;
+        let visitCount = null;
         let displayedUser;
+
+        function updateKpis() {
+            const savedEntries = store.listSaved();
+            const savedEl = page.querySelector("[data-kpi-saved]");
+            const couponsEl = page.querySelector("[data-kpi-coupons]");
+            const couponsLabelEl = page.querySelector("[data-kpi-coupons-label]");
+            const visitsEl = page.querySelector("[data-kpi-visits]");
+            const categoryEl = page.querySelector("[data-kpi-category]");
+            if (savedEl) savedEl.textContent = String(savedEntries.length);
+            if (couponsEl) {
+                const count = store.currentUser() && savedCampaignCount !== null ? savedCampaignCount : allCampaigns.length;
+                couponsEl.textContent = allCampaigns.length || savedCampaignCount !== null ? String(count) : "—";
+            }
+            if (couponsLabelEl) {
+                couponsLabelEl.textContent = store.currentUser() ? "Kayıtlı Kupon" : "Aktif Kupon";
+            }
+            if (visitsEl) {
+                visitsEl.textContent = String(visitCount !== null ? visitCount : store.listSaved("visited").length);
+            }
+            if (categoryEl) {
+                let favCat = "Henüz yok";
+                if (businesses && savedEntries.length) {
+                    const counts = new Map();
+                    for (const entry of savedEntries) {
+                        const biz = businesses.get(entry.businessId);
+                        if (!biz?.categoryName) continue;
+                        counts.set(biz.categoryName, (counts.get(biz.categoryName) || 0) + 1);
+                    }
+                    let max = 0;
+                    for (const [name, cnt] of counts) {
+                        if (cnt > max) { max = cnt; favCat = name; }
+                    }
+                }
+                categoryEl.textContent = favCat;
+            }
+        }
+
+        function renderUpcomingAndQuickRec() {
+            if (upcomingBox) {
+                const sorted = [...allCampaigns]
+                    .sort((a, b) => (a.endsOn || "9999").localeCompare(b.endsOn || "9999"))
+                    .slice(0, 3);
+                upcomingBox.innerHTML = sorted.length
+                    ? `<ul class="profile-upcoming-items">${sorted.map(c => {
+                        const urgent = c.endsOn && campaignDaysLeftText(c.endsOn) !== "Süresiz";
+                        return `<li><a class="profile-upcoming-row" href="/business-detail?id=${c.businessId}" data-nav>
+                            <span class="profile-upcoming-icon">${icon("percent", { size: 14 })}</span>
+                            <span class="profile-upcoming-text">
+                                <strong>${escapeHtml(c.title)}</strong>
+                                <small>${c.discountText ? `${escapeHtml(c.discountText)} · ` : ""}${escapeHtml(c.business?.name || "")}</small>
+                            </span>
+                            <span class="profile-upcoming-pill${urgent ? " is-urgent" : ""}">${escapeHtml(campaignDaysLeftText(c.endsOn))}</span>
+                        </a></li>`;
+                    }).join("")}</ul>`
+                    : `<p class="os-muted">Şu an yaklaşan bir kupon yok.</p>`;
+            }
+            if (quickRecBox && businesses) {
+                const visitedIds = new Set(store.listSaved("visited").map(item => item.businessId));
+                const candidates = [...businesses.values()]
+                    .filter(b => !visitedIds.has(b.id) && b.rating != null)
+                    .sort((a, b) => {
+                        const aOpen = openStatuses.get(String(a.id))?.state === "open" ? 1 : 0;
+                        const bOpen = openStatuses.get(String(b.id))?.state === "open" ? 1 : 0;
+                        return bOpen - aOpen || (b.rating || 0) - (a.rating || 0);
+                    })
+                    .slice(0, 2);
+                quickRecBox.innerHTML = candidates.length
+                    ? candidates.map(b => {
+                        const photoUrl = window.OnerseneDiscovery.getBusinessPhoto(b);
+                        const isOpen = openStatuses.get(String(b.id))?.state === "open";
+                        const hasWifi = (b.amenities || []).includes("wifi");
+                        const note = [isOpen ? "Açık" : b.categoryName, hasWifi ? "Wi-Fi mevcut" : window.OnerseneDiscovery.shortNeighborhood?.(b.address)].filter(Boolean).join(" · ");
+                        return `<div class="profile-quick-rec">
+                            <img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(b.name)}" loading="lazy" onerror="this.remove()">
+                            <div class="profile-quick-rec-body">
+                                <strong>${escapeHtml(b.name)}</strong>
+                                <small>${escapeHtml(note)}${b.rating != null ? ` · ★ ${escapeHtml(b.rating)}` : ""}</small>
+                                <div class="profile-quick-rec-actions">
+                                    <a class="outline-button os-small" href="/?focus=${b.id}" data-nav>Haritada gör</a>
+                                    <a class="profile-card-link" href="/business-detail?id=${b.id}" data-nav>Detay</a>
+                                </div>
+                            </div>
+                        </div>`;
+                    }).join("")
+                    : `<p class="os-muted">Yeni öneriler için <a href="/categories" data-nav>kategorilere göz at</a>.</p>`;
+            }
+        }
 
         function syncAccount(user) {
             if (displayedUser === user) return;
             displayedUser = user;
+            if (greetingHeading) {
+                greetingHeading.textContent = user ? `Hoş geldin, ${user.displayName}` : "Hoş geldin";
+            }
             const campaigns = page.querySelector("[data-profile-campaigns]");
             window.Coupons.history(page.querySelector("[data-coupon-history]"), user);
             page.querySelector("[data-campaign-section]").hidden = !user;
             campaigns.textContent = user ? "Kampanyalar yükleniyor…" : "";
-            if (user) window.OnerseneBusiness.loadSavedCampaigns(campaigns, true);
-            storageInfo.textContent = user ? "Kayıtların hesabında saklanıyor" : "Kayıtların yalnızca bu tarayıcıda saklanıyor.";
-            const initial = user ? Array.from(user.displayName)[0]?.toLocaleUpperCase("tr") : "";
+            savedCampaignCount = null;
+            visitCount = null;
+            if (user) {
+                window.OnerseneBusiness.loadSavedCampaigns(campaigns, true);
+                store.api("GET", "/api/me/saved-campaigns").then(items => {
+                    if (!page.isConnected || displayedUser !== user) return;
+                    savedCampaignCount = Array.isArray(items) ? items.length : 0;
+                    updateKpis();
+                }).catch(() => {});
+                store.listVisits?.().then(items => {
+                    if (!page.isConnected || displayedUser !== user) return;
+                    visitCount = Array.isArray(items) ? items.length : 0;
+                    updateKpis();
+                }).catch(() => {});
+            }
+            storageInfo.textContent = user ? "Kayıtların hesabında saklanıyor." : "Kayıtların yalnızca bu tarayıcıda saklanıyor.";
+            const initials = user ? profileInitials(user.displayName) : "";
             identity.innerHTML = user
-                ? `<span class="profile-avatar" aria-hidden="true">${initial ? escapeHtml(initial) : window.OnerseneIcons.icon("user")}</span>
+                ? `<span class="profile-avatar" aria-hidden="true">${initials ? escapeHtml(initials) : window.OnerseneIcons.icon("user")}</span>
                     <span class="profile-identity-text"><strong>${escapeHtml(user.displayName)}</strong><span>${escapeHtml(user.email)}</span></span>`
                 : `<span class="profile-avatar" aria-hidden="true">${window.OnerseneIcons.icon("user")}</span>
                     <span class="profile-identity-text"><strong>Misafir</strong><a href="${escapeHtml(authLink("/profile"))}" data-nav>Giriş yap</a></span>`;
@@ -911,27 +1103,41 @@
             errorMessage.textContent = store.isAvailable() ? "" : store.unavailableMessage;
             const savedCount = store.listSaved().length;
             page.querySelector("[data-profile-saved-count]").textContent = savedCount ? String(savedCount) : "";
+            updateKpis();
             if (!businesses) return;
 
             const entries = store.listSaved(selected === "all" ? undefined : selected);
             results.innerHTML = entries.length
-                ? `<ul class="account-items">${entries.map(entry => profileItem(entry, businesses.get(entry.businessId))).join("")}</ul>`
-                : `<div class="discovery-status"><p>Henüz bu sekmede bir yer yok. Keşfet sayfasında ${window.OnerseneIcons.icon("bookmark", { size: 16 })} düğmesiyle kaydetmeye başla.</p><a class="saved-control" href="/" data-nav>Keşfet</a></div>`;
+                ? `<ul class="account-items">${entries.map(entry => profileItem(entry, businesses.get(entry.businessId), openStatuses, campaignByBusiness)).join("")}</ul>`
+                : `<div class="ui-empty-state profile-empty"><span class="ui-empty-icon">${icon("bookmark", { size: 20 })}</span><strong>Henüz bu sekmede bir yer yok</strong><p>Keşfet sayfasında yer imi düğmesiyle beğendiğin mekânları buraya ekle.</p><a class="outline-button" href="/categories" data-nav>Mekânları keşfet</a></div>`;
+            renderUpcomingAndQuickRec();
         }
 
         async function load() {
             results.innerHTML = '<p class="discovery-status">İşletmeler yükleniyor…</p>';
             try {
-                const response = await fetch("/api/businesses", { cache: "no-store", signal: controller.signal });
-                if (!response.ok) throw new Error("API yanıtı başarısız");
-                const items = await response.json();
+                const [businessesRes, campaignsData, openStatusData] = await Promise.all([
+                    fetch("/api/businesses", { cache: "no-store", signal: controller.signal }),
+                    fetch("/api/campaigns", { cache: "no-store", signal: controller.signal }).then(r => r.ok ? r.json() : []).catch(() => []),
+                    fetch("/api/businesses/open-status", { cache: "no-store", signal: controller.signal }).then(r => r.ok ? r.json() : {}).catch(() => ({}))
+                ]);
+                if (!businessesRes.ok) throw new Error("API yanıtı başarısız");
+                const items = await businessesRes.json();
                 if (!Array.isArray(items)) throw new Error("Geçersiz işletme yanıtı");
                 if (controller.signal.aborted) return;
                 businesses = new Map(items.map(business => [business.id, business]));
+                allCampaigns = Array.isArray(campaignsData) ? campaignsData : [];
+                campaignByBusiness = new Map();
+                for (const c of allCampaigns) {
+                    if (!campaignByBusiness.has(c.businessId)) campaignByBusiness.set(c.businessId, c);
+                }
+                openStatuses = new Map(Object.entries(openStatusData && typeof openStatusData === "object" ? openStatusData : {}));
                 sync();
             } catch {
                 if (controller.signal.aborted) return;
                 results.innerHTML = `<div class="discovery-status discovery-error" role="alert"><strong>İşletmeler yüklenemedi.</strong><p>Bağlantıyı kontrol edip tekrar deneyin.</p><button type="button" class="saved-control" data-account-retry aria-label="Tekrar dene">Tekrar dene</button></div>`;
+                if (upcomingBox) upcomingBox.innerHTML = `<p class="os-muted">Kuponlar yüklenemedi.</p>`;
+                if (quickRecBox) quickRecBox.innerHTML = `<p class="os-muted">Öneriler yüklenemedi.</p>`;
             }
         }
 

@@ -158,27 +158,71 @@
         return `${icon(saved ? "check" : "bookmark", { size: 16 })}${saved ? "Kaydı kaldır" : "Kaydet"}`;
     }
 
-    // Kupon görünümlü kampanya kartı: üstte indirim, altta başlık, işletme, açıklama ve bitiş.
+    function cleanCampaignDesc(description, businessName) {
+        let text = String(description || "").trim();
+        if (!text || !businessName) return text;
+        const prefix = businessName + " · ";
+        if (text.startsWith(prefix)) text = text.slice(prefix.length).trim();
+        const dashPrefix = businessName + " - ";
+        if (text.startsWith(dashPrefix)) text = text.slice(dashPrefix.length).trim();
+        return text;
+    }
+
+    function campaignHeroCard(campaign, business, saved = false) {
+        const until = deadline(campaign);
+        const photoUrl = window.OnerseneDiscovery.getCampaignPhoto(campaign, business);
+        const desc = cleanCampaignDesc(campaign.description, business?.name);
+        const value = escapeHtml(campaign.discountText || "Fırsat");
+        const category = business && (state.categories || []).find(item => item.id === business.categoryId);
+        return `<article class="os-campaign-hero">
+            <div class="os-campaign-hero-body">
+                <span class="os-hero-eyebrow">Günün Öne Çıkan Fırsatı</span>
+                <div class="os-hero-value">${value}${/^%\d+$/.test(campaign.discountText || "") ? " İndirim" : ""}</div>
+                <h2>${escapeHtml(campaign.title)}</h2>
+                ${business ? `<a href="/business-detail?id=${business.id}" data-nav class="os-hero-business">${window.OnerseneDiscovery.categoryIcon(category, { size: 15 })}<span>${escapeHtml(business.name)}</span> · <span>${escapeHtml(business.categoryName)}</span></a>` : ""}
+                ${desc ? `<p class="os-hero-desc">${escapeHtml(desc)}</p>` : ""}
+                <div class="os-hero-meta">
+                    <span class="os-coupon-deadline${until.urgent ? " is-urgent" : ""}">${icon(until.urgent ? "hourglass" : "clock", { size: 15 })}${until.text}</span>
+                </div>
+                <div class="os-hero-actions">
+                    ${campaign.id > 0 ? `<button type="button" class="primary-button" data-ticket="${campaign.id}" ${campaign.soldOut ? "disabled" : ""}>${campaign.soldOut ? "Tükendi" : "Kuponu Kullan"}</button>` : ""}
+                    <button type="button" class="${campaign.id > 0 ? "outline-button" : "primary-button"} os-save-campaign os-hero-save"
+                        data-save-campaign="${campaign.id}" aria-pressed="${saved}"
+                        ${store.currentUser() && !saved ? "disabled" : ""}>${campaignSaveLabel(saved)}</button>
+                </div>
+            </div>
+            <div class="os-campaign-hero-media">
+                <img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(campaign.title)}" loading="eager" onerror="this.parentElement.classList.add('img-fallback');this.remove()">
+            </div>
+        </article>`;
+    }
+
+    // Kupon görünümlü kampanya kartı: üstte fotoğraf ve indirim rozeti, ortada başlık/işletme, altta kesikli ayırıcı ve bitiş.
     function campaignCard(campaign, business, saved = false) {
         const category = business && (state.categories || []).find(item => item.id === business.categoryId);
         const until = deadline(campaign);
+        const photoUrl = window.OnerseneDiscovery.getCampaignPhoto(campaign, business);
+        const desc = cleanCampaignDesc(campaign.description, business?.name);
         return `<article class="os-campaign-card os-coupon">
-            ${campaign.imageUrl ? `<img class="os-campaign-img" src="${escapeHtml(campaign.imageUrl)}" alt="${escapeHtml(campaign.title)}" loading="lazy">` : ""}
-            <div class="os-coupon-top">
-                <span class="os-coupon-value">${escapeHtml(campaign.discountText || "Fırsat")}</span>
-                ${business ? `<span class="os-coupon-category">${window.OnerseneDiscovery.categoryIcon(category, { size: 18 })}${escapeHtml(business.categoryName)}</span>` : ""}
+            <div class="os-coupon-media">
+                <span class="discovery-card-fallback" aria-hidden="true">${window.OnerseneDiscovery.categoryIcon(category, { size: 24 })}</span>
+                <img class="os-campaign-img" src="${escapeHtml(photoUrl)}" alt="${escapeHtml(campaign.title)}" loading="lazy" onerror="this.parentElement.classList.add('img-fallback');this.remove()">
+                <span class="os-coupon-badge">${escapeHtml(campaign.discountText || "Fırsat")}</span>
+                ${business ? `<span class="os-coupon-category">${window.OnerseneDiscovery.categoryIcon(category, { size: 14 })}${escapeHtml(business.categoryName)}</span>` : ""}
             </div>
             <div class="os-coupon-body">
                 <h3>${escapeHtml(campaign.title)}</h3>
                 ${business ? `<a href="/business-detail?id=${business.id}" data-nav class="os-campaign-business">${escapeHtml(business.name)}${icon("arrow-right", { size: 14 })}</a>` : ""}
-                ${campaign.description ? `<p>${escapeHtml(campaign.description)}</p>` : ""}
+                ${desc ? `<p>${escapeHtml(desc)}</p>` : ""}
             </div>
             <div class="os-coupon-foot">
-                <span class="os-coupon-deadline${until.urgent ? " is-urgent" : ""}">${icon(until.urgent ? "hourglass" : "clock", { size: 15 })}${until.text}</span>
-                ${campaign.id > 0 ? `<button type="button" class="primary-button" data-ticket="${campaign.id}" ${campaign.soldOut ? "disabled" : ""}>${campaign.soldOut ? "Tükendi" : "Kullan"}</button>` : ""}
-                <button type="button" class="saved-control os-save-campaign"
-                    data-save-campaign="${campaign.id}" aria-pressed="${saved}"
-                    ${store.currentUser() && !saved ? "disabled" : ""}>${campaignSaveLabel(saved)}</button>
+                <span class="os-coupon-deadline${until.urgent ? " is-urgent" : ""}">${icon(until.urgent ? "hourglass" : "clock", { size: 14 })}${until.text}</span>
+                <div class="os-coupon-foot-actions">
+                    ${campaign.id > 0 ? `<button type="button" class="primary-button os-coupon-use" data-ticket="${campaign.id}" ${campaign.soldOut ? "disabled" : ""}>${campaign.soldOut ? "Tükendi" : "Kullan"}</button>` : ""}
+                    <button type="button" class="saved-control os-save-campaign"
+                        data-save-campaign="${campaign.id}" aria-pressed="${saved}"
+                        ${store.currentUser() && !saved ? "disabled" : ""}>${campaignSaveLabel(saved)}</button>
+                </div>
             </div>
         </article>`;
     }
@@ -275,7 +319,9 @@
                     ${categories.map(item => `<a class="discovery-category ${String(item.id) === selected ? "active" : ""}" href="/campaigns?categoryId=${item.id}" data-nav
                         ${String(item.id) === selected ? 'aria-current="true"' : ""}>${window.OnerseneDiscovery.categoryIcon(item)}${escapeHtml(item.name)}</a>`).join("")}
                 </div>` : ""}
-                ${shown.length ? `<div class="os-campaign-grid">${shown.map(c => campaignCard(c, c.business)).join("")}</div>`
+                ${shown.length ? `
+                    ${campaignHeroCard(shown[0], shown[0].business)}
+                    ${shown.length > 1 ? `<div class="os-campaign-grid">${shown.slice(1).map(c => campaignCard(c, c.business)).join("")}</div>` : ""}`
                     : (selected ? `<div class="ui-empty-state"><span class="ui-empty-icon">${icon("percent", { size: 22 })}</span><strong>Bu kategoride kampanya yok</strong><p>Diğer kategorilerdeki geçerli kampanyalara göz atabilirsin.</p><a class="outline-button" href="/campaigns" data-nav>Tüm kampanyaları gör</a></div>`
                         : `<div class="ui-empty-state"><span class="ui-empty-icon">${icon("percent", { size: 22 })}</span><strong>Şu anda aktif kampanya yok</strong><p>Yeni kampanyalar eklendiğinde burada listelenir.</p><a class="outline-button" href="/categories" data-nav>İşletmeleri keşfet</a></div>`)}`, "campaigns", "os-campaigns-page");
             loadSavedCampaigns(document.querySelector(".os-wrap"));
@@ -382,35 +428,44 @@
 
     // ---------- AI chat ----------
     const SUGGESTIONS = [
-        "Yakınımda kampanyalı bir market",
-        "Laptopla çalışabileceğim sessiz bir kafe",
-        "Manzaralı, açık alanı olan restoran",
-        "Gece açık eczane"
+        { label: "Sessiz kafe", icon: "coffee", query: "Laptopla çalışabileceğim sessiz bir kafe" },
+        { label: "Kampanyalı market", icon: "cart", query: "Yakınımda kampanyalı bir market" },
+        { label: "Gece açık eczane", icon: "medical", query: "Gece açık eczane" },
+        { label: "Manzaralı restoran", icon: "restaurant", query: "Manzaralı, açık alanı olan restoran" }
     ];
 
     function recommendationCard(item, index) {
         const business = item.business;
-        const metaParts = [
-            `<span>${escapeHtml(business.categoryName)}</span>`,
-            `<span>${formatDistance(item.distanceKm)}</span>`,
-        ];
+        const photoUrl = window.OnerseneDiscovery.getBusinessPhoto(business);
+        const openStatus = window.OnerseneDiscovery.getOpenStatus?.(business.id);
+        const metaParts = [];
         if (business.rating != null) {
-            metaParts.push(`<span class="os-rec-rating" aria-label="Puan ${escapeHtml(business.rating)}">${icon("star", { size: 14 })} ${escapeHtml(business.rating)}</span>`);
+            metaParts.push(`<span class="os-rec-rating" aria-label="Puan ${escapeHtml(business.rating)}">${icon("star", { size: 12 })} ${escapeHtml(business.rating)}</span>`);
         }
+        if (item.distanceKm != null) metaParts.push(`<span>${formatDistance(item.distanceKm)}</span>`);
+        else metaParts.push(`<span>${escapeHtml(business.categoryName)}</span>`);
         return `<article class="os-rec-card">
-            <span class="os-rec-rank" aria-hidden="true">${index + 1}</span>
+            <div class="os-rec-thumb">
+                <span class="os-rec-rank" aria-hidden="true">${index + 1}</span>
+                <img class="os-rec-photo" src="${escapeHtml(photoUrl)}" alt="${escapeHtml(business.name)}" loading="lazy" onerror="this.parentElement.classList.add('img-fallback');this.remove()">
+            </div>
             <div class="os-rec-body">
-                ${business.coverPhoto ? `<img class="os-rec-photo" src="${escapeHtml(business.coverPhoto)}" alt="${escapeHtml(business.name)}" loading="lazy">` : ""}
                 <h3>${escapeHtml(business.name)}</h3>
                 <p class="os-rec-meta">${metaParts.join('<span aria-hidden="true">·</span>')}</p>
-                ${item.campaigns.map(c => `<span class="os-campaign-chip">${icon("percent", { size: 14 })}${escapeHtml(c.title)}</span>`).join("")}
-                <p>${escapeHtml(item.reason)}</p>
+                <div class="os-rec-badges">
+                    ${openStatus?.state === "open" ? `<span class="os-open-badge os-open-open os-open-compact"><span class="os-open-dot" aria-hidden="true"></span>Açık</span>` : ""}
+                    ${item.campaigns.slice(0, 1).map(c => {
+                        const text = c.discountText || c.title;
+                        return `<span class="os-campaign-chip">${String(text).startsWith("%") ? "" : icon("percent", { size: 12 })}${escapeHtml(text)}</span>`;
+                    }).join("")}
+                </div>
+                <p class="os-rec-reason">${escapeHtml(item.reason)}</p>
                 ${chips(item.matchedAmenities, "os-chips-small")}
                 <div class="os-rec-actions">
                     <button class="saved-control" type="button" data-save-recommendation="${business.id}"
                         aria-pressed="${Boolean(store.getSaved(business.id))}">${store.getSaved(business.id) ? "Kaydı kaldır" : "Kaydet"}</button>
                     <a href="/business-detail?id=${business.id}" data-nav class="outline-button">Detay</a>
-                    <button type="button" class="outline-button" data-rec-focus="${business.id}">${icon("pin", { size: 16 })}Haritada gör</button>
+                    <button type="button" class="outline-button" data-rec-focus="${business.id}">${icon("pin", { size: 14 })}Harita</button>
                 </div>
             </div>
         </article>`;
@@ -458,8 +513,8 @@
         const log = document.getElementById("os-chat-log");
         if (!log) return;
         log.innerHTML = state.chat.length ? state.chat.map(chatEntry).join("") : `<div class="os-chat-empty">
-            <p>Örneğin şunlardan birini deneyebilirsin:</p>
-            <div class="os-suggestions">${SUGGESTIONS.map(text => `<button type="button" class="outline-button" data-suggest="${escapeHtml(text)}">${escapeHtml(text)}</button>`).join("")}</div>
+            <p class="os-chat-empty-label">Hızlı başla</p>
+            <div class="os-suggestions">${SUGGESTIONS.map(item => `<button type="button" class="os-suggest-chip" data-suggest="${escapeHtml(item.query)}">${icon(item.icon, { size: 15 })}<span>${escapeHtml(item.label)}</span></button>`).join("")}</div>
         </div>`;
         log.scrollTop = log.scrollHeight;
         updateNewChatButton();
