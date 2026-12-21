@@ -107,11 +107,20 @@ class BrowserE2EFlowTests(unittest.TestCase):
         page.goto(self.base + "/categories", wait_until="domcontentloaded")
         first_save = page.locator("[data-save-id]").first
         expect(first_save).to_be_visible()
-        first_save.click()
+        business_id = first_save.get_attribute("data-save-id")
+        self.assertTrue(business_id)
+        # The button updates optimistically. Wait for persistence before navigation.
+        with page.expect_response(
+            lambda response: response.request.method == "PUT"
+            and response.url == f"{self.base}/api/me/saved/{business_id}",
+            timeout=10000,
+        ) as saved:
+            first_save.click()
+        self.assertEqual(saved.value.status, 200)
         expect(first_save).to_have_attribute("aria-pressed", "true")
 
         page.goto(self.base + "/profile", wait_until="domcontentloaded")
-        expect(page.locator("[data-account-remove]").first).to_be_visible(timeout=10000)
+        expect(page.locator(f'[data-account-remove="{business_id}"]')).to_be_visible(timeout=10000)
 
     def test_business_owner_panel_flow(self):
         page = self.new_page()

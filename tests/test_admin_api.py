@@ -1,5 +1,8 @@
 """Tests for administrator role, content removal, user suspension, and audit logs (#48)."""
 
+from datetime import date, timedelta
+from unittest.mock import patch
+
 import admin_api
 from test_business_api import BusinessApiCase
 
@@ -25,6 +28,17 @@ class AdminPanelApiTests(BusinessApiCase):
             self.call("GET", path, expect=401)
             self.call("GET", path, client=regular, expect=403)
             self.call("GET", path, client=owner, expect=403)
+
+    def test_summary_uses_campaign_calendar_when_server_is_a_day_behind(self):
+        admin = self.make_admin_client()
+        owner = self.register("night@example.com", role="business")
+        self.create_business(owner)
+        istanbul_day = date.today() + timedelta(days=1)
+        with patch("catalog.campaign_day", return_value=istanbul_day):
+            self.call("POST", "/api/my/campaigns", {"title": "Gece kampanyası"},
+                      client=owner, expect=201)
+            _, summary = self.call("GET", "/api/admin/summary", client=admin, expect=200)
+            self.assertEqual(summary["liveCampaigns"], 1)
 
     def test_admin_can_remove_restore_campaigns_and_businesses_and_suspend_users(self):
         admin = self.make_admin_client()
