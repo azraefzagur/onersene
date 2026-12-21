@@ -1,3 +1,2 @@
 flask>=3.0,<4
-# İsteğe bağlı: AI önerilerini Claude ile üretmek için.
-anthropic
+google-genai>=3.12,<4

@@ -6363,3 +6363,8 @@ h1, h2, h3,
     background: rgba(16, 24, 39, 0.86);
     color: var(--ui-text-muted);
 }
+/* Keep the first suggestion and the transition to alternatives easy to scan. */
+.os-chat-home .os-welcome strong { display: block; margin-bottom: 4px; font-size: 1.08rem; }
+.os-chat-home .os-msg-bot { min-width: 0; flex-shrink: 0; overflow-wrap: anywhere; }
+.os-rec-list > .os-rec-card:first-child { border-color: var(--accent-primary); }
+.os-rec-list > .os-alternatives { padding: 6px 2px 2px; line-height: 1.55; color: var(--ui-text); }

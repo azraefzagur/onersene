@@ -2,7 +2,7 @@
 
 ## Önersene nedir
 
-Bir semtte ne yapacağına karar veremediğinde Önersene, mekânları keşfetmene, aklındakileri kaydetmene ve sana uygun öneriler almana yardımcı olur. Bu yerel demo, Ankara’da Ankara Bilim Üniversitesi (Maltepe Kampüsü) çevresinde dört kategoriden 13 kurgusal işletmeyle çalışır.
+Bir semtte ne yapacağına karar veremediğinde Önersene, mekânları keşfetmene, aklındakileri kaydetmene ve sana uygun öneriler almana yardımcı olur. Bu yerel demo, Ankara’da Ankara Bilim Üniversitesi (Maltepe Kampüsü) çevresinde yedi kategoriden 55 kurgusal işletmeyle çalışır.
 
 ## Özellikler
 
@@ -20,7 +20,7 @@ Bir semtte ne yapacağına karar veremediğinde Önersene, mekânları keşfetme
 
 ## Kurulum ve çalıştırma
 
-Python 3.9 veya üzeri gerekir. Ayrı bir veritabanı kurulumu gerekmez; bağımlılıkları (Flask) kurmak için proje kökünde şu komutu çalıştır:
+Python 3.11 veya üzeri gerekir. Ayrı bir veritabanı kurulumu gerekmez; bağımlılıkları (Flask ve Google Gen AI) kurmak için proje kökünde şu komutu çalıştır:
 
 ```sh
 pip install -r requirements.txt
@@ -54,7 +54,7 @@ Test için `python3 -B -m unittest discover -s tests -p test_saved_campaigns.py 
 7. Giriş ekranında **İşletme** seçeneğiyle işletme hesabı aç. İşletme hesapları haritayı görmez, **Özet** paneline gider. İşletme bilgilerini, fiziki şartları ve haritadaki konumu kaydet. Ardından kampanya ve menü ekle. Özet sayfası son 7 günün görüntülenme ve öneri sayılarını, yayındaki kampanyaları ve profil doluluğunu gösterir.
 8. Kullanıcılar kampanyalı işletmeleri haritada turuncu işaretle görür, **Kampanyası olanlar** ile süzer ve **Kampanyalar** sayfasında listeler. Ana sayfadaki öneri asistanına ihtiyacını yaz. Asistan istenen kategoride, yakınlığa, aktif kampanyalara ve fiziki şartlara bakarak 3 işletme önerir; öneriler yandaki haritada numaralı işaretlerle öne çıkar. Ana sayfa açılınca tarayıcı konum izni ister; izin verilirse harita senin konumundan başlar ve konumun mavi noktayla gösterilir, **Konumuma dön** haritayı oraya geri getirir. İzin verilmezse harita Ankara Bilim Üniversitesi çevresinde açılır. Eski `/ai-chat` adresi ana sayfaya yönlenir.
 
-### Google ile giriş ve Claude
+### Google ile giriş ve Gemini
 
 #### Google ile giriş (macOS / Linux)
 
@@ -78,9 +78,19 @@ python3 server.py
 
 **Otomatik kontrol** — `python3 -B -m unittest discover -s tests -p test_google_session.py -v` komutu geçici veritabanında çalışır. Google yanıtı taklit edilir. JSON içeren bir çerezin oturum çerezinden önce veya sonra gelmesini sınar. Gerçek Google girişi ayrıca denenmelidir.
 
-#### Claude
+#### Gemini
 
-- **AI önerileri:** `pip install -r requirements.txt` ile `anthropic` paketini kur ve `ant auth login` çalıştır (veya `ANTHROPIC_API_KEY` ayarla). Asistan `claude-opus-5-5` modeliyle adaylar arasından seçim yapar. Paket veya kimlik bilgisi yoksa, istek başarısız olursa ya da `ONERSENE_AI=off` ise aynı öneriler kurallarla üretilir. Claude yalnızca sunucunun seçtiği adaylar arasından seçer; listede olmayan bir işletme önerilmez. `AI_REQUESTS_PER_HOUR` saatlik sınırı değiştirir (varsayılan 30).
+Mac üzerinde proje klasöründe `bash baslat-mac.sh` çalıştır. Anahtarı [Google AI Studio](https://aistudio.google.com/apikey) üzerinden al. İstendiğinde terminale yapıştır. Yazarken görünmez ve betik anahtarı dosyaya kaydetmez. Boş bırakırsan yerel mod açılır. http://127.0.0.1:5050 adresine git.
+
+Diğer ortamlarda sunucunun gizli ortam değişkenlerine `GEMINI_API_KEY` ekleyip yeniden başlat. Render'da Environment bölümünü kullan. Varsayılan model `gemini-3.8-flash`. Erişimin olan bir Flash modelini `GEMINI_MODEL` ile seçebilirsin. Anahtarı tarayıcı koduna veya Git'e ekleme. `ONERSENE_AI=off` ile dış çağrıları kapatabilirsin.
+
+Sohbet ve arama aynı kutuda çalışır. "Bugün yoruldum" ile başlayıp sohbet edebilir, "Şimdi sessiz bir kafe bul" ile aramaya geçebilirsin. Sohbet mesajları haritadaki yerleri değiştirmez. Yeni sohbet düğmesi geçmişi ve işaretleri temizler. Bağlam, sayfa açıkken bellekte tutulan son altı mesaj çiftidir. Yerel modda sohbet sınırlı kalıplarla çalışır.
+
+Sohbet tek Gemini çağrısı kullanır. Her arama en fazla iki Gemini çağrısı yapar. İlk çağrı mesajı ve son altı konuşma turundaki soruları, yanıtları ve önerilen işletme adlarını yorumlar. Sunucu katalogdaki adres, özellik, ürün ve saat verilerini filtreler. İkinci çağrı uygun adaylar arasından en fazla üç yer seçer. Bu aşamada işletme bilgileri, mesafe, son öneriler, kullanıcı tercihleri ve eşleşme gerekçeleri Google'a iletilebilir. Ham GPS koordinatları ayrı bir alan olarak gönderilmez. Ücret veya kota kullanımı oluşabilir. `AI_REQUESTS_PER_HOUR` uygulama isteği sınırını belirler (varsayılan 30).
+
+“Gemini” model seçimini, “Gemini analizi · Yerel filtreler” yalnızca ilk aşamanın kullanıldığını, “Yerel kurallar kullanıldı” çevrimdışı sıralamayı gösterir. Bağlantı veya model erişimi sorunu olduğunda sunucu günlüğüne bak. `aiEnabled` yapılandırmayı gösterir, canlı erişimi doğrulamaz. Yerel mod sınırlı Türkçe kalıplarını tanır. Adres ve menü verisi eksikse sonuç çıkmayabilir. Nöbetçi eczane verisi yoktur.
+
+Test komutu `python -m unittest discover -s tests`. Gerçek API ile isteğe bağlı deneme için aynı terminalde ortam anahtarı tanımlıyken `python scripts/verify_gemini_ai.py --require-ai` çalıştır. Bu deneme en fazla 20 API çağrısı yapabilir.
 
 ## Mimari
 
@@ -101,7 +111,7 @@ python3 server.py
 ```text
 Tarayıcı modülleri
   ├─ Hesapsız veriler → localStorage
-  └─ HTTP → server.py (Flask)
+  └─ HTTP → server.py (Flask ve Google Gen AI)
        ├─ Keşif & statik/SPA → data/demo.json, index.html
        └─ Blueprint'ler → account_api / business_api / feedback_api / privacy_api
                             └─ storage.py → SQLite
@@ -229,9 +239,9 @@ Demo işletme verileri `data/demo.json` dosyasında kurgusaldır. MapLibre, Open
 **Puanı olmayan yeni işletmeler:** Panelden yeni eklenen ve henüz puanı (`rating: null`) olmayan işletmelere uygulamanın her yerinde tek kural uygulanır:
 - **Puan filtresi:** "En düşük puan" seçiliyken "Yeni işletmeleri de göster" seçeneği varsayılan olarak açıktır (`includeNew=0` ile kapatılabilir), böylece yeni işletmeler haksız yere gizlenmez.
 - **Puana göre sıralama:** Puanlı işletmeler yüksekten düşüğe listelenir; puanı olmayan yeni işletmeler onların altında ayrı bir **"Yeni işletmeler (henüz puanlanmamış)"** grubunda gösterilir.
-- **Öneri asistanı:** Kural tabanlı sıralamada tek sabit nötr değer (`recommend.UNRATED_NEUTRAL_RATING = 3.5`) kullanılır; Claude'a ise `puan: null` ve `yeniIsletme: true` bilgisi açıkça iletilir.
+- **Öneri asistanı:** Kural tabanlı sıralamada tek sabit nötr değer (`recommend.UNRATED_NEUTRAL_RATING = 3.5`) kullanılır; Gemini'ye ise `puan: null` ve `yeniIsletme: true` bilgisi açıkça iletilir.
 
-E-posta doğrulama yok. Yalnızca Google ile açılan hesaplarda şifre olmadığı için Profil’den hesap silme henüz çalışmaz. Arayüz Türkçedir. Gizlilik metni demo amaçlıdır ve hukuki inceleme gerektirir. ASP.NET Core, SQL Server, Dapper, JWT ve Gemini bu demonun kurulumunda kullanılmıyor.
+E-posta doğrulama yok. Yalnızca Google ile açılan hesaplarda şifre olmadığı için Profil’den hesap silme henüz çalışmaz. Arayüz Türkçedir. Gizlilik metni demo amaçlıdır ve hukuki inceleme gerektirir. ASP.NET Core, SQL Server, Dapper ve JWT bu demonun kurulumunda kullanılmıyor.
 
 ## Yol haritası
 

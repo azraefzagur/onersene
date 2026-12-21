@@ -467,7 +467,7 @@
         { label: "Sessiz kafe", icon: "coffee", query: "Laptopla çalışabileceğim sessiz bir kafe" },
         { label: "Kampanyalı market", icon: "cart", query: "Yakınımda kampanyalı bir market" },
         { label: "Gece açık eczane", icon: "medical", query: "Gece açık eczane" },
-        { label: "Manzaralı restoran", icon: "restaurant", query: "Manzaralı, açık alanı olan restoran" }
+        { label: "En yüksek puanlı restoran", icon: "star", query: "En yüksek puanlı restoranları göster" }
     ];
 
     function recommendationCard(item, index) {
@@ -476,7 +476,7 @@
         const openStatus = window.OnerseneDiscovery.getOpenStatus?.(business.id);
         const metaParts = [];
         if (business.rating != null) {
-            metaParts.push(`<span class="os-rec-rating" aria-label="Puan ${escapeHtml(business.rating)}">${icon("star", { size: 12 })} ${escapeHtml(business.rating)}</span>`);
+            metaParts.push(`<span class="os-rec-rating" aria-label="Puan ${escapeHtml(business.rating)}">${icon("star", { size: 12 })} ${escapeHtml(Number(business.rating).toFixed(1).replace(".", ","))}</span>`);
         }
         if (item.distanceKm != null) metaParts.push(`<span>${formatDistance(item.distanceKm)}</span>`);
         else metaParts.push(`<span>${escapeHtml(business.categoryName)}</span>`);
@@ -507,15 +507,34 @@
         </article>`;
     }
 
+    function recommendationList(items) {
+        if (!items.length) return "";
+        const alternatives = items.slice(1);
+        let transition = "";
+        if (alternatives.length) {
+            const names = alternatives.map(item => escapeHtml(item.business.name)).join(" ve ");
+            const phrase = alternatives.length === 1
+                ? `Bir diğer seçenek de <strong>${names}</strong> olabilir.`
+                : `Başka seçeneklere de bakmak istersen <strong>${names}</strong> iyi birer alternatif olabilir.`;
+            transition = `<p class="os-alternatives">${phrase}</p>`;
+        }
+        return `<div class="os-rec-list">${recommendationCard(items[0], 0)}${transition}
+            ${alternatives.map((item, i) => recommendationCard(item, i + 1)).join("")}</div>`;
+    }
+
     function chatEntry(entry) {
         if (entry.role === "user") return `<div class="os-msg os-msg-user"><p>${escapeHtml(entry.text)}</p></div>`;
-        if (entry.role === "pending") return `<div class="os-msg os-msg-bot"><p class="os-typing">Yakındaki işletmelere bakıyorum…</p></div>`;
+        if (entry.role === "pending") return `<div class="os-msg os-msg-bot"><p class="os-typing">Yazıyor…</p></div>`;
         if (entry.role === "error") return `<div class="os-msg os-msg-bot os-msg-error" role="alert"><p>${escapeHtml(entry.text)}</p></div>`;
         const result = entry.result;
+        if (result.mode === "chat") {
+            const label = result.source === "ai" ? "Gemini" : "Yerel mod";
+            return `<div class="os-msg os-msg-bot"><p>${escapeHtml(result.intro)}</p><small class="os-source">${label}</small></div>`;
+        }
         return `<div class="os-msg os-msg-bot">
             <p>${escapeHtml(result.intro)}</p>
-            ${result.recommendations.length ? `<div class="os-rec-list">${result.recommendations.map(recommendationCard).join("")}</div>` : ""}
-            <small class="os-source">${result.source === "ai" ? "Claude ile seçildi" : "Yakınlık, kampanya ve fiziki şartlara göre sıralandı"}${result.locationUsed ? "" : " · Konum paylaşılmadı, Ankara Bilim Üniversitesi çevresi kullanıldı"}</small>
+            ${recommendationList(result.recommendations)}
+            <small class="os-source">${result.source === "ai" ? "Gemini" : result.intentUsed ? "Gemini analizi · Yerel filtreler" : "Yerel kurallar kullanıldı"}${result.locationUsed || !result.recommendations.length ? "" : " · Konum paylaşılmadı, Ankara Bilim Üniversitesi çevresi kullanıldı"}</small>
         </div>`;
     }
 
@@ -527,6 +546,8 @@
             if (current.role === "user" && next && next.role === "bot") {
                 turns.push({
                     message: current.text.slice(0, 300),
+                    reply: String(next.result.intro || "").slice(0, 600),
+                    mode: next.result.mode || "places",
                     categoryId: next.result.category ? next.result.category.id : null,
                     amenities: (next.result.detectedAmenities || []).map(a => a.key),
                     recommendations: (next.result.recommendations || []).slice(0, 3).map(r => ({
@@ -548,11 +569,17 @@
     function renderChatLog() {
         const log = document.getElementById("os-chat-log");
         if (!log) return;
-        log.innerHTML = state.chat.length ? state.chat.map(chatEntry).join("") : `<div class="os-chat-empty">
-            <p class="os-chat-empty-label">Hızlı başla</p>
+        const welcome = `<div class="os-msg os-msg-bot os-welcome"><p><strong>Merhaba! 👋</strong> Bugün nasıl bir yer arıyorsun?</p></div>`;
+        log.innerHTML = welcome + (state.chat.length ? state.chat.map(chatEntry).join("") : `<div class="os-chat-empty">
+            <p class="os-chat-empty-label">Şunları deneyebilirsin</p>
             <div class="os-suggestions">${SUGGESTIONS.map(item => `<button type="button" class="os-suggest-chip" data-suggest="${escapeHtml(item.query)}">${icon(item.icon, { size: 15 })}<span>${escapeHtml(item.label)}</span></button>`).join("")}</div>
-        </div>`;
-        log.scrollTop = log.scrollHeight;
+        </div>`);
+        const last = log.lastElementChild;
+        const hasCards = state.chat.at(-1)?.result?.recommendations?.length;
+        if (!state.chat.length) log.scrollTop = 0;
+        else if (hasCards && last) {
+            log.scrollTop = last.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop - 10;
+        } else log.scrollTop = log.scrollHeight;
         updateNewChatButton();
     }
 
@@ -568,8 +595,8 @@
     function chatPanel() {
         return `<section class="os-chat os-chat-home" aria-labelledby="os-chat-title">
                 <header class="os-chat-head">
-                    <div><span class="discovery-eyebrow">Öneri asistanı</span><h1 id="os-chat-title">Sana ne önereyim?</h1>
-                        <p class="os-chat-lead">Ne aradığını yaz; yakınlığa, kampanyalara ve fiziki şartlara bakıp 3 yer önereyim.</p></div>
+                    <div><span class="discovery-eyebrow">Önersene</span><h1 id="os-chat-title">Mekân asistanı</h1>
+                        <p class="os-chat-lead">Gemini etkinse mesajın, son konuşmaların ve tercihlerin Google ile paylaşılır.</p></div>
                     <div class="os-chat-head-row">
                         <p class="os-location-status" id="os-location-status">${locationStatus()}</p>
                         <button type="button" class="outline-button os-small" data-new-chat ${state.chat.length ? "" : "hidden"}>Yeni sohbet</button>
@@ -578,14 +605,14 @@
                 <div class="os-chat-log" id="os-chat-log" aria-live="polite"></div>
                 <form class="os-chat-form" data-business-form="chat">
                     <label class="os-visually-hidden" for="os-chat-input">Mesajın</label>
-                    <input id="os-chat-input" name="message" maxlength="500" autocomplete="off" placeholder="Örn. Yakında kampanyalı bir kafe" required>
+                    <input id="os-chat-input" name="message" maxlength="500" autocomplete="off" placeholder="Örn. Kızılay’da sessiz bir kafe" required>
                     <button class="primary-button" type="submit">Gönder</button>
                 </form>
             </section>`;
     }
 
     function lastRecommendations() {
-        const last = [...state.chat].reverse().find(entry => entry.role === "bot");
+        const last = [...state.chat].reverse().find(entry => entry.role === "bot" && entry.result.mode !== "chat");
         return last ? last.result.recommendations : [];
     }
 
@@ -611,7 +638,8 @@
         message = message.trim();
         if (!message || state.chat.some(entry => entry.role === "pending")) return;
         const history = chatHistoryPayload();
-        state.chat.push({ role: "user", text: message }, { role: "pending" });
+        const pending = { role: "pending" };
+        state.chat.push({ role: "user", text: message }, pending);
         renderChatLog();
         let entry;
         try {
@@ -621,10 +649,11 @@
         } catch (error) {
             entry = { role: "error", text: error.message };
         }
-        state.chat = state.chat.filter(item => item.role !== "pending");
+        if (!state.chat.includes(pending)) return;
+        state.chat = state.chat.filter(item => item !== pending);
         state.chat.push(entry);
         renderChatLog();
-        if (entry.role === "bot") chatHooks.onResults?.(entry.result.recommendations);
+        if (entry.role === "bot" && entry.result.mode !== "chat") chatHooks.onResults?.(entry.result.recommendations);
     }
 
     // ---------- business panel ----------

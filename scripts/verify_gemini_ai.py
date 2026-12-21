@@ -1,8 +1,8 @@
-"""10-prompt verification harness for Claude AI recommendations and rule fallback (#15).
+"""10-prompt verification harness for Gemini AI recommendations and rule fallback (#15).
 
 Usage:
-    ANTHROPIC_API_KEY=sk-ant-... python scripts/verify_claude_ai.py --require-ai
-    python scripts/verify_claude_ai.py
+    GEMINI_API_KEY=... python scripts/verify_gemini_ai.py --require-ai
+    python scripts/verify_gemini_ai.py
 """
 
 import argparse
@@ -26,31 +26,31 @@ VERIFICATION_PROMPTS = (
     ("Akşam yemeği için aile dostu restoran", ANKARA),
     ("Uygun fiyatlı öğle yemeği restoranı", None),
     ("Açık alanlı kahveci", ANKARA),
-    ("Gece açık eczane", ANKARA),
-    ("Nöbetçi eczane arıyorum", None),
+    ("Yakındaki eczaneler", ANKARA),
+    ("Eczane arıyorum", None),
     ("Hızlı alışveriş için yakın market", ANKARA),
     ("Otoparklı büyük market", None),
     ("Vegan seçenekli kafe veya restoran", ANKARA),
 )
 
 
-def run_verification(claude=None, require_ai=False):
+def run_verification(gemini=None, require_ai=False):
     valid_ids = {b["id"] for b in catalog.all_businesses()}
-    claude_client = claude if claude is not None else recommend.ClaudeRecommender()
+    gemini_client = gemini if gemini is not None else recommend.GeminiRecommender()
     results = []
     failures = []
 
     for prompt, coords in VERIFICATION_PROMPTS:
         lat, lng = coords if coords else (None, None)
         started = time.perf_counter()
-        output = recommend.recommend(prompt, lat, lng, claude_client)
+        output = recommend.recommend(prompt, lat, lng, gemini_client)
         elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
 
         recs = output["recommendations"]
         ids = [item["business"]["id"] for item in recs]
         expected_cat = output["category"]["id"] if output["category"] else None
 
-        if len(recs) < 1 or len(ids) != len(set(ids)):
+        if not 1 <= len(recs) <= 3 or len(ids) != len(set(ids)):
             failures.append(f"Geçersiz öneri sayısı/tekrarı: {prompt!r}")
         if any(bid not in valid_ids for bid in ids):
             failures.append(f"Katalog dışı işletme kimliği döndü: {prompt!r}")
@@ -73,7 +73,7 @@ def run_verification(claude=None, require_ai=False):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Önersene Claude AI öneri doğrulama betiği (#15)")
+    parser = argparse.ArgumentParser(description="Önersene Gemini AI öneri doğrulama betiği (#15)")
     parser.add_argument("--require-ai", action="store_true", help="Tüm yanıtların source='ai' olmasını zorunlu kıl")
     args = parser.parse_args(argv)
 

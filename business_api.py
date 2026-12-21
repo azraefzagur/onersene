@@ -15,7 +15,7 @@ import feedback_api
 import geocoder
 import google_auth
 from account_api import ApiError, NO_SESSION, empty_response, get_preferences, json_response, read_body
-from recommend import ClaudeRecommender, recommend
+from recommend import GeminiRecommender, recommend
 from storage import connect, timestamp, uploads_dir, utc_now
 
 bp = Blueprint("business", __name__, url_prefix="/api")
@@ -27,7 +27,7 @@ PHOTO_TYPES = {
     "image/png": ".png",
     "image/webp": ".webp",
 }
-claude = ClaudeRecommender()
+gemini = GeminiRecommender()
 ai_requests = auth.RateLimit(int(os.environ.get("AI_REQUESTS_PER_HOUR", "30")), 3600)
 review_requests = auth.RateLimit(int(os.environ.get("REVIEW_WRITES_PER_HOUR", "20")), 3600)
 geocode_requests = auth.RateLimit(int(os.environ.get("GEOCODE_REQUESTS_PER_HOUR", "30")), 3600)
@@ -306,7 +306,7 @@ def _my_items(method, resource, item_id=None):
 
 @bp.get("/config")
 def get_config():
-    return json_response({"googleClientId": google_auth.client_id() or None, "aiEnabled": claude.enabled})
+    return json_response({"googleClientId": google_auth.client_id() or None, "aiEnabled": gemini.enabled})
 
 
 @bp.get("/amenities")
@@ -469,7 +469,7 @@ def ai_recommend():
             preferences = get_preferences(db, user["id"])
             user_history = feedback_api.recommendation_history(db, user["id"])
     result = recommend(
-        message, latitude, longitude, claude,
+        message, latitude, longitude, gemini,
         history=history, preferences=preferences, user_history=user_history,
     )
     catalog.record([item["business"]["id"] for item in result["recommendations"]], "recommended")

@@ -35,16 +35,16 @@ class UnratedBusinessConsistencyTests(BusinessApiCase):
         self.assertTrue(unrated_candidate["isNew"])
         self.assertIn("yeni işletme", recommend.rule_reason(unrated_candidate).lower())
 
-    def test_claude_payload_marks_new_unrated_business_explicitly(self):
+    def test_gemini_payload_marks_new_unrated_business_explicitly(self):
         captured = {}
 
         class Messages:
-            def create(self, **kwargs):
+            def generate_content(self, **kwargs):
                 captured.update(kwargs)
                 text = json.dumps({"intro": "Merhaba", "recommendations": [{"businessId": 1000, "reason": "Yeni ve yakın"}]})
-                return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="text", text=text)])
+                return SimpleNamespace(candidates=[SimpleNamespace(finish_reason="STOP")], text=text)
 
-        recommender = recommend.ClaudeRecommender(SimpleNamespace(beta=SimpleNamespace(messages=Messages())))
+        recommender = recommend.GeminiRecommender(SimpleNamespace(models=Messages()))
         candidates = [
             {"business": {"id": 1000, "name": "Yeni Kafe", "categoryName": "Kafe", "description": "", "address": "",
                           "rating": None, "amenities": ["wifi"]},
@@ -56,13 +56,13 @@ class UnratedBusinessConsistencyTests(BusinessApiCase):
         with patch.dict(os.environ, {"ONERSENE_AI": ""}):
             recommender.choose("kafe", candidates, True)
 
-        sent = json.loads(captured["messages"][0]["content"])
+        sent = json.loads(captured["contents"])
         by_id = {item["businessId"]: item for item in sent["adaylar"]}
         self.assertIsNone(by_id[1000]["puan"])
         self.assertTrue(by_id[1000]["yeniIsletme"])
         self.assertEqual(by_id[1]["puan"], 4.8)
         self.assertFalse(by_id[1]["yeniIsletme"])
-        self.assertIn("yeniIsletme", captured["system"])
+        self.assertIn("yeniIsletme", captured["config"]["system_instruction"])
 
     def test_discovery_filter_and_rating_sort_behavior(self):
         node = shutil.which("node")

@@ -3,3 +3,7 @@ __pycache__/
 .edge-*-check/
 *-check.png
 var/
+
+.env
+.env.*
+.venv/
