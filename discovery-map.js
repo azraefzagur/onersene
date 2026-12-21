@@ -5,10 +5,22 @@
     const DEFAULT_ZOOM = 12.5;
     const SELECT_ZOOM = 14;
     const USER_ZOOM = 13;
-    const DEFAULT_STYLE = "https://tiles.openfreemap.org/styles/positron";
+    const LIGHT_STYLE = "https://tiles.openfreemap.org/styles/positron";
+    const DARK_STYLE = "https://tiles.openfreemap.org/styles/dark";
+    const DEFAULT_STYLE = LIGHT_STYLE;
 
     const CLUSTER_RADIUS = 44;
     const CLUSTER_MAX_ZOOM = 14.2;
+
+    function detectTheme() {
+        if (typeof document === "undefined") return "light";
+        return document.documentElement?.getAttribute?.("data-theme") === "dark" ? "dark" : "light";
+    }
+
+    function styleForTheme(themeName) {
+        const resolved = themeName || detectTheme();
+        return resolved === "dark" ? DARK_STYLE : LIGHT_STYLE;
+    }
 
     function create(options = {}) {
         const containerId = options.containerId || "discovery-map";
@@ -16,10 +28,12 @@
         const defaultCenter = options.defaultCenter || ANKARA;
         const defaultZoom = options.defaultZoom ?? DEFAULT_ZOOM;
         const selectZoom = options.selectZoom ?? SELECT_ZOOM;
-        const styleUrl = options.styleUrl || DEFAULT_STYLE;
+        const customStyleUrl = options.styleUrl || null;
+        let currentTheme = options.theme === "dark" || (!options.theme && detectTheme() === "dark") ? "dark" : "light";
 
         let map = null;
         let popup = null;
+        let suppressPopupClose = false;
         let markers = new Map();
         let clusterMarkers = [];
         let allItems = [];
@@ -46,13 +60,28 @@
             clusterMarkers = [];
         }
 
+        function activeStyleUrl() {
+            return customStyleUrl || styleForTheme(currentTheme);
+        }
+
+        function closePopup() {
+            if (!popup) return;
+            const active = popup;
+            popup = null;
+            suppressPopupClose = true;
+            try {
+                active.remove();
+            } finally {
+                suppressPopupClose = false;
+            }
+        }
+
         function clear() {
             generation += 1;
             selectedId = null;
             allItems = [];
             lastHandlers = {};
-            popup?.remove();
-            popup = null;
+            closePopup();
             clearMarkers();
             userMarker?.remove();
             userMarker = null;
@@ -67,6 +96,75 @@
             for (const [markerId, entry] of markers) {
                 entry.pin.classList.toggle("selected", markerId === selectedId);
             }
+        }
+
+        function openPopup(business) {
+            closePopup();
+            if (!business || !map || !window.maplibregl || typeof window.maplibregl.Popup !== "function") {
+                return false;
+            }
+            const getPopupHtml = lastHandlers?.getPopupHtml;
+            if (typeof getPopupHtml !== "function") return false;
+            const html = getPopupHtml(business);
+            if (!html) return false;
+            const nextPopup = new window.maplibregl.Popup({
+                offset: [0, -38],
+                closeButton: true,
+                closeOnClick: false,
+                maxWidth: "300px",
+                className: "discovery-map-popup"
+            })
+                .setLngLat([business.longitude, business.latitude])
+                .setHTML(html);
+            if (typeof nextPopup.on === "function") {
+                nextPopup.on("close", () => {
+                    if (suppressPopupClose || popup !== nextPopup) return;
+                    popup = null;
+                    syncSelectionHighlight(null);
+                    renderVisibleMarkers();
+                    if (typeof lastHandlers?.onDismiss === "function") {
+                        lastHandlers.onDismiss();
+                    }
+                });
+            }
+            nextPopup.addTo(map);
+            popup = nextPopup;
+            return true;
+        }
+
+        function updatePopup(business) {
+            if (!popup) return false;
+            const target = business || allItems.find(item => item.id === selectedId);
+            if (!target) {
+                closePopup();
+                return false;
+            }
+            const html = typeof lastHandlers?.getPopupHtml === "function" ? lastHandlers.getPopupHtml(target) : "";
+            if (!html) {
+                closePopup();
+                return false;
+            }
+            if (typeof popup.setLngLat === "function") popup.setLngLat([target.longitude, target.latitude]);
+            if (typeof popup.setHTML === "function") popup.setHTML(html);
+            return true;
+        }
+
+        function hasPopup() {
+            return Boolean(popup);
+        }
+
+        function setTheme(nextTheme) {
+            const normalized = nextTheme === "dark" ? "dark" : "light";
+            const unchanged = normalized === currentTheme;
+            currentTheme = normalized;
+            if (!unchanged && map && !customStyleUrl && typeof map.setStyle === "function") {
+                try {
+                    map.setStyle(activeStyleUrl());
+                } catch {
+                    // Ignore style reload errors while map is being torn down.
+                }
+            }
+            return currentTheme;
         }
 
         function createBusinessMarker(business, { getIcon, getIconHtml, getClass, onSelect } = {}) {
@@ -153,17 +251,26 @@
         function setBusinesses(items, handlers = {}) {
             allItems = Array.isArray(items) ? items : [];
             lastHandlers = handlers || {};
-            popup?.remove();
-            popup = null;
-            if (selectedId && !allItems.some(item => item.id === selectedId)) selectedId = null;
+            const selectedItem = selectedId ? allItems.find(item => item.id === selectedId) : null;
+            if (!selectedItem) {
+                selectedId = null;
+                closePopup();
+            }
             if (!map || !window.maplibregl) return;
             renderVisibleMarkers();
+            if (selectedItem) {
+                if (popup) updatePopup(selectedItem);
+                else openPopup(selectedItem);
+            }
         }
 
         // view: { center: [lng, lat], zoom } ile harita kullanıcının konumundan başlayabilir.
         function render(items, handlers = {}, view = null) {
             clear();
             const currentGeneration = generation;
+            if (!options.theme && typeof document !== "undefined" && document.documentElement?.getAttribute?.("data-theme")) {
+                currentTheme = detectTheme();
+            }
             if (!window.maplibregl) {
                 setMessage("Harita yüklenemedi. İşletmeleri soldaki listeden inceleyebilirsiniz.");
                 return false;
@@ -174,7 +281,7 @@
             try {
                 map = new window.maplibregl.Map({
                     container: containerId,
-                    style: styleUrl,
+                    style: activeStyleUrl(),
                     center: view?.center || defaultCenter,
                     zoom: view?.zoom ?? defaultZoom
                 });
@@ -207,15 +314,13 @@
         function selectBusiness(business) {
             if (!business) {
                 syncSelectionHighlight(null);
-                popup?.remove();
-                popup = null;
+                closePopup();
                 if (map) renderVisibleMarkers();
-                return;
+                return false;
             }
             selectedId = business.id;
-            popup?.remove();
-            popup = null;
-            if (!map || !window.maplibregl) return;
+            closePopup();
+            if (!map || !window.maplibregl) return false;
 
             renderVisibleMarkers();
             map.flyTo({
@@ -223,6 +328,7 @@
                 zoom: Math.max(map.getZoom(), selectZoom),
                 essential: true
             });
+            return openPopup(business);
         }
 
         // Verilen işletmelerin hepsi görünecek şekilde haritayı kaydırır (öneri sonuçları için).
@@ -266,6 +372,10 @@
             render,
             setBusinesses,
             selectBusiness,
+            updatePopup,
+            hasPopup,
+            setTheme,
+            getStyleUrl: activeStyleUrl,
             fitTo,
             showUser,
             centerOn,
@@ -277,6 +387,10 @@
 
     window.DiscoveryMap = {
         ANKARA,
+        LIGHT_STYLE,
+        DARK_STYLE,
+        DEFAULT_STYLE,
+        styleForTheme,
         create
     };
 })();
