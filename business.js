@@ -5,7 +5,20 @@
     const icon = window.OnerseneIcons.icon;
     const ANKARA = [32.8458, 39.924];
     const MAP_STYLE = "https://tiles.openfreemap.org/styles/positron";
+    function currentMapStyle(themeName) {
+        return window.DiscoveryMap?.styleForTheme?.(themeName) || MAP_STYLE;
+    }
     const state = { request: 0, chat: [], location: readLocation(), categories: null, amenities: null, map: null, panelCampaigns: [] };
+
+    window.addEventListener("onersene:theme", event => {
+        if (state.map && typeof state.map.setStyle === "function") {
+            try {
+                state.map.setStyle(currentMapStyle(event?.detail?.theme));
+            } catch {
+                // Ignore style reload errors if picker map was removed.
+            }
+        }
+    });
 
     // ---------- helpers ----------
     function api(path, method = "GET", body) {
@@ -692,7 +705,7 @@
             const known = Number(lat.value) && Number(lng.value);
             const start = known ? [Number(lng.value), Number(lat.value)] : ANKARA;
             try {
-                state.map = new maplibregl.Map({ container: "os-picker-map", style: MAP_STYLE, center: start, zoom: known ? 15 : 11.5 });
+                state.map = new maplibregl.Map({ container: "os-picker-map", style: currentMapStyle(), center: start, zoom: known ? 15 : 11.5 });
                 state.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
             } catch {
                 state.map = null;
