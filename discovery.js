@@ -87,7 +87,12 @@
             this.setMessage("Harita yüklenemedi. İşletmeleri soldaki listeden inceleyebilirsiniz.");
             return false;
         },
-        selectBusiness() {},
+        setBusinesses() {},
+        selectBusiness() { return false; },
+        updatePopup() { return false; },
+        hasPopup() { return false; },
+        setTheme() {},
+        fitTo() {},
         showUser() {},
         centerOn() {},
         setMessage(message) {
@@ -347,20 +352,60 @@
         </main>`;
     }
 
-    const MAP_FILTERS = [
-        ["", "Tümü"],
-        ["2", "Kafe"],
-        ["1", "Restoran"],
-        ["7", "Market"],
-        ["campaign", "Kampanyalı"]
-    ];
+    let filterEmptyNotice = false;
+
+    function filterMapBusinesses(source, filterKey, options = {}) {
+        const base = Array.isArray(source) ? source : [];
+        if (!filterKey) return base;
+        const hasCampaign = options.hasCampaign || (id => state.campaigns.has(id));
+        const getOpenStatus = options.getOpenStatus || (id => state.openStatuses?.get(String(id)) || null);
+        if (filterKey === "campaign") return base.filter(item => hasCampaign(item.id));
+        if (filterKey === "open") return base.filter(item => getOpenStatus(item.id)?.isOpen === true);
+        return base.filter(item => String(item.categoryId) === String(filterKey));
+    }
+
+    function buildMapFilterItems(categories = state.categories, businesses = state.businesses) {
+        const hasLoaded = Array.isArray(discoveryItems) || (Array.isArray(businesses) && businesses.length > 0);
+        const list = Array.isArray(businesses) ? businesses : [];
+        const openCount = list.filter(item => state.openStatuses?.get(String(item.id))?.isOpen === true).length;
+        const campaignCount = list.filter(item => state.campaigns.has(item.id)).length;
+        const pills = [
+            { key: "", label: "Tümü", iconHtml: "", count: hasLoaded ? list.length : null },
+            { key: "open", label: "Şu an açık", iconHtml: icon("clock", { size: 13 }), count: hasLoaded ? openCount : null },
+            { key: "campaign", label: "Kampanyalı", iconHtml: icon("percent", { size: 13 }), count: hasLoaded ? campaignCount : null }
+        ];
+        for (const category of (categories || [])) {
+            const catCount = list.filter(item => item.categoryId === category.id).length;
+            pills.push({
+                key: String(category.id),
+                label: category.name,
+                iconHtml: categoryIcon(category, { size: 13 }),
+                count: hasLoaded ? catCount : null
+            });
+        }
+        return pills;
+    }
+
+    function mapFilterPillsHtml() {
+        return buildMapFilterItems().map(({ key, label, iconHtml, count }) => {
+            const active = state.mapFilter === key;
+            const countBadge = count == null ? "" : `<span class="map-filter-count">${count}</span>`;
+            return `<button type="button" class="map-filter-pill${active ? " active" : ""}" data-map-filter="${escapeHtml(key)}" aria-pressed="${active}">${iconHtml}<span>${escapeHtml(label)}</span>${countBadge}</button>`;
+        }).join("");
+    }
+
+    function renderMapFilters() {
+        const bar = document.querySelector("[data-map-filters]");
+        if (!bar) return;
+        bar.innerHTML = mapFilterPillsHtml();
+    }
 
     function mapSection() {
         return `<section class="map-section discovery-map-section" aria-label="İşletme haritası">
                 <div class="map-frame discovery-map-frame">
                     <div id="discovery-map"></div>
-                    <div class="map-floating-filters" role="group" aria-label="Harita filtreleri">
-                        ${MAP_FILTERS.map(([key, label]) => `<button type="button" class="map-filter-pill${state.mapFilter === key ? " active" : ""}" data-map-filter="${key}" aria-pressed="${state.mapFilter === key}">${label}</button>`).join("")}
+                    <div class="map-floating-filters" data-map-filters role="group" aria-label="Harita hızlı kategori filtreleri">
+                        ${mapFilterPillsHtml()}
                     </div>
                     <p class="discovery-map-message" id="discovery-map-message" hidden></p>
                     <div class="map-preview-card" id="discovery-map-preview" hidden></div>
@@ -375,10 +420,7 @@
     }
 
     function mapFilteredBusinesses() {
-        const base = state.businesses || [];
-        if (!state.mapFilter) return base;
-        if (state.mapFilter === "campaign") return base.filter(item => state.campaigns.has(item.id));
-        return base.filter(item => String(item.categoryId) === state.mapFilter);
+        return filterMapBusinesses(state.businesses, state.mapFilter);
     }
 
     function syncMapFilterPills() {
@@ -390,8 +432,9 @@
     }
 
     function applyMapFilter(filterKey) {
-        state.mapFilter = filterKey;
-        if (state.recommended.size && filterKey !== "") {
+        const nextKey = filterKey !== "" && state.mapFilter === filterKey ? "" : filterKey;
+        state.mapFilter = nextKey;
+        if (state.recommended.size && nextKey !== "") {
             state.recommended = new Map();
             const legend = document.querySelector("[data-legend-rec]");
             if (legend) legend.hidden = true;
@@ -403,7 +446,55 @@
             renderMapPreview(null);
         }
         discoveryMap.setBusinesses?.(items, mapHandlers);
-        if (items.length && filterKey !== "") discoveryMap.fitTo?.(items);
+        if (!items.length && (state.businesses || []).length) {
+            filterEmptyNotice = true;
+            discoveryMap.setMessage("Seçilen harita filtresine uyan işletme bulunamadı.");
+        } else if (filterEmptyNotice) {
+            filterEmptyNotice = false;
+            discoveryMap.setMessage("");
+        }
+        if (items.length && nextKey !== "") discoveryMap.fitTo?.(items);
+    }
+
+    function renderMapPopupHtml(business) {
+        if (!business) return "";
+        const category = state.categories.find(item => item.id === business.categoryId);
+        const photoUrl = getBusinessPhoto(business);
+        const district = shortNeighborhood(business.address);
+        const dist = businessDistanceText(business);
+        const campaign = state.campaigns.get(business.id);
+        const status = openStatusBadge(business.id, true);
+        const metaLine = [business.categoryName, district, dist].filter(Boolean).map(escapeHtml).join(" · ");
+        const hasCoords = Number.isFinite(business.latitude) && Number.isFinite(business.longitude);
+        const directionsUrl = hasCoords
+            ? `https://www.google.com/maps/dir/?api=1&amp;destination=${escapeHtml(business.latitude)},${escapeHtml(business.longitude)}`
+            : "";
+        return `<div class="map-popup-card" data-popup-business-id="${business.id}">
+            <div class="map-popup-top">
+                <a class="map-popup-media" href="/business-detail?id=${business.id}" data-nav aria-label="${escapeHtml(business.name)} işletme detayı">
+                    <span class="discovery-card-fallback" aria-hidden="true">${categoryIcon(category, { size: 20 })}</span>
+                    <img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(business.name)}" loading="lazy" onerror="this.parentElement.classList.add('img-fallback');this.remove()">
+                </a>
+                <div class="map-popup-head">
+                    <div class="map-popup-title-row">
+                        <a class="map-popup-title" href="/business-detail?id=${business.id}" data-nav><strong>${escapeHtml(business.name)}</strong></a>
+                        ${business.rating == null
+                            ? `<span class="discovery-rating discovery-rating-new">Yeni</span>`
+                            : `<span class="discovery-rating" aria-label="Puan ${escapeHtml(business.rating)}">${icon("star", { size: 12 })} ${escapeHtml(business.rating)}</span>`}
+                    </div>
+                    <span class="map-popup-meta">${metaLine}${verifiedBadge(business, true)}</span>
+                </div>
+            </div>
+            ${(status || campaign) ? `<div class="map-popup-badges">
+                ${status}
+                ${campaign ? `<span class="os-campaign-chip">${String(campaign.discountText || "").startsWith("%") ? "" : icon("percent", { size: 12 })}${escapeHtml(campaign.discountText || campaign.title)}</span>` : ""}
+            </div>` : ""}
+            <div class="map-popup-actions">
+                ${renderSaveButton(business)}
+                ${directionsUrl ? `<a class="outline-button map-popup-directions" data-visit-directions="${business.id}" href="${directionsUrl}" target="_blank" rel="noopener noreferrer">${icon("locate", { size: 14 })}<span>Yol tarifi</span></a>` : ""}
+                <a class="primary-button map-popup-detail" href="/business-detail?id=${business.id}" data-nav><span>Detaya git</span>${icon("arrow-right", { size: 14 })}</a>
+            </div>
+        </div>`;
     }
 
     function renderMapPreview(business) {
@@ -538,6 +629,13 @@
         }
     }
 
+    function clearSelectedBusiness() {
+        state.selectedId = null;
+        document.querySelectorAll(".discovery-card.selected").forEach(card => card.classList.remove("selected"));
+        discoveryMap.selectBusiness(null);
+        renderMapPreview(null);
+    }
+
     function selectBusiness(id) {
         const business = state.businesses.find(item => item.id === id);
         if (!business) return;
@@ -545,8 +643,8 @@
         document.querySelectorAll(".discovery-card").forEach(card =>
             card.classList.toggle("selected", Number(card.dataset.businessId) === id));
         document.querySelector(`.discovery-card[data-business-id="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-        discoveryMap.selectBusiness(business);
-        renderMapPreview(business);
+        const openedPopup = Boolean(discoveryMap.selectBusiness(business));
+        renderMapPreview(openedPopup ? null : business);
     }
 
     const mapHandlers = {
@@ -557,7 +655,18 @@
             state.openStatuses?.get(String(business.id))?.isOpen === false ? "is-closed" : "",
             state.recommended.has(business.id) ? "is-recommended" : state.recommended.size ? "is-dimmed" : ""
         ].filter(Boolean).join(" "),
-        onSelect: selectBusiness
+        getPopupHtml: renderMapPopupHtml,
+        onSelect: id => {
+            if (state.selectedId === id && (discoveryMap.hasPopup?.() || !document.getElementById("discovery-map-preview")?.hidden)) {
+                clearSelectedBusiness();
+                return;
+            }
+            selectBusiness(id);
+        },
+        onDismiss: () => {
+            state.selectedId = null;
+            renderMapPreview(null);
+        }
     };
 
     // Puanı olmayan yeni işletmeler için tek kural: puan filtresinde varsayılan olarak
@@ -605,11 +714,20 @@
     function refreshSavedCards(force = false) {
         const alert = document.querySelector("[data-save-alert]");
         if (!alert) {
-            if (discoveryItems && document.getElementById("discovery-map-preview")) {
+            if (discoveryItems && document.getElementById("discovery-map")) {
+                state.businesses = visibleBusinesses(discoveryItems);
+                renderMapFilters();
+                if (force === true) {
+                    discoveryMap.setBusinesses?.(mapFilteredBusinesses(), mapHandlers);
+                } else if (state.selectedId) {
+                    const selected = state.businesses.find(item => item.id === state.selectedId);
+                    if (selected) discoveryMap.updatePopup?.(selected);
+                }
                 const byId = new Map((discoveryItems || []).map(item => [item.id, item]));
-                document.querySelectorAll("#discovery-map-preview [data-save-id]").forEach(button => {
+                document.querySelectorAll("#discovery-map [data-save-id], #discovery-map-preview [data-save-id]").forEach(button => {
                     const id = Number(button.dataset.saveId);
                     const business = byId.get(id);
+                    if (!business) return;
                     const entry = store.getSaved(id);
                     button.disabled = !store.isAvailable();
                     button.setAttribute("aria-label", saveButtonLabel(business, entry));
@@ -831,6 +949,7 @@
         const request = ++state.request;
         state.selectedId = null;
         state.mapFilter = "";
+        filterEmptyNotice = false;
         state.recommended = new Map();
         discoveryItems = null;
         discoveryMap.clear();
@@ -843,6 +962,7 @@
             applyCatalog(data);
             discoveryItems = data.businesses;
             state.businesses = visibleBusinesses(data.businesses);
+            renderMapFilters();
             const known = window.OnerseneBusiness.currentLocation();
             discoveryMap.render(mapFilteredBusinesses(), mapHandlers,
                 known ? { center: [known.longitude, known.latitude], zoom: 13 } : null);
@@ -946,6 +1066,12 @@
         </main>`;
     }
 
+    function detailMiniMapStyle(themeName = theme()) {
+        return themeName === "dark"
+            ? (window.DiscoveryMap?.DARK_STYLE || "https://tiles.openfreemap.org/styles/dark")
+            : "https://tiles.openfreemap.org/styles/liberty";
+    }
+
     function mountDetailMiniMap(business) {
         const container = document.getElementById("detail-mini-map");
         if (!container || !window.maplibregl || !Number.isFinite(business.latitude) || !Number.isFinite(business.longitude)) {
@@ -954,7 +1080,7 @@
         try {
             const mini = new window.maplibregl.Map({
                 container,
-                style: "https://tiles.openfreemap.org/styles/liberty",
+                style: detailMiniMapStyle(),
                 center: [business.longitude, business.latitude],
                 zoom: 15,
                 interactive: false,
@@ -967,7 +1093,20 @@
                 .setLngLat([business.longitude, business.latitude])
                 .addTo(mini);
             container.querySelector(".detail-mini-fallback")?.remove();
-            return () => mini.remove();
+            const onTheme = event => {
+                if (typeof mini.setStyle === "function") {
+                    try {
+                        mini.setStyle(detailMiniMapStyle(event?.detail?.theme));
+                    } catch {
+                        // Ignore style errors during teardown.
+                    }
+                }
+            };
+            window.addEventListener("onersene:theme", onTheme);
+            return () => {
+                window.removeEventListener("onersene:theme", onTheme);
+                mini.remove();
+            };
         } catch {
             return () => {};
         }
@@ -1093,6 +1232,9 @@
         categoryIcon,
         replaceRoute,
         filterAndSortBusinesses,
+        filterMapBusinesses,
+        buildMapFilterItems,
+        renderMapPopupHtml,
         getBusinessPhoto,
         getCampaignPhoto,
         formatDistance,
@@ -1104,6 +1246,11 @@
         if (event.key === "Escape" && document.querySelector('[data-place-menu][aria-expanded="true"]')) {
             event.preventDefault();
             closePlaceMenu(true);
+            return;
+        }
+        if (event.key === "Escape" && state.selectedId !== null && document.getElementById("discovery-map")) {
+            event.preventDefault();
+            clearSelectedBusiness();
         }
     });
 
@@ -1151,6 +1298,10 @@
             document.querySelector("[data-theme-toggle]")?.replaceWith(
                 document.createRange().createContextualFragment(`<button class="icon-button discovery-theme-button" type="button" data-theme-toggle aria-label="${next === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}" title="${next === "dark" ? "Açık tema" : "Koyu tema"}">${icon(next === "dark" ? "sun" : "moon")}</button>`)
             );
+            discoveryMap.setTheme?.(next);
+            if (typeof window.CustomEvent === "function" && typeof window.dispatchEvent === "function") {
+                window.dispatchEvent(new CustomEvent("onersene:theme", { detail: { theme: next } }));
+            }
             return;
         }
         const amenityButton = event.target.closest("[data-amenity]");
@@ -1217,9 +1368,7 @@
             return;
         }
         if (event.target.closest("[data-map-preview-close]")) {
-            state.selectedId = null;
-            renderMapPreview(null);
-            discoveryMap.selectBusiness(null);
+            clearSelectedBusiness();
             return;
         }
         const mapFilterBtn = event.target.closest("[data-map-filter]");
@@ -1248,6 +1397,19 @@
         navigate(discoveryUrl(select.hasAttribute("data-filter-rating") ? { minRating: select.value } : { sort: select.value }));
         document.querySelector(select.hasAttribute("data-filter-rating") ? "[data-filter-rating]" : "[data-filter-sort]")?.focus({ preventScroll: true });
     });
+    if (typeof window.matchMedia === "function") {
+        const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+        systemDark?.addEventListener?.("change", event => {
+            if ((document.documentElement.getAttribute("data-theme-preference") || "system") !== "system") return;
+            const next = event.matches ? "dark" : "light";
+            document.documentElement.setAttribute("data-theme", next);
+            document.documentElement.style.colorScheme = next;
+            discoveryMap.setTheme?.(next);
+            if (typeof window.CustomEvent === "function" && typeof window.dispatchEvent === "function") {
+                window.dispatchEvent(new CustomEvent("onersene:theme", { detail: { theme: next } }));
+            }
+        });
+    }
     window.addEventListener("popstate", route);
     // Wait for the session so the first screen already knows the account type.
     document.addEventListener("DOMContentLoaded", () => store.ready().finally(route));
