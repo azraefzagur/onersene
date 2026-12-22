@@ -14,6 +14,7 @@ import campaign_reminders
 import feedback_api
 import geocoder
 import google_auth
+import hours
 from account_api import ApiError, NO_SESSION, empty_response, get_preferences, json_response, read_body
 from recommend import GeminiRecommender, recommend
 from storage import connect, timestamp, uploads_dir, utc_now
@@ -76,6 +77,30 @@ def day(body, name, label):
         raise ApiError(400, f"{label} YYYY-AA-GG biçiminde olmalı", name) from None
 
 
+def opening_hours_value(body):
+    if "schedule" in body and body["schedule"] is not None:
+        valid = hours.validate_schedule(body["schedule"])
+        if not valid:
+            raise ApiError(400, "Geçerli 7 günlük çalışma saatleri seçin (açılış ve kapanış saati farklı olmalı)", "openingHours")
+        return json.dumps(valid, separators=(",", ":"))
+    raw = body.get("openingHours")
+    if isinstance(raw, dict):
+        valid = hours.validate_schedule(raw)
+        if not valid:
+            raise ApiError(400, "Geçerli 7 günlük çalışma saatleri seçin (açılış ve kapanış saati farklı olmalı)", "openingHours")
+        return json.dumps(valid, separators=(",", ":"))
+    if isinstance(raw, str) and raw.strip().startswith("{"):
+        try:
+            parsed = json.loads(raw)
+        except ValueError:
+            raise ApiError(400, "Geçersiz çalışma saatleri biçimi", "openingHours") from None
+        valid = hours.validate_schedule(parsed)
+        if not valid:
+            raise ApiError(400, "Geçerli 7 günlük çalışma saatleri seçin (açılış ve kapanış saati farklı olmalı)", "openingHours")
+        return json.dumps(valid, separators=(",", ":"))
+    return text(body, "openingHours", "Çalışma saatleri", 100)
+
+
 def business_fields(body):
     category_id = body.get("categoryId")
     try:
@@ -93,7 +118,7 @@ def business_fields(body):
         "description": text(body, "description", "Açıklama", 500),
         "address": text(body, "address", "Adres", 200, required=True),
         "phone": text(body, "phone", "Telefon", 30),
-        "opening_hours": text(body, "openingHours", "Çalışma saatleri", 100),
+        "opening_hours": opening_hours_value(body),
         "latitude": number(body, "latitude", "Enlem", -90, 90),
         "longitude": number(body, "longitude", "Boylam", -180, 180),
         "amenities": json.dumps(list(dict.fromkeys(amenities))),
@@ -422,11 +447,15 @@ def business_extras(business_id):
         if not user or user["id"] != owner_id:
             catalog.record([business_id], "view")
             catalog.record_campaign([c["id"] for c in active_camps], "view")
+    sched = hours.schedule_for(business)
     return json_response({
         "amenities": business.get("amenities", []),
         "amenityLabels": catalog.amenity_labels(business.get("amenities", [])),
         "phone": business.get("phone", ""),
         "openingHours": business.get("openingHours", ""),
+        "scheduleRows": hours.format_schedule_rows(sched) if sched else [],
+        "todayDay": hours.DAYS[hours.now_istanbul().weekday()],
+        "openStatus": hours.open_status(business),
         "campaigns": active_camps,
         "menu": catalog.menu_for(business_id),
         "photos": catalog.photos_for(business_id),
