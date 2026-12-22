@@ -129,6 +129,7 @@
             <nav class="top-nav" aria-label="Ana gezinme">${navLinks(active)}</nav>
             <div class="top-actions">
                 <span class="discovery-demo-label">Örnek veriler</span>
+                <span class="account-notif-slot" data-notif-slot>${window.OnerseneAccount.notificationBell ? window.OnerseneAccount.notificationBell() : ""}</span>
                 <span class="account-top-control" data-account-top-control>${window.OnerseneAccount.topControl()}</span>
                 <button class="icon-button discovery-theme-button" type="button" data-theme-toggle aria-label="${theme() === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}" title="${theme() === "dark" ? "Açık tema" : "Koyu tema"}">${icon(theme() === "dark" ? "sun" : "moon")}</button>
             </div>

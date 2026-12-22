@@ -482,6 +482,160 @@ def ai_recommend():
 
 # ---------- saved campaigns routes ----------
 
+def _ensure_notification_reads(db):
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS notification_reads (
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            item_key TEXT NOT NULL,
+            read_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, item_key)
+        )"""
+    )
+
+
+def _collect_notifications(db, user):
+    _ensure_notification_reads(db)
+    uid = user["id"]
+    read_keys = {
+        row[0]
+        for row in db.execute("SELECT item_key FROM notification_reads WHERE user_id = ?", (uid,))
+    }
+    items = []
+    today = campaign_reminders.today_tr()
+
+    if user["role"] == "business":
+        biz = db.execute("SELECT * FROM businesses WHERE owner_id = ?", (uid,)).fetchone()
+        if biz:
+            if biz["reviewed_at"] and biz["status"] in ("approved", "rejected"):
+                approved = biz["status"] == "approved"
+                key = f"verify:{biz['status']}:{biz['reviewed_at']}"
+                items.append({
+                    "key": key,
+                    "kind": "verification",
+                    "title": "Başvurun onaylandı" if approved else "Başvurun reddedildi",
+                    "body": (
+                        f"{biz['name']} doğrulandı ve keşif ekranında doğrulanmış rozetiyle görünüyor."
+                        if approved
+                        else (f"Red gerekçesi: {biz['status_note']}" if biz["status_note"] else "Bilgilerini güncelleyip tekrar gönderebilirsin.")
+                    ),
+                    "href": "/panel",
+                    "createdAt": biz["reviewed_at"],
+                })
+
+            reviews = db.execute(
+                """SELECT r.id, r.rating, r.comment, r.updated_at, u.display_name
+                   FROM business_reviews AS r JOIN users AS u ON u.id = r.user_id
+                   WHERE r.business_id = ? AND r.user_id != ?
+                   ORDER BY r.updated_at DESC, r.id DESC LIMIT 10""",
+                (biz["id"], uid),
+            ).fetchall()
+            for rev in reviews:
+                snippet = f" — “{rev['comment'][:60]}”" if rev["comment"] else ""
+                items.append({
+                    "key": f"review:{rev['id']}:{rev['updated_at']}",
+                    "kind": "review",
+                    "title": "Yeni yorum geldi",
+                    "body": f"{rev['display_name']} işletmene {rev['rating']}/5 puan verdi{snippet}",
+                    "href": "/panel",
+                    "createdAt": rev["updated_at"],
+                })
+
+            redemptions = db.execute(
+                """SELECT r.id, r.title, r.discount, r.redeemed_at
+                   FROM campaign_redemptions AS r JOIN campaigns AS c ON c.id = r.campaign_id
+                   WHERE c.business_id = ? AND r.redeemed_at IS NOT NULL
+                   ORDER BY r.redeemed_at DESC, r.id DESC LIMIT 10""",
+                (biz["id"],),
+            ).fetchall()
+            for red in redemptions:
+                items.append({
+                    "key": f"coupon:{red['id']}",
+                    "kind": "coupon",
+                    "title": "Kupon kullanıldı",
+                    "body": f"“{red['title']}” kampanyasından bir kupon kasada doğrulandı.",
+                    "href": "/panel",
+                    "createdAt": red["redeemed_at"],
+                })
+
+    if user["role"] != "business":
+        if campaign_reminders.enabled(db, uid):
+            for rem in campaign_reminders.pending(db, uid, today):
+                if rem["ended"]:
+                    title = "Kaydettiğin kupon sona erdi"
+                elif rem["daysLeft"] == 0:
+                    title = "Kaydettiğin kupon bugün bitiyor"
+                elif rem["daysLeft"] == 1:
+                    title = "Kaydettiğin kupon yarın bitiyor"
+                else:
+                    title = f"Kaydettiğin kupon {rem['daysLeft']} gün içinde bitiyor"
+                items.append({
+                    "key": f"reminder:{rem['id']}:{ 'ended' if rem['ended'] else today.isoformat() }",
+                    "kind": "reminder",
+                    "title": title,
+                    "body": f"{rem['business']} · {rem['title']}",
+                    "href": "/campaigns",
+                    "createdAt": f"{today.isoformat()}T09:00:00+00:00",
+                })
+
+        replies = db.execute(
+            """SELECT id, business_id, owner_reply, owner_replied_at
+               FROM business_reviews
+               WHERE user_id = ? AND owner_reply IS NOT NULL AND owner_replied_at IS NOT NULL
+               ORDER BY owner_replied_at DESC, id DESC LIMIT 10""",
+            (uid,),
+        ).fetchall()
+        biz_names = {b["id"]: b["name"] for b in catalog.all_businesses()}
+        for rep in replies:
+            bname = biz_names.get(rep["business_id"], "İşletme")
+            items.append({
+                "key": f"reply:{rep['id']}:{rep['owner_replied_at']}",
+                "kind": "reply",
+                "title": "Yorumuna yanıt geldi",
+                "body": f"{bname}: “{rep['owner_reply'][:70]}”",
+                "href": f"/business-detail?id={rep['business_id']}",
+                "createdAt": rep["owner_replied_at"],
+            })
+
+    items.sort(key=lambda item: item["createdAt"] or "", reverse=True)
+    items = items[:20]
+    for item in items:
+        item["unread"] = item["key"] not in read_keys
+    unread_count = sum(1 for item in items if item["unread"])
+    return {"unreadCount": unread_count, "items": items}
+
+
+@bp.get("/me/notifications")
+def list_my_notifications():
+    user = current_user()
+    with connect() as db:
+        return json_response(_collect_notifications(db, user))
+
+
+@bp.post("/me/notifications/read")
+def mark_my_notifications_read():
+    user = current_user()
+    body = read_body(required=False) or {}
+    requested_keys = body.get("keys")
+    if requested_keys is not None and (
+        not isinstance(requested_keys, list) or not all(isinstance(k, str) and len(k) <= 200 for k in requested_keys)
+    ):
+        raise ApiError(400, "Geçersiz bildirim anahtarları", "keys")
+    now_ts = timestamp(utc_now())
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        current = _collect_notifications(db, user)
+        valid_keys = {item["key"] for item in current["items"]}
+        target_keys = valid_keys if requested_keys is None else (valid_keys & set(requested_keys))
+        for key in target_keys:
+            db.execute(
+                """INSERT INTO notification_reads (user_id, item_key, read_at)
+                   VALUES (?, ?, ?)
+                   ON CONFLICT (user_id, item_key) DO UPDATE SET read_at = excluded.read_at""",
+                (user["id"], key, now_ts),
+            )
+        return json_response(_collect_notifications(db, user))
+
+
 @bp.route("/me/campaign-reminders", methods=["GET", "PUT"])
 def saved_campaign_reminders():
     uid = current_user()["id"]

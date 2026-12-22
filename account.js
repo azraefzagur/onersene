@@ -109,8 +109,141 @@
         };
     }
 
+    const notifState = { items: [], unreadCount: 0, open: false, userId: null, loading: false, version: 0 };
+
+    function notifIconName(kind) {
+        return {
+            verification: "check",
+            review: "star",
+            coupon: "percent",
+            reminder: "hourglass",
+            reply: "sparkles"
+        }[kind] || "bell";
+    }
+
+    function formatNotifDate(iso) {
+        if (!iso || iso.length < 10) return "";
+        const [y, m, d] = iso.slice(0, 10).split("-");
+        return `${d}.${m}.${y}`;
+    }
+
+    function notificationBell() {
+        const user = store.currentUser();
+        if (!user) return "";
+        const count = notifState.unreadCount;
+        const badge = count > 0
+            ? `<span class="notif-badge" data-notif-badge>${count > 9 ? "9+" : count}</span>`
+            : `<span class="notif-badge" data-notif-badge hidden>0</span>`;
+        return `<div class="notif-bell-wrap" data-notif-wrap>
+            <button type="button" class="icon-button notif-bell-btn" data-notif-toggle aria-label="Bildirimler${count ? ` (${count} okunmamış)` : ""}" aria-haspopup="dialog" aria-expanded="${notifState.open}">
+                ${window.OnerseneIcons.icon("bell", { size: 19 })}
+                ${badge}
+            </button>
+            <div class="notif-popover" data-notif-popover role="dialog" aria-label="Bildirimler" ${notifState.open ? "" : "hidden"}>
+                ${renderNotifPopoverInner()}
+            </div>
+        </div>`;
+    }
+
+    function renderNotifPopoverInner() {
+        const items = notifState.items;
+        return `<div class="notif-popover-head">
+                <strong>Bildirimler</strong>
+                ${notifState.unreadCount > 0 ? `<button type="button" class="link-button notif-mark-all" data-notif-read-all>Tümünü okundu işaretle</button>` : ""}
+            </div>
+            ${items.length ? `<ul class="notif-list">${items.map(item => `
+                <li class="notif-item${item.unread ? " is-unread" : ""}">
+                    <a href="${escapeHtml(item.href || "/")}" data-nav data-notif-key="${escapeHtml(item.key)}" class="notif-item-link">
+                        <span class="notif-item-icon is-${escapeHtml(item.kind)}">${window.OnerseneIcons.icon(notifIconName(item.kind), { size: 15 })}</span>
+                        <span class="notif-item-body">
+                            <span class="notif-item-title-row">
+                                <strong>${escapeHtml(item.title)}</strong>
+                                ${item.unread ? `<i class="notif-unread-dot" aria-label="Okunmadı"></i>` : ""}
+                            </span>
+                            <small class="notif-item-text">${escapeHtml(item.body)}</small>
+                            <time class="notif-item-time">${escapeHtml(formatNotifDate(item.createdAt))}</time>
+                        </span>
+                    </a>
+                </li>`).join("")}</ul>`
+                : `<div class="notif-empty">
+                    <span>${window.OnerseneIcons.icon("bell", { size: 20 })}</span>
+                    <p>${notifState.loading ? "Bildirimler yükleniyor…" : "Henüz yeni bildirimin yok."}</p>
+                </div>`}`;
+    }
+
+    function updateNotifDom() {
+        const slot = document.querySelector("[data-notif-slot]");
+        if (!slot) return;
+        const user = store.currentUser();
+        if (!user) {
+            slot.innerHTML = "";
+            return;
+        }
+        if (!slot.querySelector("[data-notif-wrap]")) {
+            slot.innerHTML = notificationBell();
+            return;
+        }
+        const btn = slot.querySelector("[data-notif-toggle]");
+        const badge = slot.querySelector("[data-notif-badge]");
+        const pop = slot.querySelector("[data-notif-popover]");
+        const count = notifState.unreadCount;
+        if (btn) {
+            btn.setAttribute("aria-expanded", String(notifState.open));
+            btn.setAttribute("aria-label", `Bildirimler${count ? ` (${count} okunmamış)` : ""}`);
+        }
+        if (badge) {
+            badge.hidden = count <= 0;
+            badge.textContent = count > 9 ? "9+" : String(count);
+        }
+        if (pop) {
+            pop.hidden = !notifState.open;
+            pop.innerHTML = renderNotifPopoverInner();
+        }
+    }
+
+    async function refreshNotifications() {
+        const user = store.currentUser();
+        if (!user) {
+            notifState.items = [];
+            notifState.unreadCount = 0;
+            notifState.open = false;
+            notifState.userId = null;
+            updateNotifDom();
+            return;
+        }
+        const version = ++notifState.version;
+        notifState.loading = true;
+        notifState.userId = user.id;
+        try {
+            const payload = await store.api("GET", "/api/me/notifications");
+            if (version !== notifState.version || store.currentUser()?.id !== user.id) return;
+            notifState.items = Array.isArray(payload?.items) ? payload.items : [];
+            notifState.unreadCount = Number(payload?.unreadCount || 0);
+        } catch {
+            // Keep existing state quietly if offline or unauthorized.
+        } finally {
+            if (version === notifState.version) {
+                notifState.loading = false;
+                updateNotifDom();
+            }
+        }
+    }
+
+    async function markNotificationsRead(keys = null) {
+        if (!store.currentUser()) return;
+        try {
+            const payload = await store.api("POST", "/api/me/notifications/read", keys ? { keys } : {});
+            notifState.items = Array.isArray(payload?.items) ? payload.items : notifState.items.map(i => ({ ...i, unread: false }));
+            notifState.unreadCount = Number(payload?.unreadCount ?? 0);
+            updateNotifDom();
+        } catch {
+            // Ignore transient network errors when marking read.
+        }
+    }
+
     function topNotices() {
         queueMicrotask(refreshReminders);
+        queueMicrotask(refreshNotifications);
         const notice = store.currentNotice();
         const hint = store.showSignupHint();
         return `<aside class="account-top-notices" aria-label="Hesap bildirimleri" ${notice || hint ? "" : "hidden"}>
@@ -128,6 +261,11 @@
     function syncTopbar() {
         const control = document.querySelector("[data-account-top-control]");
         const user = store.currentUser();
+        if ((user?.id || null) !== notifState.userId) {
+            queueMicrotask(refreshNotifications);
+        } else {
+            updateNotifDom();
+        }
         const link = control?.firstElementChild;
         if (link && (user ? link.getAttribute("aria-label") !== "Profil: " + user.displayName
             : link.classList.contains("account-avatar"))) {
@@ -153,6 +291,37 @@
         if (event.target.closest("[data-dismiss-signup]")) {
             store.dismissSignupHint();
             document.querySelector(".account-top-link")?.focus({ preventScroll: true });
+            return;
+        }
+        if (event.target.closest("[data-notif-toggle]")) {
+            notifState.open = !notifState.open;
+            updateNotifDom();
+            if (notifState.open) refreshNotifications();
+            return;
+        }
+        if (event.target.closest("[data-notif-read-all]")) {
+            markNotificationsRead(null);
+            return;
+        }
+        const notifLink = event.target.closest("[data-notif-key]");
+        if (notifLink) {
+            const key = notifLink.dataset.notifKey;
+            notifState.open = false;
+            updateNotifDom();
+            if (key) markNotificationsRead([key]);
+            return;
+        }
+        if (notifState.open && !event.target.closest("[data-notif-wrap]")) {
+            notifState.open = false;
+            updateNotifDom();
+        }
+    });
+
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && notifState.open) {
+            notifState.open = false;
+            updateNotifDom();
+            document.querySelector("[data-notif-toggle]")?.focus({ preventScroll: true });
         }
     });
 
@@ -1328,5 +1497,5 @@
         });
     }
 
-    window.OnerseneAccount = { authLink, mountDetail, renderProfile, renderAuth, renderResetPassword, renderPrivacy, topControl, topNotices, preferenceChoices };
+    window.OnerseneAccount = { authLink, mountDetail, renderProfile, renderAuth, renderResetPassword, renderPrivacy, topControl, topNotices, notificationBell, refreshNotifications, preferenceChoices };
 })();
