@@ -8,7 +8,7 @@
     function currentMapStyle(themeName) {
         return window.DiscoveryMap?.styleForTheme?.(themeName) || MAP_STYLE;
     }
-    const state = { request: 0, chat: [], location: readLocation(), categories: null, amenities: null, map: null, panelCampaigns: [] };
+    const state = { request: 0, chat: [], location: readLocation(), categories: null, amenities: null, map: null, panelCampaigns: [], panelMenu: [] };
 
     window.addEventListener("onersene:theme", event => {
         if (state.map && typeof state.map.setStyle === "function") {
@@ -350,11 +350,14 @@
         for (const item of menu) (sections[item.section] ||= []).push(item);
         return `<section class="os-detail-block"><h2>Menü</h2>${Object.entries(sections).map(([section, items]) => `
             <h3 class="os-menu-section">${escapeHtml(section)}</h3>
-            <ul class="os-menu-list">${items.map(item => `<li class="os-menu-row${item.imageUrl ? " has-photo" : ""}">
+            <ul class="os-menu-list">${items.map(item => {
+                const soldOut = item.isAvailable === false;
+                return `<li class="os-menu-row${item.imageUrl ? " has-photo" : ""}${soldOut ? " os-menu-item-sold-out" : ""}">
                 ${item.imageUrl ? `<img class="os-menu-detail-thumb" src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.name)}" loading="lazy">` : ""}
-                <span class="os-menu-row-text"><strong>${escapeHtml(item.name)}</strong>${item.description ? `<small>${escapeHtml(item.description)}</small>` : ""}</span>
+                <span class="os-menu-row-text"><strong>${escapeHtml(item.name)}</strong>${soldOut ? ` <span class="os-sold-out-badge">Tükendi</span>` : ""}${item.description ? `<small>${escapeHtml(item.description)}</small>` : ""}</span>
                 <span class="os-price">${formatPrice(item.price)}</span>
-            </li>`).join("")}</ul>`).join("")}
+            </li>`;
+            }).join("")}</ul>`).join("")}
         </section>`;
     }
 
@@ -1216,7 +1219,7 @@
     }
 
     function menuForm(item, sections) {
-        const m = item || { section: "", name: "", description: "", price: "", imageUrl: null };
+        const m = item || { section: "", name: "", description: "", price: "", imageUrl: null, isAvailable: true };
         return `<form data-business-form="menu" class="os-form os-menu-form" ${item ? `data-id="${item.id}"` : ""}>
             <div class="os-section-head">
                 <h2>${item ? "Ürünü düzenle" : "Menüye yeni ürün ekle"}</h2>
@@ -1245,6 +1248,7 @@
                         <label>Açıklama<input name="description" value="${escapeHtml(m.description)}" maxlength="200" placeholder="İçerik, porsiyon veya not…"></label>
                         <label>Fiyat (₺)<input name="price" type="number" min="0" step="0.01" value="${escapeHtml(m.price)}" required placeholder="0.00"></label>
                     </div>
+                    <label class="os-check"><input type="checkbox" name="isAvailable" ${m.isAvailable !== false ? "checked" : ""}> Satışta <small class="os-muted">(işareti kaldırınca “Tükendi” görünür)</small></label>
                     <p class="os-form-error" role="alert" hidden></p>
                     <div class="os-row">
                         <button class="primary-button" type="submit">${item ? "Değişiklikleri kaydet" : "Ürünü ekle"}</button>
@@ -1263,6 +1267,7 @@
             if (request !== state.request) return;
             if (!data) return noBusinessYet("pmenu");
             const menu = data.items;
+            state.panelMenu = menu;
             const sections = [...new Set(menu.map(item => item.section))];
             page(`<header class="os-page-head os-subpanel-head">
                     <div>
@@ -1285,7 +1290,9 @@
                                 <h3 class="os-menu-section">${escapeHtml(section)}</h3>
                                 <span class="os-count-pill os-small">${group.length}</span>
                             </div>
-                            <div class="os-menu-manage-grid">${group.map(item => `<article class="os-menu-manage-card">
+                            <div class="os-menu-manage-grid">${group.map(item => {
+                                const soldOut = item.isAvailable === false;
+                                return `<article class="os-menu-manage-card${soldOut ? " os-menu-item-sold-out" : ""}">
                                 <div class="os-menu-manage-main">
                                     <div class="os-menu-thumb${item.imageUrl ? " has-image" : ""}">
                                         ${item.imageUrl
@@ -1295,12 +1302,14 @@
                                     <div class="os-menu-manage-info">
                                         <div class="os-menu-manage-title-row">
                                             <strong>${escapeHtml(item.name)}</strong>
+                                            ${soldOut ? `<span class="os-sold-out-badge">Tükendi</span>` : ""}
                                             <span class="os-price-pill">${formatPrice(item.price)}</span>
                                         </div>
                                         ${item.description ? `<p>${escapeHtml(item.description)}</p>` : `<p class="os-muted">Açıklama eklenmemiş</p>`}
                                     </div>
                                 </div>
                                 <div class="os-menu-manage-actions">
+                                    <button type="button" class="outline-button os-small" data-toggle-menu="${item.id}" aria-pressed="${soldOut}">${soldOut ? "Satışa al" : "Tükendi"}</button>
                                     <label class="outline-button os-small os-file-button">
                                         <span>${item.imageUrl ? "Görseli değiştir" : "Görsel yükle"}</span>
                                         <input type="file" accept="image/jpeg,image/png,image/webp" data-menu-image="${item.id}" hidden>
@@ -1309,7 +1318,8 @@
                                     <button type="button" class="outline-button os-small" data-edit-menu="${item.id}">Düzenle</button>
                                     <button type="button" class="outline-button os-small os-danger" data-delete-menu="${item.id}">Sil</button>
                                 </div>
-                            </article>`).join("")}</div>
+                            </article>`;
+                            }).join("")}</div>
                         </div>`;
                     }).join("")
                     : `<div class="ui-empty-state ui-empty-compact"><span class="ui-empty-icon">${icon("book", { size: 20 })}</span><strong>Menün henüz boş</strong><p>Yukarıdaki formdan görselli ürün eklediğinde işletme detay sayfasında modern kartlar olarak görünür.</p></div>`}
@@ -1512,6 +1522,22 @@
                 toast("Ürün görseli kaldırıldı.");
                 renderPanelMenu();
             });
+        }
+        if ("toggleMenu" in data) {
+            const item = state.panelMenu.find(entry => entry.id === Number(data.toggleMenu));
+            if (!item) return;
+            const nextAvailable = item.isAvailable === false;
+            target.disabled = true;
+            api(`/api/my/menu/${item.id}`, "PUT", { ...item, isAvailable: nextAvailable })
+                .then(() => {
+                    toast(nextAvailable ? "Ürün tekrar satışta." : "Ürün tükendi olarak işaretlendi.", "success");
+                    renderPanelMenu();
+                })
+                .catch(error => {
+                    target.disabled = false;
+                    toast(error.message, "error");
+                });
+            return;
         }
         if ("deleteMenu" in data) {
             return confirmAndRun("Bu ürün menüden silinsin mi?", async () => {
