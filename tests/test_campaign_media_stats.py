@@ -100,3 +100,11 @@ class CampaignMediaAndStatsTests(BusinessApiCase):
         self.assertEqual(stats["views"], {"last7": 2, "total": 2})
         self.assertGreaterEqual(stats["recommended"]["total"], 1)
         self.assertEqual(stats["recommended"]["last7"], stats["recommended"]["total"])
+
+    def test_campaign_create_form_includes_preview_image_picker(self):
+        source = (Path(__file__).resolve().parent.parent / "business.js").read_text(encoding="utf-8")
+        self.assertIn("data-campaign-form-image", source)
+        self.assertIn("data-campaign-preview", source)
+        self.assertIn("data-clear-campaign-form-image", source)
+        self.assertIn("uploadCampaignImageFile(targetId, selectedFile)", source)
+        self.assertIn("URL.createObjectURL(file)", source)

@@ -1133,28 +1133,59 @@
             <a class="primary-button" href="/panel" data-nav>İşletme bilgilerine git</a></div>`, active);
     }
 
+    let pendingCampaignImageUrl = null;
+
+    function revokePendingCampaignImage() {
+        if (pendingCampaignImageUrl) {
+            URL.revokeObjectURL(pendingCampaignImageUrl);
+            pendingCampaignImageUrl = null;
+        }
+    }
+
     function campaignForm(campaign) {
-        const c = campaign || { title: "", discountText: "", description: "", startsOn: today(), endsOn: "", isActive: true };
-        return `<form data-business-form="campaign" class="os-form" ${campaign ? `data-id="${campaign.id}"` : ""}>
-            <h2>${campaign ? "Kampanyayı düzenle" : "Yeni kampanya"}</h2>
-            <div class="os-grid-2">
-                <label>Başlık<input name="title" value="${escapeHtml(c.title)}" required maxlength="80" placeholder="Örn. Filtre kahvede %20 indirim"></label>
-                <label>İndirim etiketi<input name="discountText" value="${escapeHtml(c.discountText)}" maxlength="30" placeholder="%20, 1+1, 250 TL"></label>
+        revokePendingCampaignImage();
+        const c = campaign || { title: "", discountText: "", description: "", startsOn: today(), endsOn: "", isActive: true, imageUrl: null };
+        const hasImage = Boolean(c.imageUrl);
+        return `<form data-business-form="campaign" class="os-form" ${campaign ? `data-id="${campaign.id}"` : ""} data-existing-image="${escapeHtml(c.imageUrl || "")}">
+            <div class="os-section-head">
+                <h2>${campaign ? "Kampanyayı düzenle" : "Yeni kampanya"}</h2>
+                ${campaign ? `<span class="os-status os-status-planned">Düzenleme modu</span>` : ""}
             </div>
-            <label>Açıklama<textarea name="description" maxlength="500" rows="2" placeholder="Koşullar, saatler…">${escapeHtml(c.description)}</textarea></label>
-            <div class="os-grid-2">
-                <label>Başlangıç<input type="date" name="startsOn" value="${escapeHtml(c.startsOn)}" required></label>
-                <label>Bitiş (isteğe bağlı)<input type="date" name="endsOn" value="${escapeHtml(c.endsOn || "")}"></label>
-            </div>
-            <div class="os-grid-2">
-                <label>Kişi başı sınır<input name="perUserLimit" type="number" min="1" required value="${c.perUserLimit ?? 1}"></label>
-                <label>Toplam sınır<input name="totalLimit" type="number" min="1" placeholder="Sınırsız" value="${c.totalLimit ?? ""}"></label>
-            </div>
-            <label class="os-check"><input type="checkbox" name="isActive" ${c.isActive ? "checked" : ""}> Yayında</label>
-            <p class="os-form-error" role="alert" hidden></p>
-            <div class="os-row">
-                <button class="primary-button" type="submit">${campaign ? "Kaydet" : "Kampanyayı yayınla"}</button>
-                ${campaign ? `<button type="button" class="outline-button" data-cancel-edit>Vazgeç</button>` : ""}
+            <div class="os-menu-form-layout">
+                <div class="os-menu-form-upload">
+                    <div class="os-menu-form-preview${hasImage ? " has-image" : ""}" data-campaign-preview>
+                        ${hasImage
+                            ? `<img src="${escapeHtml(c.imageUrl)}" alt="${escapeHtml(c.title || "Kampanya görseli")}">`
+                            : `<span class="os-menu-placeholder-icon">${icon("percent", { size: 22 })}</span><small>Kampanya görseli</small>`}
+                    </div>
+                    <label class="outline-button os-small os-file-button os-menu-upload-label">
+                        <span data-campaign-pick-label>${hasImage ? "Görseli değiştir" : "Görsel seç"}</span>
+                        <input type="file" accept="image/jpeg,image/png,image/webp" data-campaign-form-image hidden>
+                    </label>
+                    <button type="button" class="outline-button os-small os-danger" data-clear-campaign-form-image ${hasImage ? "" : "hidden"}>Görseli kaldır</button>
+                    <small class="os-muted os-menu-upload-hint">JPEG, PNG, WebP · maks. 2 MB</small>
+                </div>
+                <div class="os-menu-form-fields">
+                    <div class="os-grid-2">
+                        <label>Başlık<input name="title" value="${escapeHtml(c.title)}" required maxlength="80" placeholder="Örn. Filtre kahvede %20 indirim"></label>
+                        <label>İndirim etiketi<input name="discountText" value="${escapeHtml(c.discountText)}" maxlength="30" placeholder="%20, 1+1, 250 TL"></label>
+                    </div>
+                    <label>Açıklama<textarea name="description" maxlength="500" rows="2" placeholder="Koşullar, saatler…">${escapeHtml(c.description)}</textarea></label>
+                    <div class="os-grid-2">
+                        <label>Başlangıç<input type="date" name="startsOn" value="${escapeHtml(c.startsOn)}" required></label>
+                        <label>Bitiş (isteğe bağlı)<input type="date" name="endsOn" value="${escapeHtml(c.endsOn || "")}"></label>
+                    </div>
+                    <div class="os-grid-2">
+                        <label>Kişi başı sınır<input name="perUserLimit" type="number" min="1" required value="${c.perUserLimit ?? 1}"></label>
+                        <label>Toplam sınır<input name="totalLimit" type="number" min="1" placeholder="Sınırsız" value="${c.totalLimit ?? ""}"></label>
+                    </div>
+                    <label class="os-check"><input type="checkbox" name="isActive" ${c.isActive ? "checked" : ""}> Yayında</label>
+                    <p class="os-form-error" role="alert" hidden></p>
+                    <div class="os-row">
+                        <button class="primary-button" type="submit">${campaign ? "Kaydet" : "Kampanyayı yayınla"}</button>
+                        ${campaign ? `<button type="button" class="outline-button" data-cancel-edit>Vazgeç</button>` : ""}
+                    </div>
+                </div>
             </div>
         </form>`;
     }
@@ -1363,8 +1394,27 @@
         },
         async campaign(form) {
             const id = form.dataset.id;
-            await api("/api/my/campaigns" + (id ? "/" + id : ""), id ? "PUT" : "POST", formData(form));
-            toast(id ? "Kampanya güncellendi." : "Kampanya yayınlandı.", "success");
+            const fileInput = form.querySelector("[data-campaign-form-image]");
+            const selectedFile = fileInput?.files?.[0] || null;
+            const removeExisting = form.dataset.removeImage === "1";
+            const saved = await api("/api/my/campaigns" + (id ? "/" + id : ""), id ? "PUT" : "POST", formData(form));
+            const targetId = id || saved?.id;
+            let imageNotice = "";
+            if (targetId && selectedFile) {
+                try {
+                    await uploadCampaignImageFile(targetId, selectedFile);
+                } catch (error) {
+                    imageNotice = ` Görsel yüklenemedi: ${error.message}`;
+                }
+            } else if (id && removeExisting) {
+                try {
+                    await api(`/api/my/campaigns/${id}/image`, "DELETE");
+                } catch (error) {
+                    imageNotice = ` Görsel kaldırılamadı: ${error.message}`;
+                }
+            }
+            revokePendingCampaignImage();
+            toast((id ? "Kampanya güncellendi." : "Kampanya yayınlandı.") + imageNotice, imageNotice ? "error" : "success");
             renderPanelCampaigns();
         },
         async menu(form) {
@@ -1486,6 +1536,23 @@
                     renderPanelCampaigns();
                 })
                 .catch(error => toast(error.message, "error"));
+            return;
+        }
+        if ("clearCampaignFormImage" in data) {
+            const form = target.closest("form[data-business-form=campaign]");
+            if (!form) return;
+            const input = form.querySelector("[data-campaign-form-image]");
+            const preview = form.querySelector("[data-campaign-preview]");
+            const pickLabel = form.querySelector("[data-campaign-pick-label]");
+            revokePendingCampaignImage();
+            if (input) input.value = "";
+            form.dataset.removeImage = form.dataset.existingImage ? "1" : "";
+            if (preview) {
+                preview.classList.remove("has-image");
+                preview.innerHTML = `<span class="os-menu-placeholder-icon">${icon("percent", { size: 22 })}</span><small>Kampanya görseli</small>`;
+            }
+            if (pickLabel) pickLabel.textContent = "Görsel seç";
+            target.hidden = true;
             return;
         }
         if ("deleteCampaignImage" in data) {
@@ -1647,9 +1714,49 @@
         preview.innerHTML = `<img src="${escapeHtml(url)}" alt="Seçilen ürün görseli">`;
     }
 
+    async function uploadCampaignImageFile(id, file) {
+        const response = await fetch(`/api/my/campaigns/${id}/image`, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": file.type, "X-Onersene-Request": "1" },
+            body: file
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(payload?.message || "Görsel yüklenemedi.");
+        return payload;
+    }
+
+    function previewCampaignFormImage(input) {
+        const form = input.closest("form[data-business-form=campaign]");
+        if (!form) return;
+        const preview = form.querySelector("[data-campaign-preview]");
+        const pickLabel = form.querySelector("[data-campaign-pick-label]");
+        const clearBtn = form.querySelector("[data-clear-campaign-form-image]");
+        const file = input.files?.[0];
+        if (!file) return;
+        if (!ALLOWED_PHOTO_TYPES.has(file.type)) {
+            input.value = "";
+            return toast("Yalnızca JPEG, PNG veya WebP görsel seçilebilir.", "error");
+        }
+        if (file.size > MAX_PHOTO_BYTES) {
+            input.value = "";
+            return toast("Görsel en fazla 2 MB olabilir.", "error");
+        }
+        revokePendingCampaignImage();
+        pendingCampaignImageUrl = URL.createObjectURL(file);
+        form.dataset.removeImage = "";
+        if (preview) {
+            preview.classList.add("has-image");
+            preview.innerHTML = `<img src="${escapeHtml(pendingCampaignImageUrl)}" alt="Seçilen kampanya görseli önizlemesi">`;
+        }
+        if (pickLabel) pickLabel.textContent = "Görseli değiştir";
+        if (clearBtn) clearBtn.hidden = false;
+    }
+
     document.addEventListener("change", event => {
         if (event.target.matches("[data-photo-upload]")) uploadPhoto(event.target);
         if (event.target.matches("[data-campaign-image]")) uploadCampaignImage(event.target);
+        if (event.target.matches("[data-campaign-form-image]")) previewCampaignFormImage(event.target);
         if (event.target.matches("[data-menu-image]")) uploadMenuImage(event.target);
         if (event.target.matches("[data-menu-form-photo]")) previewMenuFormPhoto(event.target);
     });
