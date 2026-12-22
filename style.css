@@ -5678,6 +5678,10 @@ h1, h2, h3,
     color: var(--ui-campaign);
 }
 
+.profile-menu-item[hidden] {
+    display: none;
+}
+
 .profile-pane-head {
     margin-bottom: 4px;
 }
@@ -5788,15 +5792,36 @@ h1, h2, h3,
 .profile-saved-card .saved-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 5px;
 }
 
 .profile-saved-card .saved-actions .saved-control {
-    min-height: 32px;
-    padding: 0 11px;
-    font-size: 12.5px;
+    min-height: 31px;
+    padding: 0 9px;
+    font-size: 12px;
     border-radius: 999px;
     white-space: nowrap;
+}
+
+.profile-bottom-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    align-items: start;
+}
+
+.profile-bottom-grid:not(:has(> :not([hidden]))) {
+    display: none;
+}
+
+.profile-bottom-grid > :not([hidden]):only-child {
+    grid-column: 1 / -1;
+}
+
+@media (max-width: 960px) {
+    .profile-bottom-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 /* Dark-mode warmth polish for profile quick recommendation button */
