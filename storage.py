@@ -304,6 +304,9 @@ MIGRATIONS = (
     (16, (
         "ALTER TABLE menu_items ADD COLUMN image_filename TEXT",
     )),
+    (17, (
+        "ALTER TABLE menu_items ADD COLUMN is_available INTEGER NOT NULL DEFAULT 1 CHECK (is_available IN (0, 1))",
+    )),
 )
 
 
