@@ -315,7 +315,7 @@
     }
 
     function renderAuth() {
-        shell(`<main class="content-page account-page"><div class="account-wrap account-auth" data-account-auth>
+        shell(`<main class="content-page account-page account-auth-page"><div class="account-wrap account-auth account-auth-card" data-account-auth>
             <p class="discovery-status">Oturum kontrol ediliyor…</p>
         </div></main>`, "profile");
 
@@ -332,8 +332,11 @@
         }
 
         function showForgotPassword() {
-            panel.innerHTML = `<h1>Şifremi unuttum</h1>
-                <p class="account-info">Hesabına kayıtlı e-posta adresini gir; tek kullanımlık şifre sıfırlama bağlantısı gönderelim.</p>
+            panel.innerHTML = `<div class="account-auth-head">
+                    <span class="discovery-eyebrow">Önersene Hesap</span>
+                    <h1>Şifremi unuttum</h1>
+                    <p class="account-info">Hesabına kayıtlı e-posta adresini gir; tek kullanımlık şifre sıfırlama bağlantısı gönderelim.</p>
+                </div>
                 <form class="account-auth-form" data-forgot-form>
                     ${authField("email", "E-posta", "email", "username", 'maxlength="254"')}
                     <p class="saved-message" data-forgot-error role="alert"></p>
@@ -397,14 +400,17 @@
             const business = role === "business";
             const title = registering ? "Hesap oluştur" : "Giriş yap";
             const heading = business ? (registering ? "İşletme hesabı oluştur" : "İşletme girişi") : title;
-            panel.innerHTML = `<h1>${heading}</h1>
-                <div class="os-segmented" role="group" aria-label="Hesap türü">
+            panel.innerHTML = `<div class="account-auth-head">
+                    <span class="discovery-eyebrow">${business ? "İşletme Paneli" : "Önersene Hesap"}</span>
+                    <h1>${heading}</h1>
+                    <p class="account-info">${business ? "İşletmeni haritaya ekle; kampanya ve menünü yönet." : "Mekânları kaydet, kampanyaları takip et, sana uygun öneriler al."}</p>
+                </div>
+                <div class="os-segmented account-auth-role" role="group" aria-label="Hesap türü">
                     <button type="button" data-auth-role="user" aria-pressed="${!business}">Kullanıcı</button>
                     <button type="button" data-auth-role="business" aria-pressed="${business}">İşletme</button>
                 </div>
-                <p class="account-info">${business ? "İşletmeni haritaya ekle; kampanya ve menünü yönet." : "Mekânları kaydet, kampanyaları takip et, sana uygun öneriler al."}</p>
-                <div class="os-google" data-google-button></div>
-                <div class="saved-actions" role="group" aria-label="Hesap işlemi">
+                <div class="os-google account-auth-google" data-google-button></div>
+                <div class="saved-actions account-auth-modes" role="group" aria-label="Hesap işlemi">
                     <button class="saved-control" type="button" data-auth-mode="login" aria-label="Giriş yap" aria-pressed="${!registering}">Giriş yap</button>
                     <button class="saved-control" type="button" data-auth-mode="register" aria-label="Hesap oluştur" aria-pressed="${registering}">Hesap oluştur</button>
                 </div>
