@@ -634,11 +634,28 @@
         });
     }
 
-    async function deleteAccount(password) {
+    async function deleteAccount(confirmation) {
         if (!user) throw new Error(expiredMessage);
         const session = generation;
-        await request("DELETE", "/api/me", { password }, session);
+        const payload = (confirmation && typeof confirmation === "object") ? confirmation : { password: confirmation };
+        await request("DELETE", "/api/me", payload, session);
         if (session === generation) clearSession("Hesabın ve verilerin silindi", false);
+    }
+
+    async function updateProfile(displayName) {
+        if (!user) throw new Error(expiredMessage);
+        const session = generation;
+        const updated = await request("PATCH", "/api/me/profile", { displayName }, session);
+        if (session === generation && updated) {
+            user = updated;
+            notify("account");
+        }
+        return updated;
+    }
+
+    async function updatePassword(payload) {
+        if (!user) throw new Error(expiredMessage);
+        return request("PUT", "/api/me/password", payload, generation);
     }
 
     function clearLocalData() {
@@ -660,7 +677,7 @@
         currentUser: () => user,
         currentNotice: () => notice,
         exportData: () => request("GET", "/api/me/export", undefined, user ? generation : undefined),
-        deleteAccount, clearLocalData,
+        deleteAccount, updateProfile, updatePassword, clearLocalData,
         api: (method, path, body) => request(method, path, body, user ? generation : undefined),
         showSignupHint: () => !user && hintShown && !hintDismissed,
         dismissSignupHint, recordVisit, getFeedbackPrompt, dismissPrompt, sendFeedback, deleteFeedback,

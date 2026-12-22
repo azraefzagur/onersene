@@ -5831,6 +5831,17 @@ h1, h2, h3,
     border-color: var(--ui-border);
 }
 
+/* ---------- Issue #104: Account Security ---------- */
+/* ---------- Issue #104: Profil hesap düzenleme ve şifre işlemleri ---------- */
+.account-profile-panel .account-auth-form {
+    width: min(100%, 420px);
+}
+
+.account-profile-panel .account-inline-form {
+    padding-top: 12px;
+    border-top: 1px solid var(--ui-border-subtle);
+}
+
 /* ==================== Pro Business Menu Manager & Detail Menu ==================== */
 .os-subpanel-head {
     display: flex;

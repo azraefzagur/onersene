@@ -143,7 +143,9 @@ Durum değiştiren yeni uç noktalar `X-Onersene-Request: 1` başlığını ve g
 | GET | `/api/me/insights` | Evet | İçgörüleri getir |
 | DELETE | `/api/me/insights/reasons/{code}` | Evet | Sebebi unut |
 | GET | `/api/me/export` | Evet | Kişisel verileri JSON olarak indir |
-| DELETE | `/api/me` | Evet | Şifre doğrulamasıyla hesabı sil |
+| PATCH, PUT | `/api/me/profile` | Evet | Görünen adı (`displayName`) güncelle |
+| PUT | `/api/me/password` | Evet | Şifre değiştir veya şifresiz Google hesabına şifre tanımla (diğer oturumları kapatır) |
+| DELETE | `/api/me` | Evet | Şifre doğrulamasıyla (veya şifresiz Google hesaplarında e-posta onayıyla) hesabı sil |
 | POST | `/api/auth/google` | Hayır | Google kimlik belirteciyle giriş veya kayıt (`role`: `user` ya da `business`) |
 | GET | `/api/config`, `/api/amenities`, `/api/campaigns` | Hayır | Google istemci kimliği, fiziki şartlar ve aktif kampanyalar |
 | GET | `/api/businesses/{id}/extras` | Hayır | Fiziki şartlar, çalışma saatleri, kampanyalar ve menü |
@@ -241,7 +243,7 @@ Demo işletme verileri `data/demo.json` dosyasında kurgusaldır. MapLibre, Open
 - **Puana göre sıralama:** Puanlı işletmeler yüksekten düşüğe listelenir; puanı olmayan yeni işletmeler onların altında ayrı bir **"Yeni işletmeler (henüz puanlanmamış)"** grubunda gösterilir.
 - **Öneri asistanı:** Kural tabanlı sıralamada tek sabit nötr değer (`recommend.UNRATED_NEUTRAL_RATING = 3.5`) kullanılır; Gemini'ye ise `puan: null` ve `yeniIsletme: true` bilgisi açıkça iletilir.
 
-E-posta doğrulama yok. Yalnızca Google ile açılan hesaplarda şifre olmadığı için Profil’den hesap silme henüz çalışmaz. Arayüz Türkçedir. Gizlilik metni demo amaçlıdır ve hukuki inceleme gerektirir. ASP.NET Core, SQL Server, Dapper ve JWT bu demonun kurulumunda kullanılmıyor.
+E-posta doğrulama yok. Yalnızca Google ile açılan şifresiz hesaplar Profil → Hesap ve gizlilik bölümünden e-posta onayıyla silinebilir veya hesaba sonradan şifre tanımlanabilir. Arayüz Türkçedir. Gizlilik metni demo amaçlıdır ve hukuki inceleme gerektirir. ASP.NET Core, SQL Server, Dapper ve JWT bu demonun kurulumunda kullanılmıyor.
 
 ## Yol haritası
 
