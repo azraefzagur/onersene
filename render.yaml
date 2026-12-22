@@ -19,5 +19,5 @@ services:
         value: "1"
       - key: GOOGLE_CLIENT_ID
         sync: false
-      - key: ANTHROPIC_API_KEY
+      - key: GEMINI_API_KEY
         sync: false

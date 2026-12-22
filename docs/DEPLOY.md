@@ -11,7 +11,7 @@ docker run -d --name onersene -p 5050:5050 \
   -v onersene_data:/data \
   -e ONERSENE_SECURE_COOKIE=1 \
   -e GOOGLE_CLIENT_ID="YOUR_CLIENT_ID.apps.googleusercontent.com" \
-  -e ANTHROPIC_API_KEY="sk-ant-..." \
+  -e GEMINI_API_KEY="..." \
   onersene
 ```
 
@@ -34,7 +34,7 @@ waitress-serve --host=0.0.0.0 --port=5050 wsgi:app
 
 ## 4. Gizli Ortam Değişkenleri
 - `GOOGLE_CLIENT_ID`
-- `ANTHROPIC_API_KEY`
+- `GEMINI_API_KEY`
 - `ONERSENE_SECURE_COOKIE=1`
 - (İsteğe bağlı) `ONERSENE_SMTP_*` ve `ONERSENE_BASE_URL`
 

@@ -1,7 +1,7 @@
 """Flask Blueprint for administrator moderation, suspension, and audit logs (#48)."""
 
 import math
-from datetime import date, timedelta
+from datetime import timedelta
 
 from flask import Blueprint, request
 
@@ -62,7 +62,7 @@ def log_action(db, admin_id, action, target_type, target_id, reason=""):
 @bp.get("/summary")
 def admin_summary():
     require_admin()
-    today = date.today().isoformat()
+    today = catalog.campaign_day().isoformat()
     week_ago = timestamp(utc_now() - timedelta(days=7))
     with connect() as db:
         total_users, = db.execute("SELECT COUNT(*) FROM users").fetchone()

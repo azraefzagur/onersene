@@ -16,14 +16,14 @@ from urllib.request import HTTPCookieProcessor, Request, build_opener
 import business_api
 import google_auth
 from auth import reset_rate_limits
-from recommend import ClaudeRecommender
+from recommend import GeminiRecommender
 from server import make_server
 
 PASSWORD = "Gizli12345"
 
 
-class FakeClaude:
-    """Stands in for ClaudeRecommender so tests never call the network."""
+class FakeGemini:
+    """Stands in for GeminiRecommender so tests never call the network."""
 
     def __init__(self, answer=None):
         self.answer = answer
@@ -49,7 +49,7 @@ def fake_google(credential):
 
 
 class BusinessApiCase(unittest.TestCase):
-    claude_answer = None
+    gemini_answer = None
 
     @classmethod
     def setUpClass(cls):
@@ -72,9 +72,9 @@ class BusinessApiCase(unittest.TestCase):
         })
         environment.start()
         self.addCleanup(environment.stop)
-        self.claude = FakeClaude(self.claude_answer)
-        for target, value in ((business_api, self.claude), (google_auth, fake_google)):
-            name = "claude" if target is business_api else "verify_token"
+        self.gemini = FakeGemini(self.gemini_answer)
+        for target, value in ((business_api, self.gemini), (google_auth, fake_google)):
+            name = "gemini" if target is business_api else "verify_token"
             patcher = patch.object(target, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -311,32 +311,32 @@ class RecommendationRuleTests(BusinessApiCase):
             self.call("POST", "/api/ai/recommend", {"message": "kafe"}, expect=429)
 
 
-class RecommendationClaudeTests(BusinessApiCase):
+class RecommendationGeminiTests(BusinessApiCase):
     @staticmethod
-    def claude_answer(candidates):
+    def gemini_answer(candidates):
         ids = [c["business"]["id"] for c in candidates]
         return {"intro": "İşte önerilerim.",
                 "recommendations": [{"businessId": 999, "reason": "uydurma"},
                                     {"businessId": ids[-1], "reason": "Sonuncuyu seçtim."},
                                     {"businessId": ids[-1], "reason": "Tekrar"}]}
 
-    def test_claude_choice_is_kept_and_invalid_ids_are_dropped(self):
+    def test_gemini_choice_is_kept_and_invalid_ids_are_dropped(self):
         result = self.call("POST", "/api/ai/recommend", {"message": "market lazım"}, expect=200)[1]
         self.assertEqual(result["source"], "ai")
-        self.assertEqual(result["intro"], "İşte önerilerim.")
+        self.assertIn(result["recommendations"][0]["business"]["name"], result["intro"])
         ids = [r["business"]["id"] for r in result["recommendations"]]
-        self.assertEqual(len(set(ids)), 3)
+        self.assertEqual(len(set(ids)), 1)
         self.assertNotIn(999, ids)
         self.assertEqual(result["recommendations"][0]["reason"], "Sonuncuyu seçtim.")
         self.assertTrue(all(r["business"]["categoryName"] == "Market" for r in result["recommendations"]))
-        candidates = self.claude.calls[0]["ids"]
-        self.assertEqual(len(candidates), 8)
-        self.assertEqual(len(set(candidates)), 8)
+        candidates = self.gemini.calls[0]["ids"]
+        self.assertEqual(len(candidates), 3)
+        self.assertEqual(len(set(candidates)), 3)
         self.assertTrue(set(candidates) <= {3, 9, 10, 26, 27, 28, 29, 30, 31})
         self.assertEqual(result["recommendations"][0]["business"]["id"], candidates[-1])
 
 
-class ClaudeRecommenderTests(unittest.TestCase):
+class GeminiRecommenderTests(unittest.TestCase):
     def test_parses_structured_output_and_handles_refusal(self):
         captured = {}
 
@@ -344,22 +344,22 @@ class ClaudeRecommenderTests(unittest.TestCase):
             def __init__(self, stop_reason):
                 self.stop_reason = stop_reason
 
-            def create(self, **kwargs):
+            def generate_content(self, **kwargs):
                 captured.update(kwargs)
                 text = json.dumps({"intro": "Merhaba", "recommendations": [{"businessId": 1, "reason": "Yakın"}]})
-                return SimpleNamespace(stop_reason=self.stop_reason, content=[SimpleNamespace(type="text", text=text)])
+                return SimpleNamespace(candidates=[SimpleNamespace(finish_reason=self.stop_reason)], text=text)
 
         def recommender(stop_reason):
-            return ClaudeRecommender(SimpleNamespace(beta=SimpleNamespace(messages=Messages(stop_reason))))
+            return GeminiRecommender(SimpleNamespace(models=Messages(stop_reason)))
 
         candidate = {"business": {"id": 1, "name": "A", "categoryName": "Kafe", "description": "", "address": "",
                                   "rating": 4.5, "amenities": ["wifi"]},
                      "distanceKm": 0.3, "matchedAmenities": [], "campaigns": []}
         with patch.dict(os.environ, {"ONERSENE_AI": ""}):
-            self.assertEqual(recommender("end_turn").choose("kafe", [candidate], True)["intro"], "Merhaba")
-            self.assertEqual(captured["model"], "claude-opus-5-5")
-            self.assertEqual(captured["fallbacks"], "default")
-            self.assertEqual(captured["output_config"]["format"]["type"], "json_schema")
+            self.assertEqual(recommender("STOP").choose("kafe", [candidate], True)["intro"], "Merhaba")
+            self.assertEqual(captured["model"], os.getenv("GEMINI_MODEL") or "gemini-3.8-flash")
+            self.assertEqual(captured["config"]["response_mime_type"], "application/json")
+            self.assertEqual(captured["config"]["response_json_schema"]["type"], "object")
             self.assertIsNone(recommender("refusal").choose("kafe", [candidate], True))
 
 

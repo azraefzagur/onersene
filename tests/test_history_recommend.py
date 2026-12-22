@@ -9,7 +9,7 @@ class HistoryRecommendationTests(BusinessApiCase):
         return self.call("POST", "/api/ai/recommend", {"message": message, **location},
                          client=client, expect=200)[1]
 
-    def test_hidden_business_is_completely_excluded_including_from_claude(self):
+    def test_hidden_business_is_completely_excluded_including_from_gemini(self):
         user = self.register("gizle@example.com")
         # Market 10 (Durak Market) is normally #1 near (39.9209, 32.8402).
         before = self.ask("market", client=user, latitude=39.9209, longitude=32.8402)

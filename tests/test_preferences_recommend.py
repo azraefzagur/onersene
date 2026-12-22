@@ -97,7 +97,7 @@ class PreferencesRecommendationTests(BusinessApiCase):
         self.assertEqual(catalog.price_level_from_prices([400, 500]), "high")
         self.assertIsNone(catalog.price_level_from_prices([]))
 
-    def test_diet_preference_boosts_food_businesses_and_claude_prompt_includes_preferences(self):
+    def test_diet_preference_boosts_food_businesses_and_gemini_prompt_includes_preferences(self):
         owner_plain = self.register("plain_rest@example.com", role="business")
         owner_vegan = self.register("vegan_rest@example.com", role="business")
         plain = self.create_business(
@@ -119,20 +119,20 @@ class PreferencesRecommendationTests(BusinessApiCase):
         self.assertIn("vegan seçenek tercihine uygun", res["recommendations"][0]["reason"].lower())
         self.assertNotEqual(ids[0], plain["id"])
 
-        # Verify Claude system prompt includes preferences line.
+        # Verify Gemini system prompt includes preferences line.
         captured = {}
 
         class Messages:
-            def create(self, **kwargs):
+            def generate_content(self, **kwargs):
                 captured.update(kwargs)
                 text = json.dumps({"intro": "Merhaba", "recommendations": [{"businessId": 1, "reason": "Uygun"}]})
-                return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="text", text=text)])
+                return SimpleNamespace(candidates=[SimpleNamespace(finish_reason="STOP")], text=text)
 
-        recommender = recommend.ClaudeRecommender(SimpleNamespace(beta=SimpleNamespace(messages=Messages())))
+        recommender = recommend.GeminiRecommender(SimpleNamespace(models=Messages()))
         candidate = {"business": {"id": 1, "name": "A", "categoryName": "Kafe", "description": "", "address": "",
                                   "rating": 4.5, "amenities": ["quiet", "vegan_options"]},
                      "distanceKm": 0.2, "matchedAmenities": [], "campaigns": []}
         with patch.dict(os.environ, {"ONERSENE_AI": ""}):
             recommender.choose("kafe", [candidate], True,
                                preferences={"budget": "low", "ambience": "quiet", "diet": ["vegan"]})
-        self.assertIn("Kullanıcı tercihleri: bütçe düşük, sessiz ortam, vegan.", captured["system"])
+        self.assertIn("Kullanıcı tercihleri: bütçe düşük, sessiz ortam, vegan.", captured["config"]["system_instruction"])

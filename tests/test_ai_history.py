@@ -5,7 +5,7 @@ import os
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from recommend import ClaudeRecommender, MAX_HISTORY_TURNS
+from recommend import GeminiRecommender, MAX_HISTORY_TURNS
 from test_business_api import BusinessApiCase
 
 
@@ -71,16 +71,16 @@ class ConversationHistoryTests(BusinessApiCase):
         self.assertEqual(self.ask("eczane", history="not-a-list")["category"]["name"], "Eczane")
         self.assertEqual(self.ask("eczane", history=[None, 123, {"message": ""}])["category"]["name"], "Eczane")
 
-    def test_claude_receives_truncated_history(self):
+    def test_gemini_receives_truncated_history(self):
         captured = {}
 
         class Messages:
-            def create(self, **kwargs):
+            def generate_content(self, **kwargs):
                 captured.update(kwargs)
                 text = json.dumps({"intro": "Devam edelim", "recommendations": [{"businessId": 1, "reason": "Uygun"}]})
-                return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="text", text=text)])
+                return SimpleNamespace(candidates=[SimpleNamespace(finish_reason="STOP")], text=text)
 
-        recommender = ClaudeRecommender(SimpleNamespace(beta=SimpleNamespace(messages=Messages())))
+        recommender = GeminiRecommender(SimpleNamespace(models=Messages()))
         candidate = {"business": {"id": 1, "name": "A", "categoryName": "Kafe", "description": "", "address": "",
                                   "rating": 4.5, "amenities": ["wifi"]},
                      "distanceKm": 0.3, "matchedAmenities": [], "campaigns": []}
@@ -88,6 +88,6 @@ class ConversationHistoryTests(BusinessApiCase):
         with patch.dict(os.environ, {"ONERSENE_AI": ""}):
             out = recommender.choose("Daha yakın?", [candidate], True, history=history)
         self.assertEqual(out["intro"], "Devam edelim")
-        sent = json.loads(captured["messages"][0]["content"])
+        sent = json.loads(captured["contents"])
         self.assertEqual(len(sent["konusmaGecmisi"]), 3)
         self.assertLessEqual(len(sent["konusmaGecmisi"]), MAX_HISTORY_TURNS)
