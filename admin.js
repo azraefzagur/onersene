@@ -21,7 +21,7 @@
         return String(value || "").toLocaleLowerCase("tr-TR").trim();
     }
 
-    const SEARCHABLE_TABS = new Set(["applications", "businesses", "campaigns", "users"]);
+    const SEARCHABLE_TABS = new Set(["applications", "businesses", "campaigns", "users", "actions"]);
     const ADMIN_TABS = [
         ["summary", "dashboard", "Özet"],
         ["applications", "hourglass", "Başvurular"],
@@ -59,6 +59,7 @@
         let activeTab = "summary";
         let cachedItems = [];
         let searchQuery = "";
+        let actionTypeFilter = "all";
 
         shell(`<main class="content-page os-page admin-page"><div class="os-wrap admin-wrap" data-admin-root>
             <header class="admin-header">
@@ -75,11 +76,20 @@
                 </div>
                 <div class="admin-search-bar" data-admin-search-wrap hidden>
                     ${icon("search", { size: 16 })}
-                    <input type="search" data-admin-search aria-label="Listede ara" placeholder="Ad, e-posta veya adres ara…">
+                    <input type="search" data-admin-search aria-label="Listede ara" placeholder="Ad, e-posta, adres veya gerekçe ara…">
+                    <select class="admin-action-filter" data-admin-action-filter aria-label="Hedef türüne göre filtrele" hidden>
+                        <option value="all">Tüm işlemler</option>
+                        <option value="business">İşletme</option>
+                        <option value="campaign">Kampanya</option>
+                        <option value="user">Kullanıcı</option>
+                    </select>
                 </div>
             </div>
             <p class="saved-message" data-admin-error role="alert"></p>
             <section class="admin-view" data-admin-view><p class="os-muted">Yükleniyor…</p></section>
+            <dialog class="admin-reason-dialog admin-preview-dialog" data-admin-preview-dialog aria-labelledby="admin-preview-title">
+                <div class="admin-preview-body" data-admin-preview-body></div>
+            </dialog>
             <dialog class="admin-reason-dialog" data-admin-reason-dialog aria-labelledby="admin-reason-title">
                 <form method="dialog" class="admin-reason-form" data-admin-reason-form>
                     <h2 id="admin-reason-title" data-admin-reason-title>İşlem gerekçesi</h2>
@@ -100,6 +110,9 @@
         const errorBox = root.querySelector("[data-admin-error]");
         const searchWrap = root.querySelector("[data-admin-search-wrap]");
         const searchInput = root.querySelector("[data-admin-search]");
+        const actionFilter = root.querySelector("[data-admin-action-filter]");
+        const previewDialog = root.querySelector("[data-admin-preview-dialog]");
+        const previewBody = root.querySelector("[data-admin-preview-body]");
         const dialog = root.querySelector("[data-admin-reason-dialog]");
         const reasonForm = root.querySelector("[data-admin-reason-form]");
         const reasonTitle = root.querySelector("[data-admin-reason-title]");
@@ -149,14 +162,58 @@
 
         function filterItems(items) {
             const q = normalizeSearch(searchQuery);
-            if (!q) return items;
             return items.filter(item => {
+                if (activeTab === "actions" && actionTypeFilter !== "all" && item.targetType !== actionTypeFilter) {
+                    return false;
+                }
+                if (!q) return true;
                 const haystack = normalizeSearch([
                     item.name, item.title, item.displayName, item.email,
-                    item.ownerEmail, item.businessName, item.address, item.role
+                    item.ownerEmail, item.businessName, item.address, item.role,
+                    item.action, item.targetType, item.adminEmail, item.reason
                 ].filter(Boolean).join(" "));
                 return haystack.includes(q);
             });
+        }
+
+        function closePreviewDialog() {
+            if (typeof previewDialog.close === "function" && previewDialog.open) previewDialog.close();
+            else previewDialog.removeAttribute("open");
+        }
+
+        function openPreviewDialog(b) {
+            const hasCoords = Number.isFinite(b.latitude) && Number.isFinite(b.longitude);
+            const mapUrl = hasCoords
+                ? `https://www.google.com/maps?q=${encodeURIComponent(`${b.latitude},${b.longitude}`)}`
+                : "";
+            previewBody.innerHTML = `
+                <div class="admin-preview-head">
+                    <div>
+                        <span class="discovery-eyebrow">${escapeHtml(b.categoryName || "Başvuru")}</span>
+                        <h2 id="admin-preview-title">${escapeHtml(b.name)}</h2>
+                    </div>
+                    <button type="button" class="outline-button os-small" data-admin-preview-close aria-label="Önizlemeyi kapat">Kapat</button>
+                </div>
+                <div class="admin-preview-media">
+                    ${b.coverPhoto
+                        ? `<img src="${escapeHtml(b.coverPhoto)}" alt="${escapeHtml(b.name)} kapak fotoğrafı">`
+                        : `<div class="admin-preview-no-photo">Fotoğraf yüklenmemiş</div>`}
+                </div>
+                <dl class="admin-preview-meta">
+                    <div><dt>İşletme sahibi</dt><dd>${escapeHtml(b.ownerName || "—")} · ${escapeHtml(b.ownerEmail)}</dd></div>
+                    <div><dt>Telefon</dt><dd>${b.phone ? `<a href="tel:${escapeHtml(b.phone.replace(/\s/g, ""))}">${escapeHtml(b.phone)}</a>` : "Belirtilmemiş"}</dd></div>
+                    <div><dt>Adres</dt><dd>${escapeHtml(b.address)}</dd></div>
+                    ${b.openingHours ? `<div><dt>Çalışma saatleri</dt><dd>${escapeHtml(b.openingHours)}</dd></div>` : ""}
+                    ${b.description ? `<div><dt>Açıklama</dt><dd>${escapeHtml(b.description)}</dd></div>` : ""}
+                    ${hasCoords ? `<div><dt>Konum</dt><dd>${escapeHtml(b.latitude.toFixed(5))}, ${escapeHtml(b.longitude.toFixed(5))} · <a class="os-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">Haritada aç</a></dd></div>` : ""}
+                </dl>
+                ${b.duplicateWarning ? `<span class="admin-warning-chip">${icon("hourglass", { size: 13 })} Benzer yakın işletme: ${escapeHtml((b.duplicateMatches || []).join(", "))}</span>` : ""}
+                <div class="admin-preview-actions">
+                    <button type="button" class="primary-button os-small" data-admin-action="approve-business" data-id="${b.id}" data-close-preview="1">Onayla</button>
+                    <button type="button" class="outline-button os-small os-danger" data-admin-action="reject-business" data-id="${b.id}" data-close-preview="1">Reddet</button>
+                </div>`;
+            if (typeof previewDialog.showModal === "function") previewDialog.showModal();
+            else previewDialog.setAttribute("open", "");
         }
 
         function emptyState(iconName, title, text) {
@@ -167,20 +224,36 @@
             const items = filterItems(cachedItems);
             if (activeTab === "applications") {
                 view.innerHTML = items.length ? `<div class="admin-panel-card"><ul class="admin-list">${items.map(b => `<li class="admin-list-item">
-                    <div class="admin-item-main">
-                        <div class="admin-item-title-row">
-                            <strong>${escapeHtml(b.name)}</strong>
-                            <span class="os-status os-status-planned">Onay bekliyor</span>
+                    <div class="admin-app-row-info">
+                        ${b.coverPhoto ? `<img class="os-campaign-thumb" src="${escapeHtml(b.coverPhoto)}" alt="${escapeHtml(b.name)}" loading="lazy">` : ""}
+                        <div class="admin-item-main">
+                            <div class="admin-item-title-row">
+                                <strong>${escapeHtml(b.name)}</strong>
+                                <span class="os-status os-status-planned">Onay bekliyor</span>
+                            </div>
+                            <small class="admin-item-meta">${escapeHtml(b.ownerEmail)} · ${escapeHtml(b.phone || "Telefon yok")} · ${escapeHtml(b.address)}</small>
+                            ${b.statusNote ? `<p class="admin-item-note">${escapeHtml(b.statusNote)}</p>` : ""}
+                            ${b.duplicateWarning ? `<span class="admin-warning-chip">${icon("hourglass", { size: 13 })} Benzer yakın işletme: ${escapeHtml((b.duplicateMatches || []).join(", "))}</span>` : ""}
                         </div>
-                        <small class="admin-item-meta">${escapeHtml(b.ownerEmail)} · ${escapeHtml(b.phone || "Telefon yok")} · ${escapeHtml(b.address)}</small>
-                        ${b.statusNote ? `<p class="admin-item-note">${escapeHtml(b.statusNote)}</p>` : ""}
-                        ${b.duplicateWarning ? `<span class="admin-warning-chip">${icon("hourglass", { size: 13 })} Benzer yakın işletme: ${escapeHtml((b.duplicateMatches || []).join(", "))}</span>` : ""}
                     </div>
                     <div class="admin-item-actions">
+                        <button type="button" class="outline-button os-small" data-admin-preview="${b.id}">Önizle</button>
                         <button type="button" class="primary-button os-small" data-admin-action="approve-business" data-id="${b.id}">Onayla</button>
                         <button type="button" class="outline-button os-small os-danger" data-admin-action="reject-business" data-id="${b.id}">Reddet</button>
                     </div></li>`).join("")}</ul></div>`
                     : emptyState("hourglass", searchQuery ? "Sonuç bulunamadı" : "Onay bekleyen başvuru yok", searchQuery ? "Farklı bir arama kelimesi deneyin." : "Yeni işletme doğrulama başvuruları burada listelenir.");
+            } else if (activeTab === "actions") {
+                view.innerHTML = items.length ? `<div class="admin-panel-card"><ul class="admin-list">${items.map(a => `<li class="admin-list-item">
+                    <div class="admin-item-main">
+                        <div class="admin-item-title-row">
+                            <strong>${escapeHtml(a.action)}</strong>
+                            <span class="os-count-pill os-small">${escapeHtml(a.targetType)} #${a.targetId}</span>
+                        </div>
+                        <small class="admin-item-meta">${escapeHtml(a.adminEmail)}</small>
+                        ${a.reason ? `<p class="admin-item-note">${escapeHtml(a.reason)}</p>` : ""}
+                    </div>
+                    <small class="admin-item-time">${escapeHtml(a.createdAt.slice(0, 19).replace("T", " "))}</small></li>`).join("")}</ul></div>`
+                    : emptyState("clock", searchQuery || actionTypeFilter !== "all" ? "Filtreyle eşleşen kayıt yok" : "Henüz işlem kaydı yok", searchQuery || actionTypeFilter !== "all" ? "Arama terimini veya hedef türü filtresini değiştirin." : "Yönetici işlemleri burada kronolojik olarak tutulur.");
             } else if (activeTab === "businesses") {
                 view.innerHTML = items.length ? `<div class="admin-panel-card"><ul class="admin-list">${items.map(b => `<li class="admin-list-item">
                     <div class="admin-item-main">
@@ -240,6 +313,7 @@
             errorBox.textContent = "";
             view.innerHTML = '<div class="admin-panel-card"><p class="os-muted">Yükleniyor…</p></div>';
             searchWrap.hidden = !SEARCHABLE_TABS.has(activeTab);
+            actionFilter.hidden = activeTab !== "actions";
             for (const btn of root.querySelectorAll("[data-admin-tab]")) {
                 btn.setAttribute("aria-pressed", String(btn.dataset.adminTab === activeTab));
             }
@@ -280,19 +354,6 @@
                             <button type="button" class="admin-quick-btn" data-admin-jump="users"><span>${icon("user")}</span>Kullanıcıları yönet</button>
                         </div>
                     </section>`;
-                } else if (activeTab === "actions") {
-                    const items = await api("/api/admin/actions");
-                    view.innerHTML = items.length ? `<div class="admin-panel-card"><ul class="admin-list">${items.map(a => `<li class="admin-list-item">
-                        <div class="admin-item-main">
-                            <div class="admin-item-title-row">
-                                <strong>${escapeHtml(a.action)}</strong>
-                                <span class="os-count-pill os-small">${escapeHtml(a.targetType)} #${a.targetId}</span>
-                            </div>
-                            <small class="admin-item-meta">${escapeHtml(a.adminEmail)}</small>
-                            ${a.reason ? `<p class="admin-item-note">${escapeHtml(a.reason)}</p>` : ""}
-                        </div>
-                        <small class="admin-item-time">${escapeHtml(a.createdAt.slice(0, 19).replace("T", " "))}</small></li>`).join("")}</ul></div>`
-                        : emptyState("clock", "Henüz işlem kaydı yok", "Yönetici işlemleri burada kronolojik olarak tutulur.");
                 } else {
                     cachedItems = await api(`/api/admin/${activeTab}`);
                     renderCurrentList();
@@ -307,18 +368,38 @@
             if (SEARCHABLE_TABS.has(activeTab)) renderCurrentList();
         });
 
+        actionFilter.addEventListener("change", () => {
+            actionTypeFilter = actionFilter.value;
+            if (activeTab === "actions") renderCurrentList();
+        });
+
+        previewDialog.addEventListener("click", event => {
+            if (event.target === previewDialog || event.target.closest("[data-admin-preview-close]")) {
+                closePreviewDialog();
+            }
+        });
+
         root.addEventListener("click", async event => {
             const tab = event.target.closest("[data-admin-tab], [data-admin-jump]");
             if (tab) {
                 activeTab = tab.dataset.adminTab || tab.dataset.adminJump;
                 searchQuery = "";
                 searchInput.value = "";
+                actionTypeFilter = "all";
+                actionFilter.value = "all";
                 return loadTab();
+            }
+            const previewBtn = event.target.closest("[data-admin-preview]");
+            if (previewBtn) {
+                const app = cachedItems.find(item => String(item.id) === String(previewBtn.dataset.adminPreview));
+                if (app) openPreviewDialog(app);
+                return;
             }
             const btn = event.target.closest("[data-admin-action]");
             if (!btn) return;
             const action = btn.dataset.adminAction;
             const id = btn.dataset.id;
+            if (btn.dataset.closePreview === "1") closePreviewDialog();
             const reasonTitles = {
                 "remove-business": "İşletmeyi yayından kaldırma gerekçesi",
                 "remove-campaign": "Kampanyayı kaldırma gerekçesi",

@@ -7133,6 +7133,105 @@ h1, h2, h3,
     }
 }
 
+/* ==================== Admin Preview Modal & Action Filter ==================== */
+.admin-action-filter {
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid var(--ui-border);
+    background: var(--ui-surface);
+    color: var(--ui-text);
+    padding: 0 10px;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+}
+
+.admin-app-row-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.admin-preview-dialog {
+    width: min(560px, calc(100vw - 32px));
+    padding: 0;
+    border: 1px solid var(--ui-border);
+    border-radius: 20px;
+    background: var(--ui-surface);
+    color: var(--ui-text);
+    box-shadow: var(--ui-shadow-md);
+}
+
+.admin-preview-body {
+    padding: 22px;
+    display: grid;
+    gap: 16px;
+}
+
+.admin-preview-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.admin-preview-head h2 {
+    margin: 2px 0 0;
+}
+
+.admin-preview-media {
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid var(--ui-border);
+    background: var(--ui-surface-2);
+    aspect-ratio: 16 / 9;
+    display: grid;
+    place-items: center;
+}
+
+.admin-preview-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.admin-preview-no-photo {
+    color: var(--ui-text-muted);
+    font-size: 0.9rem;
+}
+
+.admin-preview-meta {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+}
+
+.admin-preview-meta div {
+    display: grid;
+    gap: 2px;
+}
+
+.admin-preview-meta dt {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--ui-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.admin-preview-meta dd {
+    margin: 0;
+    font-size: 0.94rem;
+    color: var(--ui-text);
+}
+
+.admin-preview-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
 /* ---------- Issue #83: İşletme doğrulama rozeti ve panel banner ---------- */
 .os-verification-banner {
     display: flex;
