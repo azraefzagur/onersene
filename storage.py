@@ -301,6 +301,9 @@ MIGRATIONS = (
         "ALTER TABLE business_reviews ADD COLUMN owner_reply TEXT",
         "ALTER TABLE business_reviews ADD COLUMN owner_replied_at TEXT",
     )),
+    (16, (
+        "ALTER TABLE menu_items ADD COLUMN image_filename TEXT",
+    )),
 )
 
 

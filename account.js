@@ -886,11 +886,13 @@
                                 </section>
                             </div>
                         </div>
-                        <section class="profile-card" data-coupon-history hidden></section>
-                        <section class="profile-card" data-campaign-section hidden>
-                            <h2>Geçerli kayıtlı kampanyalar</h2>
-                            <div class="os-campaign-grid" data-profile-campaigns aria-live="polite"></div>
-                        </section>`)}
+                        <div class="profile-bottom-grid">
+                            <section class="profile-card" data-coupon-history hidden></section>
+                            <section class="profile-card" data-campaign-section hidden>
+                                <h2>Geçerli kayıtlı kampanyalar</h2>
+                                <div class="os-campaign-grid" data-profile-campaigns aria-live="polite"></div>
+                            </section>
+                        </div>`)}
                     ${pane("history", `<div class="profile-history" data-profile-history></div>`)}
                     ${pane("preferences", `<div data-profile-preferences-wrap></div>
                         <section class="profile-card insights-panel" data-insights-profile aria-label="Önersene seni nasıl tanıyor?"></section>`)}

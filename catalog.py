@@ -127,6 +127,8 @@ def campaign_from_row(row):
 
 
 def menu_from_row(row):
+    keys = row.keys()
+    image_filename = row["image_filename"] if "image_filename" in keys else None
     return {
         "id": row["id"],
         "businessId": row["business_id"],
@@ -134,6 +136,7 @@ def menu_from_row(row):
         "name": row["name"],
         "description": row["description"],
         "price": row["price"],
+        "imageUrl": f"/uploads/{image_filename}" if image_filename else None,
     }
 
 
@@ -317,7 +320,8 @@ def menu_for(business_id):
     if not is_owned(business_id):
         return [
             {"id": -index, "businessId": item["businessId"], "section": item["section"],
-             "name": item["name"], "description": item["description"], "price": item["price"]}
+             "name": item["name"], "description": item["description"], "price": item["price"],
+             "imageUrl": None}
             for index, item in enumerate(DEMO.get("menuItems", []), start=1)
             if item["businessId"] == business_id
         ]
