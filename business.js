@@ -884,6 +884,69 @@
             </section>`;
     }
 
+    function shortDayLabel(iso) {
+        if (!iso || iso.length < 10) return "";
+        const months = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+        const month = Number(iso.slice(5, 7));
+        const day = Number(iso.slice(8, 10));
+        return `${day} ${months[month - 1] || ""}`.trim();
+    }
+
+    function trendChartHtml(views, recommended) {
+        const vDaily = Array.isArray(views?.daily) ? views.daily : [];
+        const rDaily = Array.isArray(recommended?.daily) ? recommended.daily : [];
+        const count = Math.max(vDaily.length, rDaily.length);
+        if (!count) return "";
+        const days = Array.from({ length: count }, (_, i) => vDaily[i]?.day || rDaily[i]?.day || "");
+        const vVals = Array.from({ length: count }, (_, i) => Number(vDaily[i]?.count || 0));
+        const rVals = Array.from({ length: count }, (_, i) => Number(rDaily[i]?.count || 0));
+        const maxVal = Math.max(1, ...vVals, ...rVals);
+        const niceMax = maxVal <= 4 ? maxVal : Math.ceil(maxVal / 2) * 2;
+        const w = 560, h = 172, padL = 34, padR = 16, padT = 18, padB = 30;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+        const xAt = i => count === 1 ? padL + plotW / 2 : padL + (i / (count - 1)) * plotW;
+        const yAt = v => padT + plotH - (v / niceMax) * plotH;
+        const linePath = vals => vals.map((v, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`).join(" ");
+        const areaPath = vals => `${linePath(vals)} L${xAt(count - 1).toFixed(1)},${(padT + plotH).toFixed(1)} L${xAt(0).toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
+        const gridTicks = [0, niceMax / 2, niceMax].filter((t, i, arr) => arr.indexOf(t) === i);
+        const total = vVals.reduce((a, b) => a + b, 0) + rVals.reduce((a, b) => a + b, 0);
+        return `<section class="panel os-section os-pro-card os-trend-section" data-trend-chart aria-label="Son 7 gün trend grafiği">
+            <div class="os-section-head os-trend-head">
+                <div>
+                    <h2>Son 7 gün trendi</h2>
+                    <p class="os-muted">${total ? "Günlük görüntülenme ve öneri asistanı performansı." : "Henüz hareket yok; ziyaretler ve öneriler geldikçe grafik burada oluşur."}</p>
+                </div>
+                <div class="os-trend-legend">
+                    <span class="os-trend-legend-item"><i class="os-legend-dot is-views"></i>Görüntülenme <strong>${escapeHtml(views?.last7 ?? 0)}</strong></span>
+                    <span class="os-trend-legend-item"><i class="os-legend-dot is-recs"></i>Öneri asistanı <strong>${escapeHtml(recommended?.last7 ?? 0)}</strong></span>
+                </div>
+            </div>
+            <div class="os-trend-chart-wrap">
+                <svg class="os-trend-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Son 7 günlük görüntülenme ve öneri grafiği">
+                    <defs>
+                        <linearGradient id="os-views-area" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" class="os-area-stop-top"></stop>
+                            <stop offset="100%" class="os-area-stop-bottom"></stop>
+                        </linearGradient>
+                    </defs>
+                    ${gridTicks.map(tick => {
+                        const y = yAt(tick).toFixed(1);
+                        const label = Number.isInteger(tick) ? tick : tick.toFixed(1);
+                        return `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" class="os-trend-grid" />
+                            <text x="${padL - 8}" y="${Number(y) + 4}" text-anchor="end" class="os-trend-axis-label">${escapeHtml(label)}</text>`;
+                    }).join("")}
+                    <path d="${areaPath(vVals)}" fill="url(#os-views-area)" />
+                    <path d="${linePath(vVals)}" class="os-trend-line is-views" />
+                    <path d="${linePath(rVals)}" class="os-trend-line is-recs" />
+                    ${vVals.map((v, i) => `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="3.5" class="os-trend-dot is-views"><title>${escapeHtml(shortDayLabel(days[i]))}: ${v} görüntülenme</title></circle>`).join("")}
+                    ${rVals.map((v, i) => `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="3.5" class="os-trend-dot is-recs"><title>${escapeHtml(shortDayLabel(days[i]))}: ${v} öneri</title></circle>`).join("")}
+                    ${days.map((day, i) => `<text x="${xAt(i).toFixed(1)}" y="${h - 8}" text-anchor="middle" class="os-trend-axis-label">${escapeHtml(shortDayLabel(day))}</text>`).join("")}
+                </svg>
+            </div>
+        </section>`;
+    }
+
     function dashboardHtml(d) {
         const b = d.business;
         const done = d.checklist.filter(item => item.done).length;
@@ -919,6 +982,7 @@
                 ${statTile("Menüdeki ürün", d.menuCount, d.menuCount ? "Detay sayfanda görünüyor" : "Menü boş", "", "book")}
             </section>
             <p class="os-muted os-stats-caption">Görüntülenme ve öneri sayıları son 7 günü kapsar.</p>
+            ${trendChartHtml(d.views, d.recommended)}
             <div class="os-dash-grid">
                 <section class="panel os-section os-pro-card">
                     <div class="os-section-head"><h2>Yayındaki kampanyalar</h2><a href="/panel/campaigns" data-nav class="os-link">Tümü</a></div>
