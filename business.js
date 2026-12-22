@@ -818,8 +818,9 @@
     }
 
     // note güvenilir HTML'dir (sayılar, sabit metin ve simgeler); kullanıcı verisi buraya girmez.
-    function statTile(label, value, note, help = "") {
-        return `<div class="os-stat" title="${escapeHtml(help)}">
+    function statTile(label, value, note, help = "", iconName = "") {
+        return `<div class="os-stat os-stat-pro" title="${escapeHtml(help)}">
+            ${iconName ? `<span class="os-stat-icon">${icon(iconName, { size: 17 })}</span>` : ""}
             <span class="os-stat-label">${escapeHtml(label)}</span>
             <strong class="os-stat-value">${escapeHtml(value)}</strong>
             <span class="os-stat-note">${note}</span>
@@ -864,15 +865,19 @@
                 canSubmit: true
             }
         }[status] || { label: status, cls: "", note: "", canSubmit: false };
-        return `<section class="panel os-section os-verification-banner" data-verification-status="${escapeHtml(status)}">
+        return `<section class="panel os-section os-verification-banner os-verification-${escapeHtml(status)}" data-verification-status="${escapeHtml(status)}">
                 <div class="os-verification-info">
-                    <div class="os-row">
+                    <div class="os-row os-verification-head">
+                        <span class="os-verification-icon">${icon(status === "approved" ? "check" : status === "pending" ? "hourglass" : "sparkles", { size: 17 })}</span>
                         <strong>İşletme doğrulama durumu</strong>
                         <span class="os-status ${meta.cls}">${escapeHtml(meta.label)}</span>
                     </div>
                     <p class="os-muted">${escapeHtml(meta.note)}</p>
                 </div>
-                ${meta.canSubmit ? `<button type="button" class="primary-button os-small" data-submit-verification>${status === "rejected" ? "Tekrar doğrulama için gönder" : "Doğrulama için gönder"}</button>` : ""}
+                ${meta.canSubmit ? `<div class="os-verification-form">
+                    <input type="text" class="os-verification-note" data-verification-note maxlength="500" placeholder="Kısa doğrulama notu (isteğe bağlı)" aria-label="Doğrulama notu">
+                    <button type="button" class="primary-button os-small" data-submit-verification>${status === "rejected" ? "Tekrar doğrulama için gönder" : "Doğrulama için gönder"}</button>
+                </div>` : ""}
             </section>`;
     }
 
@@ -881,34 +886,44 @@
         const done = d.checklist.filter(item => item.done).length;
         const percent = Math.round(done / d.checklist.length * 100);
         const missing = d.checklist.filter(item => !item.done);
-        return `<header class="os-page-head os-dash-head">
-                <div><span class="discovery-eyebrow">${escapeHtml(b.categoryName)} · İşletme paneli</span>
-                    <h1>${escapeHtml(b.name)}</h1>
-                    <p class="os-muted">${escapeHtml(b.address)}</p>
-                    <p class="os-muted">${d.savedCount} kişi işletmeni kaydetti</p>
-                    ${b.rating == null ? `<p class="os-muted">Henüz puanın yok; kullanıcılar ziyaret edip değerlendirdikçe oluşacak.</p>` : ""}</div>
-                <div class="os-row">
+        const photoUrl = window.OnerseneDiscovery.getBusinessPhoto(b);
+        return `<header class="os-merchant-hero">
+                <div class="os-merchant-hero-left">
+                    <div class="os-merchant-avatar">
+                        <img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(b.name)}" loading="lazy" onerror="this.remove()">
+                    </div>
+                    <div class="os-merchant-identity">
+                        <span class="discovery-eyebrow">${escapeHtml(b.categoryName)} · İşletme paneli</span>
+                        <h1>${escapeHtml(b.name)}</h1>
+                        <div class="os-merchant-meta">
+                            <span>${icon("pin", { size: 14 })}${escapeHtml(b.address)}</span>
+                            <span class="os-count-pill os-small">${icon("bookmark", { size: 12 })} ${d.savedCount} kayıt</span>
+                        </div>
+                        ${b.rating == null ? `<small class="os-muted">Henüz puanın yok; kullanıcılar değerlendirdikçe oluşacak.</small>` : ""}
+                    </div>
+                </div>
+                <div class="os-row os-merchant-actions">
                     <a class="outline-button" href="/business-detail?id=${b.id}" data-nav>Ziyaretçi görünümü</a>
-                    <a class="outline-button" href="/panel/edit" data-nav>Bilgileri düzenle</a>
+                    <a class="primary-button" href="/panel/edit" data-nav>${icon("pencil", { size: 15 })}Bilgileri düzenle</a>
                 </div>
             </header>
             ${verificationBanner(b)}
-            <section class="os-stats" aria-label="Son 7 gün">
-                ${statTile("Profil görüntülenme", d.views.last7, deltaText(d.views), "Son 7 günde işletme detay sayfanı açan ziyaretçi sayısı (kendi görüntülemelerin sayılmaz)")}
-                ${statTile("Öneri asistanında", d.recommended.last7, deltaText(d.recommended), "Son 7 günde öneri asistanının seni kaç kez önerdiği")}
-                ${statTile("Ortalama puan", d.reviewSummary?.average ?? "—", d.reviewSummary?.count ? `${d.reviewSummary.count} değerlendirme` : "Henüz puan yok")}
-                ${statTile("Yayındaki kampanya", d.liveCampaigns.length, d.plannedCampaigns.length ? `${d.plannedCampaigns.length} planlı` : `${d.campaignCount} toplam`)}
-                ${statTile("Menüdeki ürün", d.menuCount, d.menuCount ? "Detay sayfanda görünüyor" : "Menü boş")}
+            <section class="os-stats os-stats-5" aria-label="Son 7 gün">
+                ${statTile("Profil görüntülenme", d.views.last7, deltaText(d.views), "Son 7 günde işletme detay sayfanı açan ziyaretçi sayısı (kendi görüntülemelerin sayılmaz)", "user")}
+                ${statTile("Öneri asistanında", d.recommended.last7, deltaText(d.recommended), "Son 7 günde öneri asistanının seni kaç kez önerdiği", "sparkles")}
+                ${statTile("Ortalama puan", d.reviewSummary?.average ?? "—", d.reviewSummary?.count ? `${d.reviewSummary.count} değerlendirme` : "Henüz puan yok", "", "star")}
+                ${statTile("Yayındaki kampanya", d.liveCampaigns.length, d.plannedCampaigns.length ? `${d.plannedCampaigns.length} planlı` : `${d.campaignCount} toplam`, "", "percent")}
+                ${statTile("Menüdeki ürün", d.menuCount, d.menuCount ? "Detay sayfanda görünüyor" : "Menü boş", "", "book")}
             </section>
             <p class="os-muted os-stats-caption">Görüntülenme ve öneri sayıları son 7 günü kapsar.</p>
             <div class="os-dash-grid">
-                <section class="panel os-section">
+                <section class="panel os-section os-pro-card">
                     <div class="os-section-head"><h2>Yayındaki kampanyalar</h2><a href="/panel/campaigns" data-nav class="os-link">Tümü</a></div>
                     ${d.liveCampaigns.length ? `<ul class="os-manage-list os-compact-list">${d.liveCampaigns.map(liveCampaignRow).join("")}</ul>`
                         : `<p class="os-muted">Yayında kampanyan yok. Kampanyalı işletmeler kullanıcıların haritasında turuncu görünür ve öneri asistanında öne çıkar.</p>
                            <a class="primary-button os-cta" href="/panel/campaigns" data-nav>Kampanya oluştur</a>`}
                 </section>
-                <section class="panel os-section">
+                <section class="panel os-section os-pro-card">
                     <div class="os-section-head"><h2>Profil doluluğu</h2><span class="os-meter-figure">%${percent}</span></div>
                     <div class="os-meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-label="Profil doluluğu"><span style="width:${percent}%"></span></div>
                     ${missing.length ? `<p class="os-muted">Eksiksiz profiller öneri asistanında daha iyi eşleşir.</p>
@@ -916,7 +931,7 @@
                         : `<p class="os-muted">${icon("check", { size: 16 })} Profilin eksiksiz.</p>`}
                 </section>
             </div>
-            <section class="panel os-section">
+            <section class="panel os-section os-pro-card">
                 <div class="os-section-head">
                     <h2>Son yorumlar</h2>
                     <span class="os-muted">${d.reviewSummary?.count ? `${d.reviewSummary.average} / 5 · ${d.reviewSummary.count} değerlendirme` : "Henüz yorum yok"}</span>
@@ -924,7 +939,7 @@
                 ${(d.recentReviews || []).length ? `<ul class="os-review-list">${d.recentReviews.map(item => reviewItemHtml(item, { allowReply: true })).join("")}</ul>`
                     : `<p class="os-muted">Kullanıcılar işletmeni değerlendirdikçe son yorumlar burada görünür.</p>`}
             </section>
-            <section class="panel os-section">
+            <section class="panel os-section os-pro-card">
                 <h2>Hızlı işlemler</h2>
                 <div class="os-quick">
                     <a href="/panel/campaigns" data-nav><span>${icon("percent")}</span>Yeni kampanya</a>
@@ -943,11 +958,11 @@
             if (!data.business) {
                 page(`<header class="os-page-head"><span class="discovery-eyebrow">İşletme paneli</span><h1>İşletmeni ekle</h1>
                         <p class="os-muted">Bilgilerini kaydettiğinde işletmen kullanıcıların haritasında görünür; ardından kampanya ve menü ekleyebilirsin.</p></header>
-                    <section class="panel os-section">${businessForm(null)}</section>`, "summary");
+                    <section class="panel os-section os-pro-card">${businessForm(null)}</section>`, "summary");
                 initPicker(document.querySelector("[data-business-form=business]"));
                 return;
             }
-            page(dashboardHtml(data) + `<section class="panel os-section"><button class="primary-button" data-verify>Kupon doğrula</button><h2>Kampanya istatistikleri</h2><div data-coupon-stats></div></section>`, "summary", "os-dashboard");
+            page(dashboardHtml(data) + `<section class="panel os-section os-pro-card"><div class="os-section-head"><h2>Kampanya ve kupon istatistikleri</h2><button class="primary-button os-small" data-verify>${icon("check", { size: 15 })}Kupon doğrula</button></div><div data-coupon-stats></div></section>`, "summary", "os-dashboard");
             window.Coupons.stats();
         }).catch(error => {
             if (request === state.request) errorPage("summary", error.message);
@@ -1037,10 +1052,12 @@
         Promise.all([referenceData(), api("/api/my/business"), api("/api/my/photos").catch(() => [])]).then(([, data, photos]) => {
             if (request !== state.request) return;
             if (!data.business) return navigate("/panel");
-            page(`<a href="/panel" data-nav class="outline-button">${icon("arrow-left", { size: 18 })}Özete dön</a>
-                <header class="os-page-head"><span class="discovery-eyebrow">İşletme paneli</span><h1>Bilgileri düzenle</h1></header>
+            page(`<header class="os-page-head os-subpanel-head">
+                    <div><span class="discovery-eyebrow">İşletme paneli</span><h1>Bilgileri düzenle</h1></div>
+                    <a href="/panel" data-nav class="outline-button os-small">${icon("arrow-left", { size: 16 })}Özete dön</a>
+                </header>
                 ${photosSection(Array.isArray(photos) ? photos : [])}
-                <section class="panel os-section">${businessForm(data.business)}</section>`, "summary");
+                <section class="panel os-section os-pro-card">${businessForm(data.business)}</section>`, "summary");
             initPicker(document.querySelector("[data-business-form=business]"));
         }).catch(error => {
             if (request === state.request) errorPage("summary", error.message);
@@ -1428,8 +1445,10 @@
         }
         if ("submitVerification" in data) {
             const button = event.target.closest("[data-submit-verification]");
+            const noteInput = document.querySelector("[data-verification-note]");
+            const note = (noteInput?.value || "").trim() || "İşletme bilgilerimiz günceldir; doğrulama talep ediyoruz.";
             if (button) button.disabled = true;
-            api("/api/my/business/submit", "POST", {})
+            api("/api/my/business/submit", "POST", { note })
                 .then(() => {
                     toast("Doğrulama başvurun yönetici onayına gönderildi.", "success");
                     renderPanel();
