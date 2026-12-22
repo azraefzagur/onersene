@@ -7441,3 +7441,204 @@ h1, h2, h3,
 .os-chat-home .os-msg-bot { min-width: 0; flex-shrink: 0; overflow-wrap: anywhere; }
 .os-rec-list > .os-rec-card:first-child { border-color: var(--accent-primary); }
 .os-rec-list > .os-alternatives { padding: 6px 2px 2px; line-height: 1.55; color: var(--ui-text); }
+
+/* ==================== Auth & Detail Lightbox Editorial Polish ==================== */
+.account-auth-page {
+    display: grid;
+    align-items: start;
+    padding-top: 32px;
+}
+
+.account-auth-card {
+    max-width: 460px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 32px 28px;
+    border-radius: 22px;
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-border);
+    box-shadow: var(--ui-shadow-md);
+}
+
+.account-auth-head {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 18px;
+}
+
+.account-auth-head h1 {
+    margin: 0;
+    font-size: clamp(1.5rem, 2.4vw, 1.85rem);
+    line-height: 1.15;
+}
+
+.account-auth-head .account-info {
+    margin: 0;
+    color: var(--ui-text-muted);
+    font-size: 0.94rem;
+    line-height: 1.45;
+}
+
+.account-auth-role {
+    width: 100%;
+    margin-bottom: 16px;
+}
+
+.account-auth-google {
+    margin-bottom: 16px;
+}
+
+.account-auth-modes {
+    margin-bottom: 18px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.account-auth-modes .saved-control {
+    justify-content: center;
+    border-radius: 999px;
+}
+
+.account-auth-card .account-auth-form {
+    display: grid;
+    gap: 14px;
+}
+
+.account-auth-card .account-auth-form .primary-button[type="submit"] {
+    width: 100%;
+    justify-content: center;
+    min-height: 44px;
+    border-radius: 12px;
+    font-weight: 700;
+}
+
+.discovery-detail-photo.is-clickable {
+    cursor: zoom-in;
+    transition: transform 220ms ease;
+}
+
+.discovery-detail-photo.is-clickable:hover {
+    transform: scale(1.015);
+}
+
+.os-photo-gallery-btn {
+    padding: 0;
+    border: 1px solid var(--ui-border);
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--ui-surface-2);
+    cursor: zoom-in;
+    display: block;
+    transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.os-photo-gallery-btn:hover,
+.os-photo-gallery-btn:focus-visible {
+    transform: translateY(-2px);
+    box-shadow: var(--ui-shadow-sm);
+    outline: 2px solid var(--ui-focus);
+    outline-offset: 2px;
+}
+
+.os-photo-gallery-btn img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.os-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    background: rgba(15, 23, 42, 0.88);
+    backdrop-filter: blur(6px);
+    display: grid;
+    place-items: center;
+    padding: 24px;
+}
+
+.os-lightbox-stage {
+    margin: 0;
+    max-width: min(92vw, 1080px);
+    max-height: 86vh;
+    display: grid;
+    gap: 12px;
+    justify-items: center;
+}
+
+.os-lightbox-stage img {
+    max-width: 100%;
+    max-height: 76vh;
+    border-radius: 16px;
+    object-fit: contain;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    background: rgba(15, 23, 42, 0.4);
+}
+
+.os-lightbox-counter {
+    color: #f8fafc;
+    font-size: 0.9rem;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.65);
+    font-variant-numeric: tabular-nums;
+}
+
+.os-lightbox-close,
+.os-lightbox-nav {
+    position: fixed;
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(15, 23, 42, 0.72);
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.os-lightbox-close:hover,
+.os-lightbox-nav:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.os-lightbox-close {
+    top: 20px;
+    right: 20px;
+}
+
+.os-lightbox-nav {
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.os-lightbox-nav.is-prev {
+    left: 20px;
+}
+
+.os-lightbox-nav.is-next {
+    right: 20px;
+}
+
+@media (max-width: 640px) {
+    .account-auth-card {
+        padding: 24px 20px;
+        border-radius: 18px;
+    }
+
+    .os-lightbox {
+        padding: 12px;
+    }
+
+    .os-lightbox-nav.is-prev {
+        left: 10px;
+    }
+
+    .os-lightbox-nav.is-next {
+        right: 10px;
+    }
+}
