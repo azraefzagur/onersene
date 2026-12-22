@@ -106,27 +106,42 @@ def export_data(db, user, demo_businesses):
     }
 
 
-def delete_account(db, user, password, ip):
+def delete_account(db, user, body, ip):
     password_hash, = db.execute("SELECT password_hash FROM users WHERE id = ?", (user["id"],)).fetchone()
+    if auth.has_usable_password(password_hash):
+        password = body.get("password") if isinstance(body, dict) else body
 
-    def verify():
-        if not isinstance(password, str) or not 1 <= len(password) <= 128:
-            return False
+        def verify():
+            if not isinstance(password, str) or not 1 <= len(password) <= 128:
+                return False
+            try:
+                return auth.verify_password(password, password_hash)
+            except UnicodeError:
+                return False
+
         try:
-            return auth.verify_password(password, password_hash)
-        except UnicodeError:
-            return False
+            allowed = auth.logins.check_login((user["email"], ip), verify)
+        except auth.ScryptUnavailable:
+            raise ApiError(
+                503, "Bu hesap bu Python sürümünde doğrulanamıyor. Python 3.11 veya üzerini kullanın."
+            ) from None
+        if allowed is None:
+            raise ApiError(429, "Çok fazla giriş denemesi. Daha sonra tekrar dene.")
+        if not allowed:
+            raise ApiError(403, "Şifre doğrulanamadı", "password")
+    else:
+        confirm_email = body.get("confirmEmail") if isinstance(body, dict) else None
 
-    try:
-        allowed = auth.logins.check_login((user["email"], ip), verify)
-    except auth.ScryptUnavailable:
-        raise ApiError(
-            503, "Bu hesap bu Python sürümünde doğrulanamıyor. Python 3.11 veya üzerini kullanın."
-        ) from None
-    if allowed is None:
-        raise ApiError(429, "Çok fazla giriş denemesi. Daha sonra tekrar dene.")
-    if not allowed:
-        raise ApiError(403, "Şifre doğrulanamadı", "password")
+        def verify_email():
+            if not isinstance(confirm_email, str) or not 1 <= len(confirm_email) <= 254:
+                return False
+            return confirm_email.strip().lower() == user["email"].lower()
+
+        allowed = auth.logins.check_login((user["email"], ip), verify_email)
+        if allowed is None:
+            raise ApiError(429, "Çok fazla giriş denemesi. Daha sonra tekrar dene.")
+        if not allowed:
+            raise ApiError(403, "Hesabı silmek için e-posta adresini doğrula", "confirmEmail")
     db.execute("DELETE FROM users WHERE id = ?", (user["id"],))
 
 
@@ -159,5 +174,5 @@ def delete_my_account():
         user = auth.session_user(db, token)
         if not user:
             raise ApiError(401, NO_SESSION)
-        delete_account(db, user, body.get("password"), request.remote_addr or "127.0.0.1")
+        delete_account(db, user, body, request.remote_addr or "127.0.0.1")
     return auth.set_session_cookie(empty_response(204))

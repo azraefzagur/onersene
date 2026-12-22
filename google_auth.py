@@ -58,12 +58,21 @@ def verify_token(credential):
 
 
 def find_or_create(db, claims, role):
-    select = """SELECT users.id, email, display_name, COALESCE(account.role, 'user') AS role, account.google_sub
+    select = """SELECT users.id, email, display_name, COALESCE(account.role, 'user') AS role,
+                       account.google_sub, account.suspended_at
                 FROM users LEFT JOIN user_accounts AS account ON account.user_id = users.id"""
     user = db.execute(select + " WHERE account.google_sub = ?", (claims["sub"],)).fetchone()
     if user:
+        if user["suspended_at"] is not None:
+            raise ApiError(403, "Hesabın askıya alındı.")
+        db.execute(
+            "DELETE FROM sessions WHERE user_id = ? AND expires_at <= ?",
+            (user["id"], timestamp(utc_now())),
+        )
         return user, 200
     user = db.execute(select + " WHERE email = ?", (claims["email"],)).fetchone()
+    if user and user["suspended_at"] is not None:
+        raise ApiError(403, "Hesabın askıya alındı.")
     if user and user["google_sub"]:
         raise ApiError(409, "Bu e-posta başka bir Google hesabına bağlı")
     if user:
@@ -72,6 +81,10 @@ def find_or_create(db, claims, role):
             """INSERT INTO user_accounts (user_id, role, google_sub) VALUES (?, 'user', ?)
                ON CONFLICT (user_id) DO UPDATE SET google_sub = excluded.google_sub""",
             (user["id"], claims["sub"]),
+        )
+        db.execute(
+            "DELETE FROM sessions WHERE user_id = ? AND expires_at <= ?",
+            (user["id"], timestamp(utc_now())),
         )
         return user, 200
     user_id = db.execute(

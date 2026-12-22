@@ -678,7 +678,7 @@
             <p>Konum izni isteğe bağlıdır. Uygulama konumunu sunucuda saklamaz ve erişim günlüğüne yazmaz. Yol tarifi bağlantıları Google Haritalar’da açılır.</p>
             <p>Şifren rastgele salt ile özetlenir. Uygulama yalnızca oturum için <code>HttpOnly</code> ve <code>SameSite=Lax</code> bir çerez kullanır.</p>
             <h2>Verilerine erişim, düzeltme ve silme</h2>
-            <p>Profil’den kayıtlarını ve tercihlerini görebilir ve düzenleyebilirsin. Hesap adı ve e-postası için bu demoda düzenleme ekranı bulunmuyor.</p>
+            <p>Profil’den kayıtlarını, tercihlerini, görünen adını ve şifreni görebilir ve güncelleyebilirsin.</p>
             <p>Profil’deki <strong>Gizlilik ve veriler</strong> bölümünden verilerini JSON olarak indirebilir, hesabını silebilir veya bu tarayıcıdaki yerel verileri temizleyebilirsin. Hesabını sildiğinde başkalarının ortak listelerine eklediğin mekânlar, ekleyen adı kaldırılarak listede kalır.</p>
             <a class="saved-control" href="/profile" data-nav>Profil’e dön</a>
         </article></main>`, "privacy");
@@ -687,6 +687,26 @@
     function mountPrivacy(panel) {
         let current;
         let active = true;
+        let hasPassword = true;
+
+        function confirmFieldHtml(user) {
+            if (hasPassword) {
+                return `<label>Şifren <input type="password" name="password" autocomplete="current-password"
+                    required maxlength="128" autofocus></label>`;
+            }
+            return `<label>Onay için e-posta adresini yaz (<strong>${escapeHtml(user.email)}</strong>)
+                <input type="email" name="confirmEmail" autocomplete="email" placeholder="${escapeHtml(user.email)}"
+                    required maxlength="254" autofocus></label>`;
+        }
+
+        function onSecurityChange(event) {
+            if (typeof event?.detail?.hasPassword !== "boolean") return;
+            hasPassword = event.detail.hasPassword;
+            const user = store.currentUser();
+            const slot = panel.querySelector("[data-delete-confirm-slot]");
+            if (user && slot) slot.innerHTML = confirmFieldHtml(user);
+        }
+        window.addEventListener("onersene:account-security", onSecurityChange);
 
         function sync() {
             const user = store.currentUser();
@@ -709,8 +729,7 @@
                             <li>Listelerin, üyeliklerin, oyların, ziyaretlerin ve değerlendirmelerin silinir.</li>
                             <li>Başkalarının ortak listelerine eklediğin mekânlar, adın kaldırılarak kalır.</li>
                         </ul>
-                        <label>Şifren <input type="password" name="password" autocomplete="current-password"
-                            required maxlength="128" autofocus></label>
+                        <div data-delete-confirm-slot>${confirmFieldHtml(user)}</div>
                         <p class="feedback-message" role="alert"></p>
                         <div class="privacy-actions">
                             <button class="saved-control privacy-danger" type="submit">Hesabı kalıcı olarak sil</button>
@@ -755,7 +774,6 @@
             const dialog = panel.querySelector("dialog");
             const trigger = panel.querySelector("[data-delete-account]");
             const form = dialog.querySelector("form");
-            const password = form.elements.password;
             const problem = form.querySelector("[role=alert]");
             const cancel = form.querySelector("[data-cancel-delete]");
             const submit = form.querySelector('[type="submit"]');
@@ -775,26 +793,38 @@
                 if (busy) return;
                 busy = true;
                 problem.textContent = "";
-                submit.disabled = cancel.disabled = password.disabled = true;
+                const confirmInput = form.elements.confirmEmail || form.elements.password;
+                submit.disabled = cancel.disabled = true;
+                if (confirmInput) confirmInput.disabled = true;
                 try {
-                    await store.deleteAccount(password.value);
+                    const payload = form.elements.confirmEmail
+                        ? { confirmEmail: form.elements.confirmEmail.value }
+                        : form.elements.password.value;
+                    await store.deleteAccount(payload);
                     if (!active || store.currentUser()) return;
                     panel.querySelector("h2")?.focus({ preventScroll: true });
                     panel.querySelector("[role=status]").textContent = "Hesabın ve verilerin silindi";
                 } catch (failure) {
                     problem.textContent = failure.message;
-                    password.disabled = false;
-                    password.focus();
+                    if (confirmInput) {
+                        confirmInput.disabled = false;
+                        confirmInput.focus();
+                    }
                 } finally {
                     busy = false;
-                    submit.disabled = cancel.disabled = password.disabled = false;
+                    submit.disabled = cancel.disabled = false;
+                    if (confirmInput) confirmInput.disabled = false;
                 }
             });
         }
 
         sync();
         const unsubscribe = store.subscribe(sync);
-        return () => { active = false; unsubscribe(); };
+        return () => {
+            active = false;
+            window.removeEventListener("onersene:account-security", onSecurityChange);
+            unsubscribe();
+        };
     }
 
     // Profil bölümleri: solda menü, sağda tek bölüm. Seçili bölüm adres çubuğunda ?tab= olarak tutulur.
@@ -929,6 +959,8 @@
         let savedCampaignCount = null;
         let visitCount = null;
         let displayedUser;
+        let profileSavedNotice = "";
+        let accountHasPassword = true;
 
         function updateKpis() {
             const savedEntries = store.listSaved();
@@ -1064,12 +1096,26 @@
                     <div><dt>E-posta</dt><dd>${escapeHtml(user.email)}</dd></div>
                     <div><dt>Aktif oturum</dt><dd data-active-sessions>—</dd></div>
                 </dl>
+                <form class="account-auth-form account-inline-form" data-profile-name-form>
+                    <div class="account-field">
+                        <label for="profile-displayName">Görünen ad</label>
+                        <input id="profile-displayName" name="displayName" type="text" autocomplete="name"
+                            maxlength="50" required value="${escapeHtml(user.displayName)}">
+                    </div>
+                    <div class="saved-actions">
+                        <button type="submit" class="primary-button">Adı kaydet</button>
+                    </div>
+                    <p class="saved-message" data-profile-name-error role="alert"></p>
+                    <p class="account-status-ok" data-profile-name-status role="status">${escapeHtml(profileSavedNotice)}</p>
+                </form>
                 <div class="saved-actions">
                     <button type="button" class="saved-control" data-account-logout aria-label="Çıkış yap">Çıkış yap</button>
                     <button type="button" class="saved-control" data-account-logout-all aria-label="Tüm cihazlardan çıkış yap">Tüm cihazlardan çıkış yap</button>
                 </div>
                 <p class="saved-message" data-logout-error role="alert"></p>
-            </section>`;
+            </section>
+            <section class="profile-card account-profile-panel" aria-label="Şifre ve giriş güvenliği" data-password-panel></section>`;
+            profileSavedNotice = "";
             preferencesWrap.innerHTML = `<section class="profile-card account-profile-panel" aria-label="Tercihler" id="account-preferences" tabindex="-1">
                 <h2>Öneri tercihlerin</h2>
                 <p class="account-info">Bu tercihler öneri asistanının sıralamasını etkiler.</p>
@@ -1079,11 +1125,124 @@
             const preferences = preferencesWrap.querySelector("[data-profile-preferences]");
             bindReminderPreference(preferences);
             const sessionsEl = account.querySelector("[data-active-sessions]");
+            const passwordPanel = account.querySelector("[data-password-panel]");
+
+            function renderPasswordPanel(statusNotice = "") {
+                if (!passwordPanel || !passwordPanel.isConnected) return;
+                const heading = accountHasPassword ? "Şifre değiştir" : "Şifre belirle";
+                const lead = accountHasPassword
+                    ? "Şifreni güncellediğinde diğer cihazlardaki açık oturumların otomatik kapatılır."
+                    : "Google ile açılan hesabına şifre tanımlayarak e-posta ve şifreyle de giriş yapabilirsin.";
+                passwordPanel.innerHTML = `<h2>${heading}</h2>
+                    <p class="account-info">${lead}</p>
+                    <form class="account-auth-form" data-profile-password-form>
+                        ${accountHasPassword ? `<div class="account-field">
+                            <label for="profile-currentPassword">Mevcut şifre</label>
+                            <input id="profile-currentPassword" name="currentPassword" type="password"
+                                autocomplete="current-password" maxlength="128" required>
+                        </div>` : ""}
+                        <div class="account-field">
+                            <label for="profile-newPassword">Yeni şifre</label>
+                            <input id="profile-newPassword" name="newPassword" type="password"
+                                autocomplete="new-password" minlength="8" maxlength="128" required>
+                        </div>
+                        <p class="account-password-rules" data-profile-password-rules aria-live="polite"></p>
+                        <div class="account-field">
+                            <label for="profile-newPasswordConfirm">Yeni şifre (tekrar)</label>
+                            <input id="profile-newPasswordConfirm" name="newPasswordConfirm" type="password"
+                                autocomplete="new-password" minlength="8" maxlength="128" required>
+                        </div>
+                        <div class="saved-actions">
+                            <button type="submit" class="primary-button">${heading}</button>
+                        </div>
+                        <p class="saved-message" data-profile-password-error role="alert"></p>
+                        <p class="account-status-ok" data-profile-password-status role="status">${escapeHtml(statusNotice)}</p>
+                    </form>`;
+
+                const pwForm = passwordPanel.querySelector("[data-profile-password-form]");
+                const newPw = pwForm.elements.newPassword;
+                const confirmPw = pwForm.elements.newPasswordConfirm;
+                const rules = pwForm.querySelector("[data-profile-password-rules]");
+                const pwErr = pwForm.querySelector("[data-profile-password-error]");
+                const pwOk = pwForm.querySelector("[data-profile-password-status]");
+                const updateRules = () => {
+                    const size = Array.from(newPw.value).length;
+                    const checks = [
+                        [size >= 8 && size <= 128, "8–128 karakter"],
+                        [/\p{L}/u.test(newPw.value), "en az bir harf"],
+                        [/\p{Nd}/u.test(newPw.value), "en az bir rakam"]
+                    ];
+                    rules.innerHTML = checks.map(([met, label]) => `<span class="account-rule${met ? " met" : ""}">${met ? window.OnerseneIcons.icon("check", { size: 14 }) : ""}${label}</span>`).join(" · ");
+                };
+                newPw.addEventListener("input", updateRules);
+                updateRules();
+                pwForm.addEventListener("input", () => { pwErr.textContent = ""; });
+                pwForm.addEventListener("submit", async event => {
+                    event.preventDefault();
+                    pwErr.textContent = pwOk.textContent = "";
+                    if (newPw.value !== confirmPw.value) {
+                        pwErr.textContent = "Şifreler eşleşmiyor";
+                        confirmPw.focus({ preventScroll: true });
+                        return;
+                    }
+                    const controls = Array.from(pwForm.elements);
+                    for (const c of controls) c.disabled = true;
+                    try {
+                        const body = accountHasPassword
+                            ? { currentPassword: pwForm.elements.currentPassword.value, newPassword: newPw.value }
+                            : { newPassword: newPw.value };
+                        await store.updatePassword(body);
+                        accountHasPassword = true;
+                        window.dispatchEvent(new CustomEvent("onersene:account-security", { detail: { hasPassword: true } }));
+                        if (sessionsEl && sessionsEl.isConnected) sessionsEl.textContent = "1 cihaz";
+                        renderPasswordPanel("Şifren güncellendi.");
+                    } catch (failure) {
+                        if (pwForm.isConnected) pwErr.textContent = failure.message;
+                    } finally {
+                        for (const c of controls) c.disabled = false;
+                    }
+                });
+            }
+
+            renderPasswordPanel();
+
+            const nameForm = account.querySelector("[data-profile-name-form]");
+            const nameErr = nameForm.querySelector("[data-profile-name-error]");
+            const nameOk = nameForm.querySelector("[data-profile-name-status]");
+            nameForm.addEventListener("input", () => { nameErr.textContent = nameOk.textContent = ""; });
+            nameForm.addEventListener("submit", async event => {
+                event.preventDefault();
+                nameErr.textContent = nameOk.textContent = "";
+                const trimmed = nameForm.elements.displayName.value.trim();
+                if (trimmed === user.displayName) {
+                    nameOk.textContent = "Görünen adın güncel.";
+                    return;
+                }
+                const controls = Array.from(nameForm.elements);
+                for (const c of controls) c.disabled = true;
+                try {
+                    profileSavedNotice = "Görünen adın güncellendi.";
+                    await store.updateProfile(trimmed);
+                } catch (failure) {
+                    profileSavedNotice = "";
+                    if (nameForm.isConnected) nameErr.textContent = failure.message;
+                } finally {
+                    for (const c of controls) c.disabled = false;
+                }
+            });
+
             fetch("/api/auth/sessions", { credentials: "same-origin" })
                 .then(res => res.ok ? res.json() : null)
                 .then(data => {
-                    if (sessionsEl && sessionsEl.isConnected && data) {
+                    if (!data) return;
+                    if (sessionsEl && sessionsEl.isConnected) {
                         sessionsEl.textContent = `${data.activeSessions} cihaz`;
+                    }
+                    if (typeof data.hasPassword === "boolean") {
+                        const changed = accountHasPassword !== data.hasPassword;
+                        accountHasPassword = data.hasPassword;
+                        window.dispatchEvent(new CustomEvent("onersene:account-security", { detail: { hasPassword: data.hasPassword } }));
+                        if (changed) renderPasswordPanel();
                     }
                 })
                 .catch(() => {});
