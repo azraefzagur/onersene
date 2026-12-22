@@ -132,6 +132,7 @@ def menu_fields(body):
         "name": text(body, "name", "Ürün adı", 80, required=True),
         "description": text(body, "description", "Açıklama", 200),
         "price": number(body, "price", "Fiyat", 0, 100000),
+        "is_available": 0 if body.get("isAvailable") is False else 1,
     }
 
 

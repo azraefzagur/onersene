@@ -6085,6 +6085,31 @@ h1, h2, h3,
     }
 }
 
+/* ==================== Menu Sold-Out Toggle ==================== */
+.os-menu-item-sold-out {
+    opacity: 0.6;
+}
+
+.os-menu-item-sold-out strong {
+    text-decoration: line-through;
+    text-decoration-color: var(--ui-text-muted);
+}
+
+.os-sold-out-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    vertical-align: middle;
+    background: var(--danger-background, #fef2f2);
+    color: var(--danger-text, #dc2626);
+    border: 1px solid color-mix(in srgb, var(--danger-text, #dc2626) 22%, transparent);
+    text-decoration: none;
+}
+
 /* ==================== Pro Business Overview & Verification ==================== */
 .os-merchant-hero {
     display: flex;

@@ -137,6 +137,7 @@ def menu_from_row(row):
         "description": row["description"],
         "price": row["price"],
         "imageUrl": f"/uploads/{image_filename}" if image_filename else None,
+        "isAvailable": bool(row["is_available"]) if "is_available" in keys else True,
     }
 
 
@@ -321,7 +322,7 @@ def menu_for(business_id):
         return [
             {"id": -index, "businessId": item["businessId"], "section": item["section"],
              "name": item["name"], "description": item["description"], "price": item["price"],
-             "imageUrl": None}
+             "imageUrl": None, "isAvailable": True}
             for index, item in enumerate(DEMO.get("menuItems", []), start=1)
             if item["businessId"] == business_id
         ]
