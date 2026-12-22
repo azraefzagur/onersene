@@ -445,19 +445,82 @@
         }
     }
 
+    function openPhotoLightbox(photos, startIndex = 0) {
+        if (!Array.isArray(photos) || !photos.length) return;
+        let current = Math.max(0, Math.min(startIndex, photos.length - 1));
+        const previousFocus = document.activeElement;
+        const overlay = document.createElement("div");
+        overlay.className = "os-lightbox";
+        overlay.setAttribute("role", "dialog");
+        overlay.setAttribute("aria-modal", "true");
+        overlay.setAttribute("aria-label", "Fotoğraf galerisi");
+        overlay.dataset.photoLightbox = "true";
+        overlay.innerHTML = `
+            <button type="button" class="os-lightbox-close" data-lightbox-close aria-label="Galeriyi kapat">${icon("x", { size: 20 })}</button>
+            ${photos.length > 1 ? `<button type="button" class="os-lightbox-nav is-prev" data-lightbox-prev aria-label="Önceki fotoğraf">${icon("arrow-left", { size: 22 })}</button>` : ""}
+            <figure class="os-lightbox-stage">
+                <img data-lightbox-img alt="İşletme fotoğrafı">
+                <figcaption class="os-lightbox-counter" data-lightbox-counter></figcaption>
+            </figure>
+            ${photos.length > 1 ? `<button type="button" class="os-lightbox-nav is-next" data-lightbox-next aria-label="Sonraki fotoğraf">${icon("arrow-right", { size: 22 })}</button>` : ""}`;
+        const img = overlay.querySelector("[data-lightbox-img]");
+        const counter = overlay.querySelector("[data-lightbox-counter]");
+        const update = () => {
+            const photo = photos[current];
+            img.src = photo.url;
+            img.alt = photo.isCover ? "Kapak fotoğrafı" : `İşletme fotoğrafı ${current + 1}`;
+            counter.textContent = `${current + 1} / ${photos.length}`;
+        };
+        const close = () => {
+            document.removeEventListener("keydown", onKey);
+            overlay.remove();
+            previousFocus?.focus?.();
+        };
+        const step = delta => {
+            current = (current + delta + photos.length) % photos.length;
+            update();
+        };
+        const onKey = event => {
+            if (event.key === "Escape") close();
+            else if (event.key === "ArrowLeft" && photos.length > 1) step(-1);
+            else if (event.key === "ArrowRight" && photos.length > 1) step(1);
+        };
+        overlay.addEventListener("click", event => {
+            if (event.target === overlay || event.target.closest("[data-lightbox-close]")) close();
+            else if (event.target.closest("[data-lightbox-prev]")) step(-1);
+            else if (event.target.closest("[data-lightbox-next]")) step(1);
+        });
+        document.addEventListener("keydown", onKey);
+        document.body.appendChild(overlay);
+        update();
+        overlay.querySelector("[data-lightbox-close]")?.focus();
+    }
+
     /* Detail page: physical conditions, opening hours, campaigns, menu and user reviews. */
     function mountExtras(container, businessId) {
         let active = true;
         api(`/api/businesses/${businessId}/extras`).then(extras => {
             if (!active || !container.isConnected) return;
+            const photos = Array.isArray(extras.photos) ? extras.photos : [];
             container.innerHTML = `
                 ${extras.openingHours ? `<p><strong>Çalışma saatleri:</strong> ${escapeHtml(extras.openingHours)}</p>` : ""}
                 ${extras.phone ? `<p><strong>Telefon:</strong> <a href="tel:${escapeHtml(extras.phone.replace(/\s/g, ""))}">${escapeHtml(extras.phone)}</a></p>` : ""}
                 ${chips(extras.amenityLabels)}
-                ${(extras.photos || []).length > 1 ? `<section class="os-detail-block"><h2>Fotoğraflar</h2><div class="os-photo-gallery">${extras.photos.map(photo => `<img src="${escapeHtml(photo.url)}" alt="İşletme fotoğrafı" loading="lazy">`).join("")}</div></section>` : ""}
+                ${photos.length > 1 ? `<section class="os-detail-block"><h2>Fotoğraflar</h2><div class="os-photo-gallery">${photos.map((photo, idx) => `<button type="button" class="os-photo-gallery-btn" data-lightbox-index="${idx}" aria-label="Fotoğrafı büyüt (${idx + 1}/${photos.length})"><img src="${escapeHtml(photo.url)}" alt="${photo.isCover ? "Kapak fotoğrafı" : `İşletme fotoğrafı ${idx + 1}`}" loading="lazy"></button>`).join("")}</div></section>` : ""}
                 ${extras.campaigns.length ? `<section class="os-detail-block"><h2>Kampanyalar</h2><div class="os-campaign-grid">${extras.campaigns.map(c => campaignCard(c)).join("")}</div></section>` : ""}
                 ${menuHtml(extras.menu)}
                 <section class="os-detail-block os-reviews" data-business-reviews="${businessId}"></section>`;
+            if (photos.length) {
+                container.querySelectorAll("[data-lightbox-index]").forEach(btn => {
+                    btn.addEventListener("click", () => openPhotoLightbox(photos, Number(btn.dataset.lightboxIndex)));
+                });
+                const heroPhoto = document.querySelector(".discovery-detail-photo");
+                if (heroPhoto && !heroPhoto.dataset.lightboxBound) {
+                    heroPhoto.dataset.lightboxBound = "1";
+                    heroPhoto.classList.add("is-clickable");
+                    heroPhoto.addEventListener("click", () => openPhotoLightbox(photos, 0));
+                }
+            }
             loadSavedCampaigns(container);
             loadBusinessReviews(container.querySelector("[data-business-reviews]"), businessId);
         }).catch(() => {
