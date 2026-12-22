@@ -6,7 +6,7 @@
     let showHidden = false;
     let hiddenKey = "";
     let leaveAccount = null;
-    const state = { categories: [], amenities: [], businesses: [], campaigns: new Map(), openStatuses: new Map(), recommended: new Map(), selectedId: null, mapFilter: "", request: 0 };
+    const state = { categories: [], amenities: [], businesses: [], campaigns: new Map(), openStatuses: new Map(), recommended: new Map(), selectedId: null, compareIds: [], mapFilter: "", request: 0 };
     const ANKARA_REF = { latitude: 39.924, longitude: 32.8458 };
     const CATEGORY_PHOTOS = {
         1: [
@@ -298,14 +298,19 @@
                 ${state.campaigns.has(business.id) ? `<span class="os-campaign-chip">${icon("percent", { size: 13 })}${escapeHtml(state.campaigns.get(business.id).title)}</span>` : ""}
                 <div class="feedback-card-tools">
                     <a class="discovery-detail-link" href="/business-detail?id=${business.id}" data-nav>Detayı gör ${icon("arrow-right", { size: 15 })}</a>
-                    ${hidden ? `<button type="button" class="saved-control" data-unhide-place="${business.id}">Gizlemeyi kaldır</button>` :
-                        `<div class="feedback-place-menu">
-                            <button type="button" class="saved-control" data-place-menu aria-label="${escapeHtml(business.name)} seçenekleri"
-                                aria-haspopup="menu" aria-expanded="false" aria-controls="feedback-menu-${business.id}" ${store.isAvailable() ? "" : "disabled"}>${icon("more")}</button>
-                            <div class="feedback-menu-options" id="feedback-menu-${business.id}" role="menu" aria-label="Mekân seçenekleri" hidden>
-                                <button type="button" class="saved-control" role="menuitem" data-hide-place="${business.id}">Bu mekânı gizle</button>
-                            </div>
-                        </div>`}
+                    <div class="discovery-card-actions-right">
+                        <button type="button" class="saved-control discovery-compare-toggle" data-compare-toggle="${business.id}" aria-pressed="${state.compareIds.includes(business.id)}">
+                            ${state.compareIds.includes(business.id) ? icon("check", { size: 13 }) : ""}${state.compareIds.includes(business.id) ? "Seçildi" : "Karşılaştır"}
+                        </button>
+                        ${hidden ? `<button type="button" class="saved-control" data-unhide-place="${business.id}">Gizlemeyi kaldır</button>` :
+                            `<div class="feedback-place-menu">
+                                <button type="button" class="saved-control" data-place-menu aria-label="${escapeHtml(business.name)} seçenekleri"
+                                    aria-haspopup="menu" aria-expanded="false" aria-controls="feedback-menu-${business.id}" ${store.isAvailable() ? "" : "disabled"}>${icon("more")}</button>
+                                <div class="feedback-menu-options" id="feedback-menu-${business.id}" role="menu" aria-label="Mekân seçenekleri" hidden>
+                                    <button type="button" class="saved-control" role="menuitem" data-hide-place="${business.id}">Bu mekânı gizle</button>
+                                </div>
+                            </div>`}
+                    </div>
                 </div>
             </div>
         </article>`;
@@ -589,7 +594,190 @@
                     </section>
                 </div>
             </div>
+            <aside class="compare-tray" data-compare-bar aria-live="polite" hidden></aside>
         </main>`;
+    }
+
+    function updateCompareUI() {
+        for (const btn of document.querySelectorAll("[data-compare-toggle]")) {
+            const id = Number(btn.dataset.compareToggle);
+            const active = state.compareIds.includes(id);
+            btn.setAttribute("aria-pressed", String(active));
+            btn.innerHTML = `${active ? icon("check", { size: 13 }) : ""}${active ? "Seçildi" : "Karşılaştır"}`;
+        }
+        const bar = document.querySelector("[data-compare-bar]");
+        if (!bar) return;
+        const selected = state.compareIds
+            .map(id => state.businesses.find(b => b.id === id))
+            .filter(Boolean);
+        if (!selected.length) {
+            bar.hidden = true;
+            bar.innerHTML = "";
+            return;
+        }
+        bar.hidden = false;
+        const ready = selected.length === 2;
+        bar.innerHTML = `
+            <div class="compare-tray-inner">
+                <div class="compare-tray-slots">
+                    ${selected.map(b => `<span class="compare-slot-chip">
+                        <strong>${escapeHtml(b.name)}</strong>
+                        <button type="button" class="compare-slot-remove" data-compare-remove="${b.id}" aria-label="${escapeHtml(b.name)} seçimini kaldır">${icon("x", { size: 13 })}</button>
+                    </span>`).join("")}
+                    ${!ready ? `<span class="compare-slot-empty">+ 1 mekân daha seç</span>` : ""}
+                </div>
+                <div class="compare-tray-actions">
+                    <button type="button" class="outline-button os-small" data-compare-clear>Temizle</button>
+                    <button type="button" class="primary-button os-small" data-compare-open ${ready ? "" : "disabled"}>Yan Yana Karşılaştır</button>
+                </div>
+            </div>`;
+    }
+
+    function toggleComparePlace(id) {
+        if (!Number.isFinite(id)) return;
+        const idx = state.compareIds.indexOf(id);
+        if (idx >= 0) {
+            state.compareIds.splice(idx, 1);
+        } else if (state.compareIds.length >= 2) {
+            state.compareIds = [state.compareIds[1], id];
+        } else {
+            state.compareIds.push(id);
+        }
+        updateCompareUI();
+    }
+
+    async function openCompareModal() {
+        if (state.compareIds.length !== 2) return;
+        document.querySelector("[data-compare-dialog]")?.remove();
+        const dialog = document.createElement("dialog");
+        dialog.className = "compare-dialog";
+        dialog.dataset.compareDialog = "true";
+        dialog.setAttribute("aria-labelledby", "compare-dialog-title");
+        dialog.innerHTML = `
+            <div class="compare-dialog-head">
+                <div>
+                    <span class="discovery-eyebrow">Karar Yardımcısı</span>
+                    <h2 id="compare-dialog-title">Mekân Karşılaştırma</h2>
+                </div>
+                <button type="button" class="outline-button os-small" data-compare-close>Kapat</button>
+            </div>
+            <div class="compare-dialog-body" data-compare-body>
+                <p class="os-muted">Karşılaştırma tablosu hazırlanıyor…</p>
+            </div>`;
+        document.body.appendChild(dialog);
+        dialog.addEventListener("close", () => dialog.remove());
+        dialog.addEventListener("click", event => {
+            if (event.target === dialog || event.target.closest("[data-compare-close]")) {
+                dialog.close();
+            }
+            if (event.target.closest("a[data-nav]")) {
+                dialog.close();
+            }
+        });
+        if (typeof dialog.showModal === "function") dialog.showModal();
+        else dialog.setAttribute("open", "");
+
+        try {
+            const res = await fetch(`/api/businesses/compare?ids=${state.compareIds.join(",")}`, { cache: "no-store" });
+            const payload = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(payload.message || "Karşılaştırma yüklenemedi.");
+            const [a, b] = payload.items || [];
+            if (!a || !b) throw new Error("Karşılaştırma verisi eksik.");
+            const matrix = Array.isArray(payload.amenityMatrix) ? payload.amenityMatrix : [];
+            const body = dialog.querySelector("[data-compare-body]");
+            if (!body) return;
+
+            const userLoc = window.OnerseneBusiness?.currentLocation?.() || null;
+            const distA = userLoc && Number.isFinite(a.latitude) ? distanceKm(userLoc, a) : null;
+            const distB = userLoc && Number.isFinite(b.latitude) ? distanceKm(userLoc, b) : null;
+            const bestRating = (a.rating != null && b.rating != null && a.rating !== b.rating)
+                ? (a.rating > b.rating ? a.id : b.id) : null;
+            const bestDist = (distA != null && distB != null && Math.abs(distA - distB) > 0.05)
+                ? (distA < distB ? a.id : b.id) : null;
+
+            const renderHeaderCell = item => {
+                const photo = getBusinessPhoto(item);
+                return `<div class="compare-place-head">
+                    <img src="${escapeHtml(photo)}" alt="${escapeHtml(item.name)}" loading="lazy" onerror="this.remove()">
+                    <div>
+                        <span class="discovery-eyebrow">${escapeHtml(item.categoryName)}</span>
+                        <h3><a href="/business-detail?id=${item.id}" data-nav>${escapeHtml(item.name)}</a></h3>
+                        ${verifiedBadge(item, true)}
+                    </div>
+                </div>`;
+            };
+
+            const renderRating = item => item.rating == null
+                ? `<span class="os-muted">Yeni işletme</span>`
+                : `<span class="compare-metric${bestRating === item.id ? " is-winner" : ""}">${icon("star", { size: 14 })} <strong>${escapeHtml(item.rating)}</strong>${item.reviewCount ? ` <small>(${item.reviewCount})</small>` : ""}</span>`;
+
+            const renderDist = (item, dKm) => dKm == null
+                ? `<span class="os-muted">${escapeHtml(shortNeighborhood(item.address) || item.address)}</span>`
+                : `<span class="compare-metric${bestDist === item.id ? " is-winner" : ""}"><strong>${escapeHtml(formatDistance(dKm))}</strong> <small>· ${escapeHtml(shortNeighborhood(item.address))}</small></span>`;
+
+            const renderOpen = item => {
+                const st = item.openStatus || { state: "unknown", label: "Saat bilgisi yok" };
+                return `<div class="compare-hours-cell">
+                    <span class="os-open-badge os-open-${escapeHtml(st.state)}">${escapeHtml(st.label)}</span>
+                    <small>${escapeHtml(item.openingHoursSummary)}</small>
+                </div>`;
+            };
+
+            const renderCampaigns = item => item.campaigns?.length
+                ? `<div class="compare-campaigns-cell">${item.campaigns.map(c => `<span class="os-campaign-chip">${icon("percent", { size: 12 })}${escapeHtml(c.discountText ? `${c.discountText} · ${c.title}` : c.title)}</span>`).join("")}</div>`
+                : `<span class="os-muted">Aktif kampanya yok</span>`;
+
+            body.innerHTML = `<div class="compare-table-wrap">
+                <table class="compare-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="compare-row-label">Özellik</th>
+                            <th scope="col">${renderHeaderCell(a)}</th>
+                            <th scope="col">${renderHeaderCell(b)}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <th scope="row">Puan</th>
+                            <td>${renderRating(a)}</td>
+                            <td>${renderRating(b)}</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Mesafe / Konum</th>
+                            <td>${renderDist(a, distA)}</td>
+                            <td>${renderDist(b, distB)}</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Fiyat seviyesi</th>
+                            <td><strong>${escapeHtml(a.priceLabel)}</strong></td>
+                            <td><strong>${escapeHtml(b.priceLabel)}</strong></td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Çalışma saatleri</th>
+                            <td>${renderOpen(a)}</td>
+                            <td>${renderOpen(b)}</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Aktif kampanyalar</th>
+                            <td>${renderCampaigns(a)}</td>
+                            <td>${renderCampaigns(b)}</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Olanaklar</th>
+                            <td>${matrix.length
+                                ? `<ul class="compare-amenity-list">${matrix.map(m => `<li class="${a.amenities.includes(m.key) ? "has-it" : "no-it"}">${a.amenities.includes(m.key) ? icon("check", { size: 13 }) : "—"} <span>${escapeHtml(m.label)}</span></li>`).join("")}</ul>`
+                                : `<span class="os-muted">Belirtilmemiş</span>`}</td>
+                            <td>${matrix.length
+                                ? `<ul class="compare-amenity-list">${matrix.map(m => `<li class="${b.amenities.includes(m.key) ? "has-it" : "no-it"}">${b.amenities.includes(m.key) ? icon("check", { size: 13 }) : "—"} <span>${escapeHtml(m.label)}</span></li>`).join("")}</ul>`
+                                : `<span class="os-muted">Belirtilmemiş</span>`}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>`;
+        } catch (err) {
+            const body = dialog.querySelector("[data-compare-body]");
+            if (body) body.innerHTML = `<p class="saved-message" role="alert">${escapeHtml(err.message)}</p>`;
+        }
     }
 
     function setResults(items, error) {
@@ -628,6 +816,7 @@
             container.insertAdjacentHTML("beforeend", `<button type="button" class="saved-control feedback-hidden-toggle" data-toggle-hidden
                 aria-pressed="${showHidden}">${hiddenKey.split(",").length} gizli mekân · ${showHidden ? "Gizle" : "Göster"}</button>`);
         }
+        updateCompareUI();
     }
 
     function clearSelectedBusiness() {
@@ -1256,6 +1445,25 @@
     });
 
     document.addEventListener("click", event => {
+        const compareBtn = event.target.closest("[data-compare-toggle]");
+        if (compareBtn) {
+            toggleComparePlace(Number(compareBtn.dataset.compareToggle));
+            return;
+        }
+        const compareRemove = event.target.closest("[data-compare-remove]");
+        if (compareRemove) {
+            toggleComparePlace(Number(compareRemove.dataset.compareRemove));
+            return;
+        }
+        if (event.target.closest("[data-compare-clear]")) {
+            state.compareIds = [];
+            updateCompareUI();
+            return;
+        }
+        if (event.target.closest("[data-compare-open]")) {
+            openCompareModal();
+            return;
+        }
         const trigger = event.target.closest("[data-place-menu]");
         const action = event.target.closest("[data-hide-place], [data-unhide-place]");
         if (trigger) {

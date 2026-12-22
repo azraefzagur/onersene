@@ -330,6 +330,78 @@ def get_amenities():
     return json_response([{"key": key, "label": label} for key, label in catalog.AMENITIES.items() if key in present])
 
 
+import hours as _cmp_hours
+
+
+PRICE_LABELS = {
+    "low": "₺ · Ekonomik",
+    "mid": "₺₺ · Orta",
+    "high": "₺₺₺ · Yüksek",
+}
+
+
+def _hours_summary_for(business):
+    sched = _cmp_hours.schedule_for(business)
+    if sched:
+        rows = _cmp_hours.format_schedule_rows(sched)
+        texts = {r["text"] for r in rows}
+        if len(texts) == 1:
+            return f"Her gün {rows[0]['text']}"
+        now_idx = _cmp_hours.now_istanbul().weekday()
+        today_row = rows[now_idx]
+        return f"Bugün ({today_row['label']}): {today_row['text']}"
+    raw = str(business.get("openingHours") or "").strip()
+    return raw or "Belirtilmemiş"
+
+
+@bp.get("/businesses/compare")
+def compare_businesses():
+    raw_ids = (request.args.get("ids") or "").strip()
+    parts = [p.strip() for p in raw_ids.split(",") if p.strip()]
+    if len(parts) != 2 or not all(re.fullmatch(r"[1-9][0-9]{0,18}", p) for p in parts):
+        raise ApiError(400, "Karşılaştırma için 2 farklı işletme seçilmelidir", "ids")
+    ids = [int(p) for p in parts]
+    if ids[0] == ids[1]:
+        raise ApiError(400, "Aynı işletme iki kez karşılaştırılamaz", "ids")
+    by_id = {b["id"]: b for b in catalog.all_businesses()}
+    for bid in ids:
+        if bid not in by_id:
+            raise ApiError(404, "Seçilen işletmelerden biri bulunamadı")
+    levels = catalog.price_levels_for(ids)
+    items = []
+    for bid in ids:
+        b = by_id[bid]
+        level = levels.get(bid)
+        amenities = b.get("amenities") or []
+        items.append({
+            "id": b["id"],
+            "name": b["name"],
+            "categoryId": b["categoryId"],
+            "categoryName": b.get("categoryName", ""),
+            "address": b.get("address", ""),
+            "phone": b.get("phone", ""),
+            "latitude": b.get("latitude"),
+            "longitude": b.get("longitude"),
+            "coverPhoto": b.get("coverPhoto"),
+            "verified": bool(b.get("verified")),
+            "rating": b.get("rating"),
+            "reviewCount": b.get("reviewCount", 0),
+            "priceLevel": level,
+            "priceLabel": PRICE_LABELS.get(level, "Belirtilmemiş"),
+            "openStatus": _cmp_hours.open_status(b),
+            "openingHoursSummary": _hours_summary_for(b),
+            "amenities": amenities,
+            "amenityLabels": catalog.amenity_labels(amenities),
+            "campaigns": catalog.active_campaigns(bid),
+            "menuCount": len(catalog.menu_for(bid)),
+        })
+    all_amenity_keys = list(dict.fromkeys([k for item in items for k in item["amenities"] if k in catalog.AMENITIES]))
+    return json_response({
+        "items": items,
+        "amenityMatrix": [{"key": k, "label": catalog.AMENITIES[k]} for k in all_amenity_keys],
+    })
+
+
 @bp.get("/campaigns")
 def list_campaigns():
     return json_response(public_campaigns())
