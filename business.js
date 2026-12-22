@@ -350,7 +350,11 @@
         for (const item of menu) (sections[item.section] ||= []).push(item);
         return `<section class="os-detail-block"><h2>Menü</h2>${Object.entries(sections).map(([section, items]) => `
             <h3 class="os-menu-section">${escapeHtml(section)}</h3>
-            <ul class="os-menu-list">${items.map(item => `<li><span><strong>${escapeHtml(item.name)}</strong>${item.description ? `<small>${escapeHtml(item.description)}</small>` : ""}</span><span class="os-price">${formatPrice(item.price)}</span></li>`).join("")}</ul>`).join("")}
+            <ul class="os-menu-list">${items.map(item => `<li class="os-menu-row${item.imageUrl ? " has-photo" : ""}">
+                ${item.imageUrl ? `<img class="os-menu-detail-thumb" src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.name)}" loading="lazy">` : ""}
+                <span class="os-menu-row-text"><strong>${escapeHtml(item.name)}</strong>${item.description ? `<small>${escapeHtml(item.description)}</small>` : ""}</span>
+                <span class="os-price">${formatPrice(item.price)}</span>
+            </li>`).join("")}</ul>`).join("")}
         </section>`;
     }
 
@@ -1138,22 +1142,41 @@
     }
 
     function menuForm(item, sections) {
-        const m = item || { section: "", name: "", description: "", price: "" };
-        return `<form data-business-form="menu" class="os-form" ${item ? `data-id="${item.id}"` : ""}>
-            <h2>${item ? "Ürünü düzenle" : "Menüye ürün ekle"}</h2>
-            <div class="os-grid-2">
-                <label>Bölüm<input name="section" value="${escapeHtml(m.section)}" list="os-sections" required maxlength="50" placeholder="Örn. Kahveler"></label>
-                <label>Ürün adı<input name="name" value="${escapeHtml(m.name)}" required maxlength="80"></label>
+        const m = item || { section: "", name: "", description: "", price: "", imageUrl: null };
+        return `<form data-business-form="menu" class="os-form os-menu-form" ${item ? `data-id="${item.id}"` : ""}>
+            <div class="os-section-head">
+                <h2>${item ? "Ürünü düzenle" : "Menüye yeni ürün ekle"}</h2>
+                ${item ? `<span class="os-status os-status-planned">Düzenleme modu</span>` : ""}
             </div>
-            <datalist id="os-sections">${sections.map(s => `<option value="${escapeHtml(s)}">`).join("")}</datalist>
-            <div class="os-grid-2">
-                <label>Açıklama<input name="description" value="${escapeHtml(m.description)}" maxlength="200"></label>
-                <label>Fiyat (₺)<input name="price" type="number" min="0" step="0.01" value="${escapeHtml(m.price)}" required></label>
-            </div>
-            <p class="os-form-error" role="alert" hidden></p>
-            <div class="os-row">
-                <button class="primary-button" type="submit">${item ? "Kaydet" : "Ekle"}</button>
-                ${item ? `<button type="button" class="outline-button" data-cancel-edit>Vazgeç</button>` : ""}
+            <div class="os-menu-form-layout">
+                <div class="os-menu-form-upload">
+                    <div class="os-menu-form-preview${m.imageUrl ? " has-image" : ""}" data-menu-form-preview>
+                        ${m.imageUrl
+                            ? `<img src="${escapeHtml(m.imageUrl)}" alt="${escapeHtml(m.name || "Ürün görseli")}">`
+                            : `<span class="os-menu-placeholder-icon">${icon("book", { size: 22 })}</span><small>Ürün görseli</small>`}
+                    </div>
+                    <label class="outline-button os-small os-file-button os-menu-upload-label">
+                        <span>${m.imageUrl ? "Görseli değiştir" : "Görsel seç"}</span>
+                        <input type="file" name="menuPhoto" accept="image/jpeg,image/png,image/webp" data-menu-form-photo hidden>
+                    </label>
+                    <small class="os-muted os-menu-upload-hint">JPEG, PNG, WebP · maks. 2 MB</small>
+                </div>
+                <div class="os-menu-form-fields">
+                    <div class="os-grid-2">
+                        <label>Bölüm<input name="section" value="${escapeHtml(m.section)}" list="os-sections" required maxlength="50" placeholder="Örn. Kahveler"></label>
+                        <label>Ürün adı<input name="name" value="${escapeHtml(m.name)}" required maxlength="80" placeholder="Örn. Filtre Kahve"></label>
+                    </div>
+                    <datalist id="os-sections">${sections.map(s => `<option value="${escapeHtml(s)}">`).join("")}</datalist>
+                    <div class="os-grid-2">
+                        <label>Açıklama<input name="description" value="${escapeHtml(m.description)}" maxlength="200" placeholder="İçerik, porsiyon veya not…"></label>
+                        <label>Fiyat (₺)<input name="price" type="number" min="0" step="0.01" value="${escapeHtml(m.price)}" required placeholder="0.00"></label>
+                    </div>
+                    <p class="os-form-error" role="alert" hidden></p>
+                    <div class="os-row">
+                        <button class="primary-button" type="submit">${item ? "Değişiklikleri kaydet" : "Ürünü ekle"}</button>
+                        ${item ? `<button type="button" class="outline-button" data-cancel-edit>Vazgeç</button>` : ""}
+                    </div>
+                </div>
             </div>
         </form>`;
     }
@@ -1167,18 +1190,55 @@
             if (!data) return noBusinessYet("pmenu");
             const menu = data.items;
             const sections = [...new Set(menu.map(item => item.section))];
-            page(`<header class="os-page-head"><span class="discovery-eyebrow">İşletme paneli</span><h1>${escapeHtml(data.business.name)}</h1></header>
-                <section class="panel os-section">${menuForm(menu.find(item => item.id === editId), sections)}</section>
-                <section class="panel os-section"><h2>Menü</h2>
-                    ${sections.length ? sections.map(section => `<h3 class="os-menu-section">${escapeHtml(section)}</h3>
-                        <ul class="os-manage-list">${menu.filter(item => item.section === section).map(item => `<li>
-                            <div><strong>${escapeHtml(item.name)}</strong>${item.description ? `<small>${escapeHtml(item.description)}</small>` : ""}</div>
-                            <span class="os-price">${formatPrice(item.price)}</span>
-                            <div class="os-row">
-                                <button type="button" class="outline-button os-small" data-edit-menu="${item.id}">Düzenle</button>
-                                <button type="button" class="outline-button os-small os-danger" data-delete-menu="${item.id}">Sil</button>
-                            </div></li>`).join("")}</ul>`).join("")
-                    : `<div class="ui-empty-state ui-empty-compact"><span class="ui-empty-icon">${icon("book", { size: 20 })}</span><strong>Menün henüz boş</strong><p>Yukarıdaki formdan eklediğin ürünler işletme detay sayfasında görünür.</p></div>`}
+            page(`<header class="os-page-head os-subpanel-head">
+                    <div>
+                        <span class="discovery-eyebrow">İşletme paneli · Menü yönetimi</span>
+                        <h1>${escapeHtml(data.business.name)}</h1>
+                        <p class="os-muted">${menu.length ? `${sections.length} bölüm · ${menu.length} ürün` : "Ürünlerini fotoğraf ve fiyatlarıyla sergile."}</p>
+                    </div>
+                    <a href="/panel" data-nav class="outline-button os-small">${icon("arrow-left", { size: 16 })}Özete dön</a>
+                </header>
+                <section class="panel os-section os-pro-card">${menuForm(menu.find(item => item.id === editId), sections)}</section>
+                <section class="panel os-section os-pro-card">
+                    <div class="os-section-head">
+                        <h2>Menüdeki ürünler</h2>
+                        ${menu.length ? `<span class="os-count-pill">${menu.length} ürün</span>` : ""}
+                    </div>
+                    ${sections.length ? sections.map(section => {
+                        const group = menu.filter(item => item.section === section);
+                        return `<div class="os-menu-group">
+                            <div class="os-menu-group-head">
+                                <h3 class="os-menu-section">${escapeHtml(section)}</h3>
+                                <span class="os-count-pill os-small">${group.length}</span>
+                            </div>
+                            <div class="os-menu-manage-grid">${group.map(item => `<article class="os-menu-manage-card">
+                                <div class="os-menu-manage-main">
+                                    <div class="os-menu-thumb${item.imageUrl ? " has-image" : ""}">
+                                        ${item.imageUrl
+                                            ? `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.name)}" loading="lazy">`
+                                            : icon("book", { size: 22 })}
+                                    </div>
+                                    <div class="os-menu-manage-info">
+                                        <div class="os-menu-manage-title-row">
+                                            <strong>${escapeHtml(item.name)}</strong>
+                                            <span class="os-price-pill">${formatPrice(item.price)}</span>
+                                        </div>
+                                        ${item.description ? `<p>${escapeHtml(item.description)}</p>` : `<p class="os-muted">Açıklama eklenmemiş</p>`}
+                                    </div>
+                                </div>
+                                <div class="os-menu-manage-actions">
+                                    <label class="outline-button os-small os-file-button">
+                                        <span>${item.imageUrl ? "Görseli değiştir" : "Görsel yükle"}</span>
+                                        <input type="file" accept="image/jpeg,image/png,image/webp" data-menu-image="${item.id}" hidden>
+                                    </label>
+                                    ${item.imageUrl ? `<button type="button" class="outline-button os-small" data-delete-menu-image="${item.id}">Görseli sil</button>` : ""}
+                                    <button type="button" class="outline-button os-small" data-edit-menu="${item.id}">Düzenle</button>
+                                    <button type="button" class="outline-button os-small os-danger" data-delete-menu="${item.id}">Sil</button>
+                                </div>
+                            </article>`).join("")}</div>
+                        </div>`;
+                    }).join("")
+                    : `<div class="ui-empty-state ui-empty-compact"><span class="ui-empty-icon">${icon("book", { size: 20 })}</span><strong>Menün henüz boş</strong><p>Yukarıdaki formdan görselli ürün eklediğinde işletme detay sayfasında modern kartlar olarak görünür.</p></div>`}
                 </section>`, "pmenu");
         }).catch(error => {
             if (request === state.request) errorPage("pmenu", error.message);
@@ -1203,8 +1263,34 @@
         },
         async menu(form) {
             const id = form.dataset.id;
-            await api("/api/my/menu" + (id ? "/" + id : ""), id ? "PUT" : "POST", formData(form));
-            toast(id ? "Ürün güncellendi." : "Ürün eklendi.", "success");
+            const fileInput = form.querySelector("[data-menu-form-photo]");
+            const file = fileInput?.files?.[0] || null;
+            const payload = formData(form);
+            delete payload.menuPhoto;
+            const saved = await api("/api/my/menu" + (id ? "/" + id : ""), id ? "PUT" : "POST", payload);
+            if (file && saved?.id) {
+                if (!ALLOWED_PHOTO_TYPES.has(file.type)) {
+                    toast("Ürün kaydedildi ancak yalnızca JPEG, PNG veya WebP görsel yüklenebilir.", "error");
+                } else if (file.size > MAX_PHOTO_BYTES) {
+                    toast("Ürün kaydedildi ancak görsel en fazla 2 MB olabilir.", "error");
+                } else {
+                    const response = await fetch(`/api/my/menu/${saved.id}/image`, {
+                        method: "POST",
+                        credentials: "same-origin",
+                        headers: { "Content-Type": file.type, "X-Onersene-Request": "1" },
+                        body: file
+                    });
+                    if (!response.ok) {
+                        const err = await response.json().catch(() => null);
+                        toast(err?.message || "Ürün kaydedildi ancak görsel yüklenemedi.", "error");
+                    } else {
+                        toast(id ? "Ürün ve görseli güncellendi." : "Ürün ve görseli eklendi.", "success");
+                        return renderPanelMenu();
+                    }
+                }
+            } else {
+                toast(id ? "Ürün güncellendi." : "Ürün eklendi.", "success");
+            }
             renderPanelMenu();
         },
         async ownerReply(form) {
@@ -1310,6 +1396,13 @@
                 renderPanelCampaigns();
             });
         }
+        if ("deleteMenuImage" in data) {
+            return confirmAndRun("Ürün görseli kaldırılsın mı?", async () => {
+                await api(`/api/my/menu/${data.deleteMenuImage}/image`, "DELETE");
+                toast("Ürün görseli kaldırıldı.");
+                renderPanelMenu();
+            });
+        }
         if ("deleteMenu" in data) {
             return confirmAndRun("Bu ürün menüden silinsin mi?", async () => {
                 await api(`/api/my/menu/${data.deleteMenu}`, "DELETE");
@@ -1397,9 +1490,60 @@
         }
     }
 
+    async function uploadMenuImage(input) {
+        const file = input.files?.[0];
+        if (!file) return;
+        const id = input.dataset.menuImage;
+        if (!ALLOWED_PHOTO_TYPES.has(file.type)) {
+            input.value = "";
+            return toast("Yalnızca JPEG, PNG veya WebP görsel yüklenebilir.", "error");
+        }
+        if (file.size > MAX_PHOTO_BYTES) {
+            input.value = "";
+            return toast("Görsel en fazla 2 MB olabilir.", "error");
+        }
+        input.disabled = true;
+        try {
+            const response = await fetch(`/api/my/menu/${id}/image`, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": file.type, "X-Onersene-Request": "1" },
+                body: file
+            });
+            const payload = await response.json().catch(() => null);
+            if (!response.ok) throw new Error(payload?.message || "Görsel yüklenemedi.");
+            toast("Ürün görseli kaydedildi.", "success");
+            renderPanelMenu();
+        } catch (error) {
+            toast(error.message, "error");
+        } finally {
+            input.disabled = false;
+            input.value = "";
+        }
+    }
+
+    function previewMenuFormPhoto(input) {
+        const file = input.files?.[0];
+        const preview = input.closest("form")?.querySelector("[data-menu-form-preview]");
+        if (!preview || !file) return;
+        if (!ALLOWED_PHOTO_TYPES.has(file.type)) {
+            input.value = "";
+            return toast("Yalnızca JPEG, PNG veya WebP görsel seçilebilir.", "error");
+        }
+        if (file.size > MAX_PHOTO_BYTES) {
+            input.value = "";
+            return toast("Görsel en fazla 2 MB olabilir.", "error");
+        }
+        const url = URL.createObjectURL(file);
+        preview.classList.add("has-image");
+        preview.innerHTML = `<img src="${escapeHtml(url)}" alt="Seçilen ürün görseli">`;
+    }
+
     document.addEventListener("change", event => {
         if (event.target.matches("[data-photo-upload]")) uploadPhoto(event.target);
         if (event.target.matches("[data-campaign-image]")) uploadCampaignImage(event.target);
+        if (event.target.matches("[data-menu-image]")) uploadMenuImage(event.target);
+        if (event.target.matches("[data-menu-form-photo]")) previewMenuFormPhoto(event.target);
     });
 
     window.OnerseneBusiness = {
