@@ -1123,24 +1123,49 @@
             if (!data) return noBusinessYet("pcampaigns");
             const campaigns = data.items;
             state.panelCampaigns = campaigns;
-            page(`<header class="os-page-head"><span class="discovery-eyebrow">İşletme paneli</span><h1>${escapeHtml(data.business.name)}</h1></header>
-                <section class="panel os-section">${campaignForm(campaigns.find(c => c.id === editId))}</section>
-                <section class="panel os-section"><h2>Kampanyaların</h2>
-                    ${campaigns.length ? `<ul class="os-manage-list">${campaigns.map(c => {
+            const liveCount = campaigns.filter(c => campaignStatus(c)[1] === "live").length;
+            page(`<header class="os-page-head os-subpanel-head">
+                    <div>
+                        <span class="discovery-eyebrow">İşletme paneli · Kampanya yönetimi</span>
+                        <h1>${escapeHtml(data.business.name)}</h1>
+                        <p class="os-muted">${campaigns.length ? `${campaigns.length} kampanya · ${liveCount} yayında` : "Kampanya oluşturup haritada turuncu pinle öne çık."}</p>
+                    </div>
+                    <a href="/panel" data-nav class="outline-button os-small">${icon("arrow-left", { size: 16 })}Özete dön</a>
+                </header>
+                <section class="panel os-section os-pro-card">${campaignForm(campaigns.find(c => c.id === editId))}</section>
+                <section class="panel os-section os-pro-card">
+                    <div class="os-section-head">
+                        <h2>Kampanyaların</h2>
+                        ${campaigns.length ? `<span class="os-count-pill">${liveCount}/${campaigns.length} yayında</span>` : ""}
+                    </div>
+                    ${campaigns.length ? `<div class="os-campaign-manage-list">${campaigns.map(c => {
                         const [label, kind] = campaignStatus(c);
                         const views = c.stats?.views || { last7: 0, total: 0 };
                         const recs = c.stats?.recommended || { last7: 0, total: 0 };
-                        return `<li>
-                            <div class="os-campaign-manage-info">
-                                ${c.imageUrl ? `<img class="os-campaign-thumb" src="${escapeHtml(c.imageUrl)}" alt="${escapeHtml(c.title)}" loading="lazy">` : ""}
-                                <div>
-                                    <strong>${escapeHtml(c.title)}</strong> ${c.discountText ? `<span class="os-discount os-small">${escapeHtml(c.discountText)}</span>` : ""}
-                                    <small>${formatDate(c.startsOn)} – ${c.endsOn ? formatDate(c.endsOn) : "süresiz"}</small>
-                                    <small class="os-campaign-stats-line">Görüntülenme: 7g <strong>${views.last7}</strong> / Toplam <strong>${views.total}</strong> · Öneri: 7g <strong>${recs.last7}</strong> / Toplam <strong>${recs.total}</strong></small>
+                        return `<article class="os-campaign-manage-card">
+                            <div class="os-campaign-manage-top">
+                                <div class="os-campaign-manage-media${c.imageUrl ? " has-image" : ""}">
+                                    ${c.imageUrl
+                                        ? `<img src="${escapeHtml(c.imageUrl)}" alt="${escapeHtml(c.title)}" loading="lazy">`
+                                        : icon("percent", { size: 22 })}
+                                </div>
+                                <div class="os-campaign-manage-body">
+                                    <div class="os-campaign-manage-title-row">
+                                        <strong>${escapeHtml(c.title)}</strong>
+                                        <span class="os-status os-status-${kind}">${label}</span>
+                                    </div>
+                                    <div class="os-campaign-manage-meta">
+                                        ${c.discountText ? `<span class="os-discount os-small">${escapeHtml(c.discountText)}</span>` : ""}
+                                        <small>${icon("clock", { size: 13 })} ${formatDate(c.startsOn)} – ${c.endsOn ? formatDate(c.endsOn) : "süresiz"}</small>
+                                    </div>
+                                    ${c.description ? `<p class="os-campaign-manage-desc">${escapeHtml(c.description)}</p>` : ""}
+                                    <div class="os-campaign-manage-stats">
+                                        <span class="os-metric-pill">Görüntülenme · 7g <strong>${views.last7}</strong> / Toplam <strong>${views.total}</strong></span>
+                                        <span class="os-metric-pill">Öneri · 7g <strong>${recs.last7}</strong> / Toplam <strong>${recs.total}</strong></span>
+                                    </div>
                                 </div>
                             </div>
-                            <span class="os-status os-status-${kind}">${label}</span>
-                            <div class="os-row">
+                            <div class="os-campaign-manage-actions">
                                 <label class="outline-button os-small os-file-button">
                                     <span>${c.imageUrl ? "Görseli değiştir" : "Görsel yükle"}</span>
                                     <input type="file" accept="image/jpeg,image/png,image/webp" data-campaign-image="${c.id}" hidden>
@@ -1149,8 +1174,9 @@
                                 <button type="button" class="outline-button os-small" data-edit-campaign="${c.id}">Düzenle</button>
                                 <button type="button" class="outline-button os-small" data-toggle-campaign="${c.id}">${c.isActive ? "Durdur" : "Yayına al"}</button>
                                 <button type="button" class="outline-button os-small os-danger" data-delete-campaign="${c.id}">Sil</button>
-                            </div></li>`;
-                    }).join("")}</ul>` : `<div class="ui-empty-state ui-empty-compact"><span class="ui-empty-icon">${icon("percent", { size: 20 })}</span><strong>Henüz kampanya yok</strong><p>Yayındaki kampanyalar haritada turuncu işaretle görünür ve öneri asistanında öne çıkar.</p></div>`}
+                            </div>
+                        </article>`;
+                    }).join("")}</div>` : `<div class="ui-empty-state ui-empty-compact"><span class="ui-empty-icon">${icon("percent", { size: 20 })}</span><strong>Henüz kampanya yok</strong><p>Yayındaki kampanyalar haritada turuncu işaretle görünür ve öneri asistanında öne çıkar.</p></div>`}
                 </section>`, "pcampaigns");
         }).catch(error => {
             if (request === state.request) errorPage("pcampaigns", error.message);

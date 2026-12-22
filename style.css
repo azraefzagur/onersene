@@ -6284,6 +6284,148 @@ h1, h2, h3,
     }
 }
 
+/* ==================== Pro Business Campaigns Manager ==================== */
+.os-campaign-manage-list {
+    display: grid;
+    gap: 14px;
+}
+
+.os-campaign-manage-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px 18px;
+    border-radius: 16px;
+    border: 1px solid var(--ui-border);
+    background: var(--ui-surface);
+    min-width: 0;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.os-campaign-manage-card:hover {
+    border-color: color-mix(in srgb, var(--ui-campaign) 28%, var(--ui-border));
+    box-shadow: var(--ui-shadow-sm);
+}
+
+.os-campaign-manage-top {
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+}
+
+.os-campaign-manage-media {
+    width: 74px;
+    height: 74px;
+    border-radius: 14px;
+    background: var(--ui-campaign-bg);
+    border: 1px solid color-mix(in srgb, var(--ui-campaign) 18%, var(--ui-border));
+    color: var(--ui-campaign-text);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    flex: none;
+}
+
+.os-campaign-manage-media.has-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.os-campaign-manage-body {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+}
+
+.os-campaign-manage-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.os-campaign-manage-title-row strong {
+    font-size: 16px;
+    line-height: 1.25;
+}
+
+.os-campaign-manage-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    color: var(--ui-text-muted);
+    font-size: 13px;
+}
+
+.os-campaign-manage-meta small {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.os-campaign-manage-desc {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--ui-text-2);
+}
+
+.os-campaign-manage-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 2px;
+}
+
+.os-metric-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--ui-surface-2);
+    border: 1px solid var(--ui-border-subtle);
+    color: var(--ui-text-muted);
+    font-size: 12px;
+}
+
+.os-metric-pill strong {
+    color: var(--ui-text);
+}
+
+.os-campaign-manage-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--ui-border-subtle);
+}
+
+.os-campaign-manage-actions .outline-button {
+    min-height: 34px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    border-radius: 10px;
+    white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+    .os-campaign-manage-top {
+        grid-template-columns: 58px minmax(0, 1fr);
+    }
+
+    .os-campaign-manage-media {
+        width: 58px;
+        height: 58px;
+    }
+}
+
 .profile-item {
     display: grid;
     grid-template-columns: 56px minmax(0, 1fr) auto;
