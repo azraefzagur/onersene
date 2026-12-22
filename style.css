@@ -4629,6 +4629,178 @@ h1, h2, h3,
     font-weight: 600;
 }
 
+/* ==================== In-App Notification Bell ==================== */
+.account-notif-slot {
+    display: inline-flex;
+    align-items: center;
+}
+
+.notif-bell-wrap {
+    position: relative;
+    display: inline-flex;
+}
+
+.notif-bell-btn {
+    position: relative;
+}
+
+.notif-badge {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--ui-campaign);
+    color: #ffffff;
+    font-size: 0.68rem;
+    font-weight: 800;
+    line-height: 18px;
+    text-align: center;
+    box-shadow: 0 0 0 2px var(--ui-surface);
+    font-variant-numeric: tabular-nums;
+}
+
+.notif-popover {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: min(360px, calc(100vw - 24px));
+    max-height: 440px;
+    overflow-y: auto;
+    border-radius: 18px;
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-border);
+    box-shadow: var(--ui-shadow-md);
+    z-index: 1100;
+    padding: 8px;
+}
+
+.notif-popover-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px 10px;
+    border-bottom: 1px solid var(--ui-border-subtle);
+}
+
+.notif-mark-all {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--ui-campaign-text);
+}
+
+.notif-list {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+}
+
+.notif-item-link {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 12px;
+    transition: background-color 150ms ease;
+}
+
+.notif-item-link:hover {
+    background: var(--ui-surface-2);
+}
+
+.notif-item.is-unread .notif-item-link {
+    background: color-mix(in srgb, var(--ui-campaign) 7%, var(--ui-surface));
+}
+
+.notif-item.is-unread .notif-item-link:hover {
+    background: color-mix(in srgb, var(--ui-campaign) 12%, var(--ui-surface));
+}
+
+.notif-item-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: var(--ui-surface-2);
+    color: var(--ui-text-2);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.notif-item-icon.is-coupon,
+.notif-item-icon.is-reminder {
+    background: var(--ui-campaign-bg);
+    color: var(--ui-campaign);
+}
+
+.notif-item-icon.is-verification {
+    background: var(--success-background);
+    color: var(--success-text);
+}
+
+.notif-item-icon.is-review {
+    background: var(--warning-background);
+    color: var(--warning-text);
+}
+
+.notif-item-body {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    flex: 1;
+}
+
+.notif-item-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.notif-item-title-row strong {
+    font-size: 0.88rem;
+    color: var(--ui-text);
+}
+
+.notif-unread-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--ui-campaign);
+    flex-shrink: 0;
+}
+
+.notif-item-text {
+    font-size: 0.82rem;
+    color: var(--ui-text-2);
+    line-height: 1.38;
+}
+
+.notif-item-time {
+    font-size: 0.74rem;
+    color: var(--ui-text-muted);
+}
+
+.notif-empty {
+    padding: 28px 16px;
+    text-align: center;
+    color: var(--ui-text-muted);
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    font-size: 0.88rem;
+}
+
+.notif-empty p {
+    margin: 0;
+}
+
 /* --- Fallback helper for broken/offline photos --- */
 .discovery-card-fallback {
     position: absolute;
