@@ -247,25 +247,25 @@
                 if (activeTab === "summary") {
                     const s = await api("/api/admin/summary");
                     view.innerHTML = `<div class="admin-kpi-grid">
-                        <div class="admin-kpi-card">
+                        <div class="os-stat admin-kpi-card">
                             <span class="admin-kpi-icon">${icon("user", { size: 18 })}</span>
                             <span class="admin-kpi-label">Toplam kullanıcı</span>
                             <strong>${s.totalUsers}</strong>
                             <small>Son 7 gün: +${s.recentUsers7d}</small>
                         </div>
-                        <div class="admin-kpi-card">
+                        <div class="os-stat admin-kpi-card">
                             <span class="admin-kpi-icon">${icon("hourglass", { size: 18 })}</span>
                             <span class="admin-kpi-label">Onay bekleyen başvuru</span>
                             <strong>${s.pendingApplications || 0}</strong>
                             <small>Askıdaki hesap: ${s.suspendedUsers}</small>
                         </div>
-                        <div class="admin-kpi-card">
+                        <div class="os-stat admin-kpi-card">
                             <span class="admin-kpi-icon">${icon("store", { size: 18 })}</span>
                             <span class="admin-kpi-label">Kayıtlı işletme</span>
                             <strong>${s.totalBusinesses}</strong>
                             <small>Kaldırılan: ${s.removedBusinesses}</small>
                         </div>
-                        <div class="admin-kpi-card">
+                        <div class="os-stat admin-kpi-card">
                             <span class="admin-kpi-icon">${icon("percent", { size: 18 })}</span>
                             <span class="admin-kpi-label">Yayındaki kampanya</span>
                             <strong>${s.liveCampaigns}</strong>
@@ -275,9 +275,9 @@
                     <section class="admin-panel-card admin-quick-section">
                         <h2>Hızlı yönetim</h2>
                         <div class="os-quick">
-                            <button type="button" class="admin-quick-btn" data-admin-tab="applications"><span>${icon("hourglass")}</span>Başvuruları incele (${s.pendingApplications || 0})</button>
-                            <button type="button" class="admin-quick-btn" data-admin-tab="businesses"><span>${icon("store")}</span>İşletmeleri yönet</button>
-                            <button type="button" class="admin-quick-btn" data-admin-tab="users"><span>${icon("user")}</span>Kullanıcıları yönet</button>
+                            <button type="button" class="admin-quick-btn" data-admin-jump="applications"><span>${icon("hourglass")}</span>Başvuruları incele (${s.pendingApplications || 0})</button>
+                            <button type="button" class="admin-quick-btn" data-admin-jump="businesses"><span>${icon("store")}</span>İşletmeleri yönet</button>
+                            <button type="button" class="admin-quick-btn" data-admin-jump="users"><span>${icon("user")}</span>Kullanıcıları yönet</button>
                         </div>
                     </section>`;
                 } else if (activeTab === "actions") {
@@ -308,9 +308,9 @@
         });
 
         root.addEventListener("click", async event => {
-            const tab = event.target.closest("[data-admin-tab]");
+            const tab = event.target.closest("[data-admin-tab], [data-admin-jump]");
             if (tab) {
-                activeTab = tab.dataset.adminTab;
+                activeTab = tab.dataset.adminTab || tab.dataset.adminJump;
                 searchQuery = "";
                 searchInput.value = "";
                 return loadTab();
