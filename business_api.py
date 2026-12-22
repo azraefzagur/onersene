@@ -290,8 +290,8 @@ def _my_items(method, resource, item_id=None):
             raise ApiError(404, "Kayıt bulunamadı")
         if method == "DELETE":
             old_image = None
-            if table == "campaigns":
-                img_row = db.execute("SELECT image_filename FROM campaigns WHERE id = ?", (item_id,)).fetchone()
+            if table in ("campaigns", "menu_items"):
+                img_row = db.execute(f"SELECT image_filename FROM {table} WHERE id = ?", (item_id,)).fetchone()
                 old_image = img_row["image_filename"] if img_row else None
             db.execute(f"DELETE FROM {table} WHERE id = ?", (item_id,))
             if old_image:
@@ -704,6 +704,61 @@ def my_menu():
 @bp.route("/my/menu/<pos_int:item_id>", methods=["PUT", "DELETE"])
 def my_menu_item(item_id):
     return _my_items(request.method, "menu", item_id)
+
+
+@bp.post("/my/menu/<pos_int:item_id>/image")
+def upload_menu_image(item_id):
+    raw = read_photo_bytes()
+    user = owner()
+    declared = request.mimetype
+    if declared not in PHOTO_TYPES:
+        raise ApiError(415, "Yalnızca JPEG, PNG veya WebP görsel yüklenebilir", "photo")
+    detected = detect_image_mime(raw)
+    if detected != declared:
+        raise ApiError(400, "Geçersiz veya bozuk görsel dosyası", "photo")
+    filename = f"{secrets.token_urlsafe(24)}{PHOTO_TYPES[detected]}"
+    target_dir = uploads_dir()
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        business_id = owned_business(db, user)["id"]
+        row = db.execute(
+            "SELECT id, image_filename FROM menu_items WHERE id = ? AND business_id = ?",
+            (item_id, business_id),
+        ).fetchone()
+        if not row:
+            raise ApiError(404, "Kayıt bulunamadı")
+        old_filename = row["image_filename"]
+        target_dir.mkdir(parents=True, exist_ok=True)
+        file_path = target_dir / filename
+        file_path.write_bytes(raw)
+        try:
+            db.execute("UPDATE menu_items SET image_filename = ? WHERE id = ?", (filename, item_id))
+            updated = db.execute("SELECT * FROM menu_items WHERE id = ?", (item_id,)).fetchone()
+        except Exception:
+            file_path.unlink(missing_ok=True)
+            raise
+    if old_filename:
+        (target_dir / old_filename).unlink(missing_ok=True)
+    return json_response(catalog.menu_from_row(updated), 200)
+
+
+@bp.delete("/my/menu/<pos_int:item_id>/image")
+def delete_menu_image(item_id):
+    user = owner()
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        business_id = owned_business(db, user)["id"]
+        row = db.execute(
+            "SELECT id, image_filename FROM menu_items WHERE id = ? AND business_id = ?",
+            (item_id, business_id),
+        ).fetchone()
+        if not row:
+            raise ApiError(404, "Kayıt bulunamadı")
+        old_filename = row["image_filename"]
+        db.execute("UPDATE menu_items SET image_filename = NULL WHERE id = ?", (item_id,))
+    if old_filename:
+        (uploads_dir() / old_filename).unlink(missing_ok=True)
+    return empty_response(204)
 
 
 @bp.get("/my/photos")
