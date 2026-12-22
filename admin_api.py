@@ -116,8 +116,13 @@ def admin_applications():
         for b in catalog.DEMO_BUSINESSES
     ]
     items = []
+    with connect() as db:
+        covers = {
+            row["id"]: catalog.cover_photo_for(db, row["id"])
+            for row in rows
+        }
     for row in rows:
-        item = catalog.business_from_row(row)
+        item = catalog.business_from_row(row, covers.get(row["id"]))
         item["ownerEmail"] = row["owner_email"]
         item["ownerName"] = row["owner_name"]
         name_norm = row["name"].strip().casefold()
