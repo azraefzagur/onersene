@@ -6345,6 +6345,116 @@ h1, h2, h3,
     }
 }
 
+/* ==================== 7-Day SVG Trend Chart ==================== */
+.os-trend-head {
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.os-trend-head p {
+    margin: 4px 0 0;
+    font-size: 0.88rem;
+}
+
+.os-trend-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    font-size: 0.84rem;
+    color: var(--ui-text-muted);
+}
+
+.os-trend-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.os-trend-legend-item strong {
+    color: var(--ui-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.os-legend-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    display: inline-block;
+}
+
+.os-legend-dot.is-views {
+    background: var(--ui-ink);
+}
+
+.os-legend-dot.is-recs {
+    background: var(--ui-campaign);
+}
+
+.os-trend-chart-wrap {
+    width: 100%;
+    overflow-x: auto;
+    margin-top: 8px;
+}
+
+.os-trend-svg {
+    width: 100%;
+    min-width: 320px;
+    height: auto;
+    display: block;
+}
+
+.os-trend-grid {
+    stroke: var(--ui-border);
+    stroke-dasharray: 3 4;
+    stroke-width: 1;
+}
+
+.os-trend-axis-label {
+    fill: var(--ui-text-muted);
+    font-size: 11px;
+    font-family: Inter, sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+
+.os-area-stop-top {
+    stop-color: var(--ui-ink);
+    stop-opacity: 0.14;
+}
+
+.os-area-stop-bottom {
+    stop-color: var(--ui-ink);
+    stop-opacity: 0.01;
+}
+
+.os-trend-line {
+    fill: none;
+    stroke-width: 2.25;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.os-trend-line.is-views {
+    stroke: var(--ui-ink);
+}
+
+.os-trend-line.is-recs {
+    stroke: var(--ui-campaign);
+}
+
+.os-trend-dot {
+    stroke: var(--ui-surface);
+    stroke-width: 2;
+}
+
+.os-trend-dot.is-views {
+    fill: var(--ui-ink);
+}
+
+.os-trend-dot.is-recs {
+    fill: var(--ui-campaign);
+}
+
 /* ==================== Pro Business Campaigns Manager ==================== */
 .os-campaign-manage-list {
     display: grid;
