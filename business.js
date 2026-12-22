@@ -496,6 +496,26 @@
         overlay.querySelector("[data-lightbox-close]")?.focus();
     }
 
+    function renderDetailHours(extras) {
+        const rows = Array.isArray(extras.scheduleRows) ? extras.scheduleRows : [];
+        if (rows.length === 7) {
+            const st = extras.openStatus || { state: "unknown", label: "" };
+            return `<section class="os-detail-hours-card" data-hours-table>
+                <div class="os-detail-hours-head">
+                    <strong>${icon("clock", { size: 15 })} Çalışma saatleri</strong>
+                    ${st.label ? `<span class="os-open-badge os-open-${escapeHtml(st.state)}">${escapeHtml(st.label)}</span>` : ""}
+                </div>
+                <ul class="os-detail-hours-list">
+                    ${rows.map(r => `<li class="${r.day === extras.todayDay ? "is-today" : ""}${r.mode === "closed" ? " is-closed" : ""}">
+                        <span>${escapeHtml(r.label)}${r.day === extras.todayDay ? ` <em class="os-today-pill">Bugün</em>` : ""}</span>
+                        <strong>${escapeHtml(r.text)}</strong>
+                    </li>`).join("")}
+                </ul>
+            </section>`;
+        }
+        return extras.openingHours ? `<p><strong>Çalışma saatleri:</strong> ${escapeHtml(extras.openingHours)}</p>` : "";
+    }
+
     /* Detail page: physical conditions, opening hours, campaigns, menu and user reviews. */
     function mountExtras(container, businessId) {
         let active = true;
@@ -503,7 +523,7 @@
             if (!active || !container.isConnected) return;
             const photos = Array.isArray(extras.photos) ? extras.photos : [];
             container.innerHTML = `
-                ${extras.openingHours ? `<p><strong>Çalışma saatleri:</strong> ${escapeHtml(extras.openingHours)}</p>` : ""}
+                ${renderDetailHours(extras)}
                 ${extras.phone ? `<p><strong>Telefon:</strong> <a href="tel:${escapeHtml(extras.phone.replace(/\s/g, ""))}">${escapeHtml(extras.phone)}</a></p>` : ""}
                 ${chips(extras.amenityLabels)}
                 ${photos.length > 1 ? `<section class="os-detail-block"><h2>Fotoğraflar</h2><div class="os-photo-gallery">${photos.map((photo, idx) => `<button type="button" class="os-photo-gallery-btn" data-lightbox-index="${idx}" aria-label="Fotoğrafı büyüt (${idx + 1}/${photos.length})"><img src="${escapeHtml(photo.url)}" alt="${photo.isCover ? "Kapak fotoğrafı" : `İşletme fotoğrafı ${idx + 1}`}" loading="lazy"></button>`).join("")}</div></section>` : ""}
@@ -739,6 +759,187 @@
         return true;
     }
 
+    const WEEK_DAYS = [
+        ["mon", "Pazartesi"],
+        ["tue", "Salı"],
+        ["wed", "Çarşamba"],
+        ["thu", "Perşembe"],
+        ["fri", "Cuma"],
+        ["sat", "Cumartesi"],
+        ["sun", "Pazar"]
+    ];
+
+    function istanbulTodayKey() {
+        try {
+            const short = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Istanbul", weekday: "short" }).format(new Date()).toLowerCase();
+            if (WEEK_DAYS.some(([k]) => k === short)) return short;
+        } catch {
+            // Fallback to local clock if Intl timeZone is unavailable.
+        }
+        return WEEK_DAYS[(new Date().getDay() + 6) % 7][0];
+    }
+
+    function parseInitialSchedule(rawHours) {
+        const makeUniform = (open = "09:00", close = "22:00", mode = "hours") =>
+            Object.fromEntries(WEEK_DAYS.map(([k]) => [k, mode === "hours" ? { mode: "hours", open, close } : { mode }]));
+        if (!rawHours) return makeUniform("09:00", "22:00");
+        if (typeof rawHours === "object") return rawHours;
+        const trimmed = String(rawHours).trim();
+        if (trimmed.startsWith("{")) {
+            try {
+                const parsed = JSON.parse(trimmed);
+                if (WEEK_DAYS.every(([k]) => parsed && typeof parsed[k] === "object")) return parsed;
+            } catch {
+                // Fall through to legacy text parser.
+            }
+        }
+        if (/7\s*\/\s*24|24\s*saat/i.test(trimmed)) return makeUniform("00:00", "23:59", "24h");
+        const m = trimmed.match(/([01]?\d|2[0-3])[.:]([0-5]\d)\s*[-–—]\s*([01]?\d|2[0-3])[.:]([0-5]\d)/);
+        if (m) {
+            return makeUniform(`${m[1].padStart(2, "0")}:${m[2]}`, `${m[3].padStart(2, "0")}:${m[4]}`);
+        }
+        return makeUniform("09:00", "22:00");
+    }
+
+    function hoursEditorHtml(openingHours) {
+        const schedule = parseInitialSchedule(openingHours);
+        const todayKey = istanbulTodayKey();
+        const todayClosed = schedule[todayKey]?.mode === "closed";
+        return `<fieldset class="os-fieldset os-form-card os-hours-editor" data-hours-editor data-today-key="${todayKey}">
+            <div class="os-hours-editor-head">
+                <div>
+                    <legend>Çalışma saatleri</legend>
+                    <p class="os-muted">Gün bazlı açılış-kapanış saatlerini seç; “Şu an açık” filtresi buna göre çalışır.</p>
+                </div>
+                <div class="os-hours-quick-actions">
+                    <button type="button" class="outline-button os-small os-hours-today-btn${todayClosed ? " is-closed-today" : ""}" data-hours-close-today aria-pressed="${todayClosed}">
+                        ${todayClosed ? "Bugün tekrar aç" : "Bugün kapalı"}
+                    </button>
+                    <button type="button" class="outline-button os-small" data-hours-copy-all title="Pazartesi saatini tüm günlere uygular">Tüm haftaya kopyala</button>
+                </div>
+            </div>
+            <input type="hidden" name="openingHours" value="">
+            <div class="os-hours-rows">
+                ${WEEK_DAYS.map(([key, label]) => {
+                    const entry = schedule[key] || { mode: "hours", open: "09:00", close: "22:00" };
+                    const mode = ["hours", "closed", "24h"].includes(entry.mode) ? entry.mode : "hours";
+                    const openVal = entry.open || "09:00";
+                    const closeVal = entry.close || "22:00";
+                    const isToday = key === todayKey;
+                    return `<div class="os-hours-row${isToday ? " is-today" : ""}${mode === "closed" ? " is-closed" : ""}" data-hours-day="${key}">
+                        <div class="os-hours-day-label">
+                            <strong>${label}</strong>
+                            ${isToday ? `<span class="os-today-pill">Bugün</span>` : ""}
+                        </div>
+                        <select class="os-hours-mode" data-hours-mode="${key}" aria-label="${label} çalışma durumu">
+                            <option value="hours" ${mode === "hours" ? "selected" : ""}>Açık</option>
+                            <option value="closed" ${mode === "closed" ? "selected" : ""}>Kapalı</option>
+                            <option value="24h" ${mode === "24h" ? "selected" : ""}>24 saat açık</option>
+                        </select>
+                        <div class="os-hours-times" data-hours-times="${key}" ${mode === "hours" ? "" : "hidden"}>
+                            <input type="time" data-hours-open="${key}" value="${escapeHtml(openVal)}" aria-label="${label} açılış saati">
+                            <span class="os-hours-sep">–</span>
+                            <input type="time" data-hours-close="${key}" value="${escapeHtml(closeVal)}" aria-label="${label} kapanış saati">
+                        </div>
+                        <span class="os-hours-state-text" data-hours-text="${key}" ${mode === "hours" ? "hidden" : ""}>
+                            ${mode === "24h" ? "24 saat kesintisiz açık" : "Bu gün hizmet verilmiyor"}
+                        </span>
+                    </div>`;
+                }).join("")}
+            </div>
+        </fieldset>`;
+    }
+
+    function readHoursEditor(form) {
+        const editor = form.querySelector("[data-hours-editor]");
+        if (!editor) return null;
+        const schedule = {};
+        for (const [key, label] of WEEK_DAYS) {
+            const mode = editor.querySelector(`[data-hours-mode="${key}"]`)?.value || "hours";
+            if (mode === "closed" || mode === "24h") {
+                schedule[key] = { mode };
+            } else {
+                const open = (editor.querySelector(`[data-hours-open="${key}"]`)?.value || "").trim();
+                const close = (editor.querySelector(`[data-hours-close="${key}"]`)?.value || "").trim();
+                if (!open || !close) {
+                    const err = new Error(`${label} için açılış ve kapanış saatini seçin.`);
+                    err.field = "openingHours";
+                    throw err;
+                }
+                if (open === close) {
+                    const err = new Error(`${label} için açılış ve kapanış saati aynı olamaz (24 saat açık seçeneğini kullanın).`);
+                    err.field = "openingHours";
+                    throw err;
+                }
+                schedule[key] = { mode: "hours", open, close };
+            }
+        }
+        return schedule;
+    }
+
+    function bindHoursEditor(form) {
+        const editor = form?.querySelector("[data-hours-editor]");
+        if (!editor) return;
+        const todayKey = editor.dataset.todayKey || istanbulTodayKey();
+        const hiddenInput = editor.querySelector('input[name="openingHours"]');
+        const todayBtn = editor.querySelector("[data-hours-close-today]");
+
+        const syncRowUI = () => {
+            const draft = {};
+            for (const [key] of WEEK_DAYS) {
+                const row = editor.querySelector(`[data-hours-day="${key}"]`);
+                const mode = editor.querySelector(`[data-hours-mode="${key}"]`)?.value || "hours";
+                const times = editor.querySelector(`[data-hours-times="${key}"]`);
+                const txt = editor.querySelector(`[data-hours-text="${key}"]`);
+                const open = editor.querySelector(`[data-hours-open="${key}"]`)?.value || "09:00";
+                const close = editor.querySelector(`[data-hours-close="${key}"]`)?.value || "22:00";
+                row?.classList.toggle("is-closed", mode === "closed");
+                if (times) times.hidden = mode !== "hours";
+                if (txt) {
+                    txt.hidden = mode === "hours";
+                    txt.textContent = mode === "24h" ? "24 saat kesintisiz açık" : "Bu gün hizmet verilmiyor";
+                }
+                draft[key] = mode === "hours" ? { mode, open, close } : { mode };
+            }
+            if (hiddenInput) hiddenInput.value = JSON.stringify(draft);
+            const isClosedToday = draft[todayKey]?.mode === "closed";
+            if (todayBtn) {
+                todayBtn.setAttribute("aria-pressed", String(isClosedToday));
+                todayBtn.classList.toggle("is-closed-today", isClosedToday);
+                todayBtn.textContent = isClosedToday ? "Bugün tekrar aç" : "Bugün kapalı";
+            }
+        };
+
+        editor.addEventListener("change", syncRowUI);
+        editor.addEventListener("input", syncRowUI);
+
+        todayBtn?.addEventListener("click", () => {
+            const modeSelect = editor.querySelector(`[data-hours-mode="${todayKey}"]`);
+            if (!modeSelect) return;
+            modeSelect.value = modeSelect.value === "closed" ? "hours" : "closed";
+            syncRowUI();
+        });
+
+        editor.querySelector("[data-hours-copy-all]")?.addEventListener("click", () => {
+            const monMode = editor.querySelector('[data-hours-mode="mon"]')?.value || "hours";
+            const monOpen = editor.querySelector('[data-hours-open="mon"]')?.value || "09:00";
+            const monClose = editor.querySelector('[data-hours-close="mon"]')?.value || "22:00";
+            for (const [key] of WEEK_DAYS) {
+                if (key === "mon") continue;
+                const ms = editor.querySelector(`[data-hours-mode="${key}"]`);
+                const op = editor.querySelector(`[data-hours-open="${key}"]`);
+                const cl = editor.querySelector(`[data-hours-close="${key}"]`);
+                if (ms) ms.value = monMode;
+                if (op) op.value = monOpen;
+                if (cl) cl.value = monClose;
+            }
+            syncRowUI();
+            toast("Pazartesi saatleri tüm haftaya uygulandı.", "success");
+        });
+
+        syncRowUI();
+    }
+
     function businessForm(business) {
         const b = business || { name: "", categoryId: "", description: "", address: "", phone: "", openingHours: "", amenities: [], latitude: "", longitude: "" };
         return `<form data-business-form="business" class="os-form os-business-form" data-mode="${business ? "update" : "create"}">
@@ -754,11 +955,9 @@
                             </select></label>
                         </div>
                         <label>Açıklama<textarea name="description" maxlength="500" rows="3">${escapeHtml(b.description)}</textarea></label>
-                        <div class="os-grid-2">
-                            <label>Telefon<input name="phone" value="${escapeHtml(b.phone)}" maxlength="30" inputmode="tel"></label>
-                            <label>Çalışma saatleri<input name="openingHours" value="${escapeHtml(b.openingHours)}" maxlength="100" placeholder="Örn. 08.00–22.00"></label>
-                        </div>
+                        <label>Telefon<input name="phone" value="${escapeHtml(b.phone)}" maxlength="30" inputmode="tel" placeholder="0312 …"></label>
                     </div>
+                    ${hoursEditorHtml(b.openingHours)}
                     <fieldset class="os-fieldset os-form-card">
                         <legend>Fiziki şartlar</legend>
                         <p class="os-muted">Öneri asistanı kullanıcı isteklerini bu özelliklerle eşleştirir.</p>
@@ -789,6 +988,7 @@
     }
 
     function initPicker(form) {
+        bindHoursEditor(form);
         state.map?.remove();
         state.map = null;
         const lat = form.elements.latitude;
@@ -1387,7 +1587,13 @@
     const formHandlers = {
         async business(form) {
             const create = form.dataset.mode === "create";
-            await api("/api/my/business", create ? "POST" : "PUT", formData(form));
+            const payload = formData(form);
+            const schedule = readHoursEditor(form);
+            if (schedule) {
+                payload.schedule = schedule;
+                payload.openingHours = JSON.stringify(schedule);
+            }
+            await api("/api/my/business", create ? "POST" : "PUT", payload);
             toast(create ? "İşletmen oluşturuldu ve haritada görünüyor." : "Bilgiler kaydedildi.", "success");
             if (location.pathname === "/panel") renderPanel();
             else navigate("/panel");
