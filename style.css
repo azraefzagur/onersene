@@ -6597,6 +6597,94 @@ h1, h2, h3,
     }
 }
 
+/* ==================== Printable QR Menu Card ==================== */
+.os-quick-button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1px solid var(--ui-border);
+    background: var(--ui-surface-2);
+    color: var(--ui-text);
+    font-weight: 600;
+    text-align: left;
+    transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.os-quick-button:hover {
+    background: var(--ui-surface-hover);
+    transform: translateY(-1px);
+}
+
+.os-quick-button span {
+    display: inline-grid;
+    place-items: center;
+    color: var(--ui-campaign);
+}
+
+.os-qr-dialog {
+    width: min(500px, calc(100vw - 28px));
+    padding: 22px;
+    border: 1px solid var(--ui-border);
+    border-radius: 22px;
+    background: var(--ui-surface);
+    color: var(--ui-text);
+    box-shadow: var(--ui-shadow-md);
+}
+
+.os-qr-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.58);
+    backdrop-filter: blur(4px);
+}
+
+.os-qr-dialog-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.os-qr-dialog-head h2 {
+    margin: 2px 0 0;
+}
+
+.os-qr-theme-switch {
+    width: 100%;
+    margin-bottom: 14px;
+}
+
+.os-qr-preview-wrap {
+    display: grid;
+    place-items: center;
+    padding: 14px;
+    border-radius: 16px;
+    background: var(--ui-surface-2);
+    border: 1px solid var(--ui-border);
+}
+
+.os-qr-canvas {
+    width: min(100%, 300px);
+    height: auto;
+    border-radius: 14px;
+    box-shadow: var(--ui-shadow-sm);
+    display: block;
+}
+
+.os-qr-url-note {
+    margin: 10px 0 14px;
+    font-size: 0.8rem;
+    text-align: center;
+    word-break: break-all;
+}
+
+.os-qr-actions {
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
 /* ==================== Pro Admin Moderation Console ==================== */
 .admin-page {
     padding-top: 36px;

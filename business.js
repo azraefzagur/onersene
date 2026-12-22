@@ -526,6 +526,14 @@
             }
             loadSavedCampaigns(container);
             loadBusinessReviews(container.querySelector("[data-business-reviews]"), businessId);
+            const menuSection = container.querySelector(".os-menu-list")?.closest(".os-detail-block");
+            if (menuSection) {
+                menuSection.id = "menu";
+                menuSection.setAttribute("data-detail-menu", "true");
+                if (location.hash === "#menu") {
+                    menuSection.scrollIntoView({ behavior: "smooth", block: "start" });
+                }
+            }
         }).catch(() => {
             if (active && container.isConnected) container.innerHTML = "";
         });
@@ -966,6 +974,262 @@
         </li>`;
     }
 
+    let activeQrBusiness = null;
+
+    function slugifyFilename(name) {
+        return String(name || "menu")
+            .toLocaleLowerCase("tr-TR")
+            .replace(/ğ/g, "g").replace(/ü/g, "u").replace(/ş/g, "s")
+            .replace(/ı/g, "i").replace(/ö/g, "o").replace(/ç/g, "c")
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-+|-+$/g, "") || "menu";
+    }
+
+    function roundRectPath(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+    }
+
+    function wrapCanvasText(ctx, text, maxWidth, maxLines = 2) {
+        const words = String(text || "").trim().split(/\s+/).filter(Boolean);
+        if (!words.length) return [""];
+        const lines = [];
+        let current = words[0];
+        for (let i = 1; i < words.length; i++) {
+            const candidate = current + " " + words[i];
+            if (ctx.measureText(candidate).width <= maxWidth) {
+                current = candidate;
+            } else {
+                lines.push(current);
+                current = words[i];
+            }
+        }
+        lines.push(current);
+        if (lines.length > maxLines) {
+            const trimmed = lines.slice(0, maxLines);
+            trimmed[maxLines - 1] = trimmed[maxLines - 1].replace(/\s*\S*$/, "") + "…";
+            return trimmed;
+        }
+        return lines;
+    }
+
+    function drawQrMenuCanvas(canvas, business, targetUrl, variant = "warm") {
+        const ctx = canvas.getContext("2d");
+        const W = 900, H = 1180;
+        canvas.width = W;
+        canvas.height = H;
+        const dark = variant === "dark";
+        const palette = dark ? {
+            bg: "#0f141e",
+            card: "#171e2b",
+            border: "#2c384b",
+            pillBg: "rgba(249, 115, 22, 0.18)",
+            pillText: "#fdba74",
+            title: "#f8fafc",
+            sub: "#94a3b8",
+            qrBox: "#ffffff",
+            qrBorder: "#334155",
+            qrDark: "#0f172a",
+            accent: "#f97316",
+            footer: "#64748b"
+        } : {
+            bg: "#f8f7f4",
+            card: "#ffffff",
+            border: "#e6e3dc",
+            pillBg: "#fff5ed",
+            pillText: "#c2410c",
+            title: "#0f172a",
+            sub: "#64748b",
+            qrBox: "#ffffff",
+            qrBorder: "#e6e3dc",
+            qrDark: "#0f172a",
+            accent: "#ea580c",
+            footer: "#64748b"
+        };
+
+        // Background
+        ctx.fillStyle = palette.bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Main card
+        roundRectPath(ctx, 44, 44, W - 88, H - 88, 40);
+        ctx.fillStyle = palette.card;
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = palette.border;
+        ctx.stroke();
+
+        // Top accent bar
+        roundRectPath(ctx, W / 2 - 64, 88, 128, 8, 4);
+        ctx.fillStyle = palette.accent;
+        ctx.fill();
+
+        // Eyebrow pill
+        const eyebrow = (business.categoryName ? `${business.categoryName} · Dijital Menü` : "Dijital QR Menü").toLocaleUpperCase("tr-TR");
+        ctx.font = "700 22px Inter, Arial, sans-serif";
+        const pillW = Math.min(W - 200, ctx.measureText(eyebrow).width + 52);
+        roundRectPath(ctx, (W - pillW) / 2, 126, pillW, 46, 23);
+        ctx.fillStyle = palette.pillBg;
+        ctx.fill();
+        ctx.fillStyle = palette.pillText;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(eyebrow, W / 2, 150);
+
+        // Business Name
+        ctx.fillStyle = palette.title;
+        ctx.font = "800 54px 'Plus Jakarta Sans', Inter, Arial, sans-serif";
+        const nameLines = wrapCanvasText(ctx, business.name || "İşletme Menüsü", W - 180, 2);
+        let titleY = nameLines.length === 1 ? 245 : 222;
+        for (const line of nameLines) {
+            ctx.fillText(line, W / 2, titleY);
+            titleY += 64;
+        }
+
+        // QR Frame
+        const qr = window.qrcode(0, "M");
+        qr.addData(targetUrl);
+        qr.make();
+        const modules = qr.getModuleCount();
+        const frameSize = 540;
+        const frameX = (W - frameSize) / 2;
+        const frameY = 340;
+        roundRectPath(ctx, frameX, frameY, frameSize, frameSize, 32);
+        ctx.fillStyle = palette.qrBox;
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = palette.qrBorder;
+        ctx.stroke();
+
+        const quietZone = 44;
+        const usable = frameSize - quietZone * 2;
+        const cell = usable / modules;
+        const offset = frameX + quietZone;
+        const offsetY = frameY + quietZone;
+        ctx.fillStyle = palette.qrDark;
+        for (let r = 0; r < modules; r++) {
+            for (let c = 0; c < modules; c++) {
+                if (qr.isDark(r, c)) {
+                    ctx.fillRect(
+                        Math.floor(offset + c * cell),
+                        Math.floor(offsetY + r * cell),
+                        Math.ceil(cell),
+                        Math.ceil(cell)
+                    );
+                }
+            }
+        }
+
+        // Call-to-action instruction
+        ctx.fillStyle = palette.title;
+        ctx.font = "700 30px 'Plus Jakarta Sans', Inter, Arial, sans-serif";
+        ctx.fillText("Menüyü görmek için telefonunuzla okutun", W / 2, 948);
+
+        ctx.fillStyle = palette.sub;
+        ctx.font = "500 22px Inter, Arial, sans-serif";
+        ctx.fillText("Güncel ürünler, fotoğraflar ve kampanyalar ekranınızda", W / 2, 992);
+
+        // Divider + Footer
+        ctx.beginPath();
+        ctx.moveTo(160, 1044);
+        ctx.lineTo(W - 160, 1044);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = palette.border;
+        ctx.stroke();
+
+        ctx.fillStyle = palette.footer;
+        ctx.font = "600 21px Inter, Arial, sans-serif";
+        ctx.fillText("Önersene · Masa QR Menü", W / 2, 1086);
+    }
+
+    function openQrMenuModal(business) {
+        if (!business) return;
+        if (typeof window.qrcode !== "function") {
+            return toast("QR oluşturucu yüklenemedi.", "error");
+        }
+        document.querySelector("[data-qr-menu-dialog]")?.remove();
+        const targetUrl = `${location.origin}/business-detail?id=${encodeURIComponent(business.id)}#menu`;
+        let variant = "warm";
+        const dialog = document.createElement("dialog");
+        dialog.className = "os-qr-dialog";
+        dialog.dataset.qrMenuDialog = "true";
+        dialog.setAttribute("aria-labelledby", "os-qr-dialog-title");
+        dialog.innerHTML = `
+            <div class="os-qr-dialog-head">
+                <div>
+                    <span class="discovery-eyebrow">Masaya Koymalık Kart</span>
+                    <h2 id="os-qr-dialog-title">Yazdırılabilir QR Menü</h2>
+                </div>
+                <button type="button" class="outline-button os-small" data-qr-close>Kapat</button>
+            </div>
+            <div class="os-segmented os-qr-theme-switch" role="group" aria-label="Kart teması">
+                <button type="button" data-qr-variant="warm" aria-pressed="true">Sıcak Krem</button>
+                <button type="button" data-qr-variant="dark" aria-pressed="false">Koyu Kontrast</button>
+            </div>
+            <div class="os-qr-preview-wrap">
+                <canvas class="os-qr-canvas" data-qr-canvas aria-label="${escapeHtml(business.name)} QR Menü kartı önizlemesi"></canvas>
+            </div>
+            <p class="os-muted os-qr-url-note">${escapeHtml(targetUrl)}</p>
+            <div class="os-row os-qr-actions">
+                <button type="button" class="primary-button" data-download-qr-png>${icon("qr", { size: 16 })}PNG Olarak İndir</button>
+                <button type="button" class="outline-button" data-print-qr-card>Yazdır</button>
+                <button type="button" class="outline-button" data-copy-qr-url>Bağlantıyı Kopyala</button>
+            </div>`;
+        document.body.appendChild(dialog);
+        const canvas = dialog.querySelector("[data-qr-canvas]");
+        const redraw = () => drawQrMenuCanvas(canvas, business, targetUrl, variant);
+        redraw();
+
+        dialog.addEventListener("close", () => dialog.remove());
+        dialog.addEventListener("click", event => {
+            if (event.target === dialog || event.target.closest("[data-qr-close]")) {
+                dialog.close();
+                return;
+            }
+            const variantBtn = event.target.closest("[data-qr-variant]");
+            if (variantBtn) {
+                variant = variantBtn.dataset.qrVariant;
+                for (const b of dialog.querySelectorAll("[data-qr-variant]")) {
+                    b.setAttribute("aria-pressed", String(b.dataset.qrVariant === variant));
+                }
+                redraw();
+                return;
+            }
+            if (event.target.closest("[data-download-qr-png]")) {
+                const link = document.createElement("a");
+                link.download = `qr-menu-${slugifyFilename(business.name)}.png`;
+                link.href = canvas.toDataURL("image/png");
+                link.click();
+                toast("QR Menü kartı PNG olarak indirildi.", "success");
+                return;
+            }
+            if (event.target.closest("[data-print-qr-card]")) {
+                const dataUrl = canvas.toDataURL("image/png");
+                const win = window.open("", "_blank", "noopener,noreferrer,width=720,height=920");
+                if (!win) {
+                    toast("Yazdırma penceresi engellendi; PNG indirip yazdırabilirsin.", "error");
+                    return;
+                }
+                win.document.write(`<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><title>${escapeHtml(business.name)} — QR Menü</title><style>body{margin:0;display:grid;place-items:center;min-height:100vh;background:#fff}img{max-width:12cm;width:100%;height:auto}@page{margin:1cm}</style></head><body><img src="${dataUrl}" alt="QR Menü"><script>window.onload=function(){window.print();}<\/script></body></html>`);
+                win.document.close();
+                return;
+            }
+            if (event.target.closest("[data-copy-qr-url]")) {
+                navigator.clipboard?.writeText(targetUrl)
+                    .then(() => toast("Menü bağlantısı panoya kopyalandı.", "success"))
+                    .catch(() => toast("Bağlantı kopyalanamadı.", "error"));
+            }
+        });
+
+        if (typeof dialog.showModal === "function") dialog.showModal();
+        else dialog.setAttribute("open", "");
+    }
+
     function verificationBanner(b) {
         const status = b.status || (b.verified ? "approved" : "draft");
         const meta = {
@@ -1012,6 +1276,7 @@
 
     function dashboardHtml(d) {
         const b = d.business;
+        activeQrBusiness = b;
         const done = d.checklist.filter(item => item.done).length;
         const percent = Math.round(done / d.checklist.length * 100);
         const missing = d.checklist.filter(item => !item.done);
@@ -1032,6 +1297,7 @@
                     </div>
                 </div>
                 <div class="os-row os-merchant-actions">
+                    <button type="button" class="outline-button" data-open-qr-menu>${icon("qr", { size: 15 })}QR Menü Kartı</button>
                     <a class="outline-button" href="/business-detail?id=${b.id}" data-nav>Ziyaretçi görünümü</a>
                     <a class="primary-button" href="/panel/edit" data-nav>${icon("pencil", { size: 15 })}Bilgileri düzenle</a>
                 </div>
@@ -1074,6 +1340,7 @@
                 <div class="os-quick">
                     <a href="/panel/campaigns" data-nav><span>${icon("percent")}</span>Yeni kampanya</a>
                     <a href="/panel/menu" data-nav><span>${icon("book")}</span>Menüye ürün ekle</a>
+                    <button type="button" class="os-quick-button" data-open-qr-menu><span>${icon("qr")}</span>QR Menü indir</button>
                     <a href="/panel/edit" data-nav><span>${icon("pencil")}</span>Bilgileri düzenle</a>
                 </div>
             </section>`;
@@ -1395,6 +1662,7 @@
         ownerData("/api/my/menu").then(data => {
             if (request !== state.request) return;
             if (!data) return noBusinessYet("pmenu");
+            activeQrBusiness = data.business;
             const menu = data.items;
             panelMenuItems = menu;
             const sections = [...new Set(menu.map(item => item.section))];
@@ -1404,7 +1672,10 @@
                         <h1>${escapeHtml(data.business.name)}</h1>
                         <p class="os-muted">${menu.length ? `${sections.length} bölüm · ${menu.length} ürün` : "Ürünlerini fotoğraf ve fiyatlarıyla sergile."}</p>
                     </div>
-                    <a href="/panel" data-nav class="outline-button os-small">${icon("arrow-left", { size: 16 })}Özete dön</a>
+                    <div class="os-row">
+                        <button type="button" class="outline-button os-small" data-open-qr-menu>${icon("qr", { size: 15 })}QR Menü Kartı</button>
+                        <a href="/panel" data-nav class="outline-button os-small">${icon("arrow-left", { size: 16 })}Özete dön</a>
+                    </div>
                 </header>
                 <section class="panel os-section os-pro-card">${menuForm(menu.find(item => item.id === editId), sections)}</section>
                 <section class="panel os-section os-pro-card">
@@ -1592,6 +1863,16 @@
         if ("recFocus" in data) return chatHooks.onFocus?.(Number(data.recFocus));
         if ("shareLocation" in data) {
             requestLocation().catch(error => toast(error.message, "error"));
+            return;
+        }
+        if ("openQrMenu" in data) {
+            if (activeQrBusiness) openQrMenuModal(activeQrBusiness);
+            else api("/api/my/business").then(res => {
+                if (res?.business) {
+                    activeQrBusiness = res.business;
+                    openQrMenuModal(res.business);
+                }
+            }).catch(err => toast(err.message, "error"));
             return;
         }
         if ("cancelEdit" in data) return location.pathname === "/panel/menu" ? renderPanelMenu() : renderPanelCampaigns();
