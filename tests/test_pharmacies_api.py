@@ -169,6 +169,16 @@ class OnDutyPharmaciesTests(unittest.TestCase):
         self.assertIn('"/pharmacies"', discovery_js)
         self.assertIn("OnersenePharmacies", discovery_js)
 
+    def test_chat_integration_fetches_live_on_duty_pharmacies(self):
+        business_js = (ROOT / "business.js").read_text(encoding="utf-8")
+        self.assertIn("/api/pharmacies/on-duty", business_js)
+        self.assertIn("isOnDutyPharmacyQuery", business_js)
+        self.assertIn("extractPharmacyFilter", business_js)
+        self.assertIn("pharmacyChatEntry", business_js)
+        self.assertIn("refreshLatestPharmacyChat", business_js)
+        self.assertIn("os-pharmacy-chat-card", business_js)
+        self.assertIn("data-aeo-link", business_js)
+
 
 if __name__ == "__main__":
     unittest.main()

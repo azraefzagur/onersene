@@ -422,6 +422,9 @@
 
     function render() {
         const requestId = ++state.request;
+        const params = new URLSearchParams(location.search);
+        state.district = params.get("district") || "";
+        state.query = params.get("q") || "";
         state.location = readSavedLocation();
         state.locationError = "";
         state.locating = false;
