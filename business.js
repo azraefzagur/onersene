@@ -561,6 +561,49 @@
     }
 
     // ---------- AI chat ----------
+    const tl32 = k => (k/100).toLocaleString("tr-TR",{maximumFractionDigits:2})+" TL";
+    function trip32(r) {
+        const d=r.trip, e=escapeHtml;
+        const stops=d.items.map((s,i)=>`<div class="stop32">
+          <small>${i+1} · ${e(s.category)}${s.open===false?" · Şu an kapalı":s.open===true?" · Şu an açık":""}${s.distance!=null?" · Sana "+formatDistance(s.distance/1000):""}</small>
+          <a data-nav href="/business-detail?id=${s.id}">${e(s.name)} ↗</a>
+          ${s.product?`<div>${d.compare?"":d.count+" × "}${e(s.product)} <b>${tl32(s.price*(d.compare?1:d.count))}</b></div>`:""}
+          <small>${e(s.features.join(" · "))}${s.rating!=null?" ★ "+e(String(s.rating)):""}</small></div>`).join("");
+        const [a,b]=d.items;
+        const route=a&&b&&!d.compare?`<div class="foot32" data-points="${a.lng},${a.lat};${b.lng},${b.lat}">
+          <span>Kuş uçuşu ${d.straight} m</span>
+          <a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&amp;origin=${a.lat},${a.lng}&amp;destination=${b.lat},${b.lng}&amp;travelmode=walking">Yaya rotasını aç ↗</a></div>`:"";
+        return `<div class="os-msg os-msg-bot trip32">
+        <small>${d.compare?"KARŞILAŞTIRMA":d.count+" KİŞİ · "+(d.limit==null?"YEMEK VE KAFE":tl32(d.limit)+" BÜTÇE")}</small>
+        <p>${e(r.intro)}</p>${stops}${route}
+        ${d.cost!=null?`<div class="sum32">Tahmini toplam <b>${tl32(d.cost)}</b></div>${d.limit!=null?`<small>Kalan bütçe · ${tl32(d.limit-d.cost)}</small>`:""}`:d.minimum!=null&&!a&&d.limit!=null&&d.minimum>d.limit?`<b>En düşük toplam ${tl32(d.minimum)}</b>`:""}
+        ${a&&!d.compare?'<div class="opts32"><button type="button" data-suggest="Daha ucuz bir plan öner">Daha ucuz</button><button type="button" data-suggest="Kafeyi değiştir">Kafeyi değiştir</button></div>':""}
+        ${a?'<small>Menü fiyatlarıyla hesaplandı. İndirim ve ulaşım hariç. Mesafeler yaklaşık.</small>':""}
+        <small>Gemini${d.items.some(s=>s.sample)?" · Örnek menü":""}</small></div>`;
+    }
+    const footCache32=new Map();
+    let nextFoot32=0;
+    async function walking32(el){
+        const key=el.dataset.points;
+        if(!/^[0-9.,;-]+$/.test(key))return;
+        if(!footCache32.has(key)){
+            const wait=Math.max(0,nextFoot32-Date.now());
+            nextFoot32=Date.now()+wait+1100;
+            footCache32.set(key,(async()=>{
+                await new Promise(resolve=>setTimeout(resolve,wait));
+                const ctrl=new AbortController(), timeout=setTimeout(()=>ctrl.abort(),6500);
+                try {
+                    const res=await fetch("https://routing.openstreetmap.de/routed-foot/route/v1/driving/"+key+"?overview=false&steps=false",{signal:ctrl.signal,credentials:"omit"});
+                    if(!res.ok)return null;
+                    const data=await res.json(), path=data.routes?.[0];
+                    if(data.code==="Ok"&&Number.isFinite(path?.distance)&&Number.isFinite(path.duration)&&path.distance>0&&data.waypoints?.every(w=>w.distance<150))return path;
+                }catch{}finally{clearTimeout(timeout)}
+                return null;
+            })());
+        }
+        const p=await footCache32.get(key);
+        if(p&&el.isConnected)el.querySelector("span").innerHTML=`Yürüyerek ${Math.round(p.distance)} m · ~${Math.max(1,Math.round(p.duration/60))} dk<br><small>OSRM · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/fixthemap">Haritayı düzelt</a></small>`;
+    }
     const SUGGESTIONS = [
         { label: "Sessiz kafe", icon: "coffee", query: "Laptopla çalışabileceğim sessiz bir kafe" },
         { label: "Kampanyalı market", icon: "cart", query: "Yakınımda kampanyalı bir market" },
@@ -590,7 +633,7 @@
                     ${openStatus?.state === "open" ? `<span class="os-open-badge os-open-open os-open-compact"><span class="os-open-dot" aria-hidden="true"></span>Açık</span>` : ""}
                     ${item.campaigns.slice(0, 1).map(c => {
                         const text = c.discountText || c.title;
-                        return `<span class="os-campaign-chip">${String(text).startsWith("%") ? "" : icon("percent", { size: 12 })}${escapeHtml(text)}</span>`;
+                        return `<span class="os-campaign-chip">${escapeHtml(text)}</span>`;
                     }).join("")}
                 </div>
                 <p class="os-rec-reason">${escapeHtml(item.reason)}</p>
@@ -620,11 +663,43 @@
             ${alternatives.map((item, i) => recommendationCard(item, i + 1)).join("")}</div>`;
     }
 
+    function catalogDetails(item) {
+        const groups = new Map();
+        for (const row of item.menu) {
+            if (!groups.has(row.section)) groups.set(row.section, []);
+            groups.get(row.section).push(row);
+        }
+        const menu = [...groups].map(([section, rows]) => `
+            <h4>${escapeHtml(section)}</h4>
+            ${rows.map(row => `<p style="display:flex;justify-content:space-between;gap:8px;padding:4px 0">
+                <span>${escapeHtml(row.name)}</span><strong style="white-space:nowrap">${formatPrice(row.price)}</strong></p>`).join("")}`).join("");
+        const offers = item.campaigns.map(c => `<div style="padding:8px 0">
+            <strong>${escapeHtml(c.title)}</strong> ${escapeHtml(c.discountText || "")}
+            <p>${escapeHtml(c.description || "")}</p>
+            ${c.endsOn ? `<small>${escapeHtml(formatDate(c.endsOn))} tarihine kadar</small>` : ""}
+        </div>`).join("");
+        return `<details ${item.showMenu ? "open" : ""}>
+            <summary style="cursor:pointer"><strong>${item.filtered ? "Bütçeye uyan ürünler" : "Menü"} (${item.menu.length})</strong></summary>
+            ${menu || (item.filtered ? "<p>Uygun ürün bulunamadı.</p>" : "<p>Henüz menü eklenmemiş.</p>")}</details>
+            <details ${item.showOffers ? "open" : ""}>
+            <summary style="cursor:pointer"><strong>Kampanyalar (${item.campaigns.length})</strong></summary>
+            ${offers || "<p>Aktif kampanya yok.</p>"}</details>`;
+    }
+
     function chatEntry(entry) {
         if (entry.role === "user") return `<div class="os-msg os-msg-user"><p>${escapeHtml(entry.text)}</p></div>`;
         if (entry.role === "pending") return `<div class="os-msg os-msg-bot"><p class="os-typing">Yazıyor…</p></div>`;
-        if (entry.role === "error") return `<div class="os-msg os-msg-bot os-msg-error" role="alert"><p>${escapeHtml(entry.text)}</p></div>`;
+        if (entry.role === "error") return `<div class="os-msg os-msg-bot os-msg-error" role="alert"><p>${escapeHtml(entry.text)}</p>${entry === state.chat.at(-1) && entry.retry ? '<button type="button" class="outline-button os-small" data-retry-chat>Tekrar dene</button>' : ""}</div>`;
+        if (entry.role === "pharmacy") return `<div class="os-msg os-msg-bot"><p>Nöbet bilgisi günlük değişir. Ankara Eczacı Odasının listesinden ilçeni seçip gitmeden önce eczaneyi ara.</p><a data-aeo-link href="https://www.aeo.org.tr/nobetci-eczaneler" target="_blank" rel="noopener noreferrer">Ankara nöbetçi eczaneler ↗</a></div>`;
         const result = entry.result;
+        if(result.trip)return trip32(result);
+        if (["catalog", "catalog_ai"].includes(result.source)) {
+            const item = result.recommendations[0];
+            return `<div class="os-msg os-msg-bot">
+                <p>${escapeHtml(result.intro)}</p>
+                ${item ? recommendationList([item]) + catalogDetails(item) : ""}
+                <small class="os-source">${result.source === "catalog_ai" ? "Gemini · Önersene kataloğu" : "Önersene kataloğu"}</small></div>`;
+        }
         if (result.mode === "chat") {
             const label = result.source === "ai" ? "Gemini" : "Yerel mod";
             return `<div class="os-msg os-msg-bot"><p>${escapeHtml(result.intro)}</p><small class="os-source">${label}</small></div>`;
@@ -643,8 +718,9 @@
             const next = state.chat[i + 1];
             if (current.role === "user" && next && next.role === "bot") {
                 turns.push({
+                    namedPlace: ["catalog", "catalog_ai"].includes(next.result.source),
                     message: current.text.slice(0, 300),
-                    reply: String(next.result.intro || "").slice(0, 600),
+                    reply: next.result.trip && !next.result.trip.compare ? "[Plan] "+next.result.trip.count+" kisi "+(next.result.trip.reverse?"ters ":"")+(next.result.trip.study?"ders ":"")+next.result.trip.needs.map(k=>({outlets:"priz",quiet:"sessiz",wifi:"wifi"})[k]).join(" ")+" "+(next.result.trip.limit==null?"":(next.result.trip.limit/100).toFixed(2).replace(".",",")+" TL") : String(next.result.intro || "").slice(0, 600),
                     mode: next.result.mode || "places",
                     categoryId: next.result.category ? next.result.category.id : null,
                     amenities: (next.result.detectedAmenities || []).map(a => a.key),
@@ -672,6 +748,7 @@
             <p class="os-chat-empty-label">Şunları deneyebilirsin</p>
             <div class="os-suggestions">${SUGGESTIONS.map(item => `<button type="button" class="os-suggest-chip" data-suggest="${escapeHtml(item.query)}">${icon(item.icon, { size: 15 })}<span>${escapeHtml(item.label)}</span></button>`).join("")}</div>
         </div>`);
+        log.querySelectorAll(".foot32").forEach(walking32);
         const last = log.lastElementChild;
         const hasCards = state.chat.at(-1)?.result?.recommendations?.length;
         if (!state.chat.length) log.scrollTop = 0;
@@ -694,7 +771,7 @@
         return `<section class="os-chat os-chat-home" aria-labelledby="os-chat-title">
                 <header class="os-chat-head">
                     <div><span class="discovery-eyebrow">Önersene</span><h1 id="os-chat-title">Mekân asistanı</h1>
-                        <p class="os-chat-lead">Gemini etkinse mesajın, son konuşmaların ve tercihlerin Google ile paylaşılır.</p></div>
+                        <p class="os-chat-lead">Örnek teklifler işletmelerde geçmez. Yaya rotası için iki mekânın koordinatları OpenStreetMap yönlendirme servisine gider. Yanıtı Gemini hazırlar. Mesajın, son konuşmaların ve tercihlerin Google ile paylaşılır.</p></div>
                     <div class="os-chat-head-row">
                         <p class="os-location-status" id="os-location-status">${locationStatus()}</p>
                         <button type="button" class="outline-button os-small" data-new-chat ${state.chat.length ? "" : "hidden"}>Yeni sohbet</button>
@@ -735,6 +812,13 @@
     async function sendChat(message) {
         message = message.trim();
         if (!message || state.chat.some(entry => entry.role === "pending")) return;
+        const q = message.toLocaleLowerCase("tr-TR");
+        if (/eczane/.test(q) && /n[öo]bet|gece|7\/24|24 saat/.test(q)) {
+            state.chat.push({role:"user", text:message},{role:"pharmacy"});
+            renderChatLog();
+            chatHooks.onResults?.([]);
+            return;
+        }
         const history = chatHistoryPayload();
         const pending = { role: "pending" };
         state.chat.push({ role: "user", text: message }, pending);
@@ -745,7 +829,7 @@
             if (history.length) payload.history = history;
             entry = { role: "bot", result: await api("/api/ai/recommend", "POST", payload) };
         } catch (error) {
-            entry = { role: "error", text: error.message };
+            entry = { role: "error", text: error.message, retry: /Gemini/.test(error.message) };
         }
         if (!state.chat.includes(pending)) return;
         state.chat = state.chat.filter(item => item !== pending);
@@ -1467,10 +1551,13 @@
                     </div>
                     <p class="os-muted">${escapeHtml(meta.note)}</p>
                 </div>
-                ${meta.canSubmit ? `<div class="os-verification-form">
-                    <input type="text" class="os-verification-note" data-verification-note maxlength="500" placeholder="Kısa doğrulama notu (isteğe bağlı)" aria-label="Doğrulama notu">
-                    <button type="button" class="primary-button os-small" data-submit-verification>${status === "rejected" ? "Tekrar doğrulama için gönder" : "Doğrulama için gönder"}</button>
-                </div>` : ""}
+                ${meta.canSubmit ? `<form class="os-form" data-business-form="verification" style="flex:1 1 100%;min-width:0">
+                    <label>Doğrulama açıklaması
+                        <textarea name="note" required maxlength="500" rows="3" placeholder="İşletmeyle ilişkinizi ve başvuru nedeninizi kısaca yazın."></textarea>
+                    </label>
+                    <p class="os-form-error" role="alert" hidden></p>
+                    <button type="submit" class="primary-button os-small" data-submit-verification>${status === "rejected" ? "Tekrar doğrulama için gönder" : "Doğrulama için gönder"}</button>
+                </form>` : ""}
             </section>`;
     }
 
@@ -1932,6 +2019,17 @@
 
     // ---------- events ----------
     const formHandlers = {
+        async verification(form) {
+            const note = form.elements.note.value.trim();
+            if (!note) {
+                form.elements.note.focus();
+                showFormError(form, { field: "note", message: "Lütfen kısa bir doğrulama açıklaması yaz." });
+                return;
+            }
+            await api("/api/my/business/submit", "POST", { note });
+            toast("Doğrulama başvurun yönetici onayına gönderildi.", "success");
+            renderPanel();
+        },
         async business(form) {
             const create = form.dataset.mode === "create";
             const payload = formData(form);
@@ -2064,6 +2162,14 @@
         const data = target.dataset;
         if ("saveCampaign" in data) return toggleCampaign(target);
         if ("saveRecommendation" in data) return toggleRecommendation(target);
+        if ("retryChat" in data) {
+            const previous = state.chat.at(-2);
+            if (state.chat.at(-1)?.retry && previous?.role === "user") {
+                state.chat.splice(-2);
+                return sendChat(previous.text);
+            }
+            return;
+        }
         if ("suggest" in data) return sendChat(data.suggest);
         if ("newChat" in data) return resetChat();
         if ("recFocus" in data) return chatHooks.onFocus?.(Number(data.recFocus));
@@ -2177,22 +2283,6 @@
                 toast("Fotoğraf silindi.");
                 renderPanelEdit();
             });
-        }
-        if ("submitVerification" in data) {
-            const button = event.target.closest("[data-submit-verification]");
-            const noteInput = document.querySelector("[data-verification-note]");
-            const note = (noteInput?.value || "").trim() || "İşletme bilgilerimiz günceldir; doğrulama talep ediyoruz.";
-            if (button) button.disabled = true;
-            api("/api/my/business/submit", "POST", { note })
-                .then(() => {
-                    toast("Doğrulama başvurun yönetici onayına gönderildi.", "success");
-                    renderPanel();
-                })
-                .catch(error => {
-                    if (button) button.disabled = false;
-                    toast(error.message, "error");
-                });
-            return;
         }
         if ("deleteOwnerReply" in data) {
             const reviewId = Number(data.deleteOwnerReply);

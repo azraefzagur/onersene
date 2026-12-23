@@ -14,11 +14,18 @@ class AdminUXTests(unittest.TestCase):
         self.assertIn("data-admin-search", source)
         self.assertIn("filterItems", source)
 
-    def test_profile_shows_admin_nav_link_for_admins(self):
-        source = (ROOT / "account.js").read_text(encoding="utf-8")
-        self.assertIn('href="/admin"', source)
-        self.assertIn("data-admin-nav-link", source)
-        self.assertIn('user?.role !== "admin"', source)
+    def test_inline_admin_area(self):
+        account = (ROOT / "account.js").read_text(encoding="utf-8")
+        admin = (ROOT / "admin.js").read_text(encoding="utf-8")
+        discovery = (ROOT / "discovery.js").read_text(encoding="utf-8")
+        self.assertNotIn('href="/admin"', account)
+        self.assertNotIn("data-admin-nav-link", account)
+        self.assertNotIn("Örnek veriler", discovery)
+        self.assertIn('location.pathname === "/admin"', discovery)
+        self.assertIn("data-home-admin", discovery)
+        self.assertIn("window.OnerseneAdmin.renderAdmin(host)", discovery)
+        self.assertIn('store.currentUser()?.role !== "admin"', admin)
+        self.assertNotIn("data-admin-login", admin)
 
     def test_admin_panel_has_application_preview_and_action_filters(self):
         source = (ROOT / "admin.js").read_text(encoding="utf-8")

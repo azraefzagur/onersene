@@ -343,6 +343,11 @@
         serverSaved = {};
         serverHidden.clear();
         pending.clear();
+        if (account.adminOnly && account.role === "admin") {
+            user = account;
+            notify();
+            return;
+        }
         await importLocal(session);
         if (session !== generation) return;
         try {

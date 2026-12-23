@@ -491,10 +491,12 @@
         const panel = document.querySelector("[data-account-auth]");
         const destination = safeReturnTo();
         let mode = new URLSearchParams(location.search).get("mode") === "register" ? "register" : "login";
-        let role = new URLSearchParams(location.search).get("role") === "business" ? "business" : "user";
+        const initialRole = new URLSearchParams(location.search).get("role");
+        let role = ["business", "admin"].includes(initialRole) ? initialRole : "user";
 
         // Business accounts land on their panel; regular users never do.
         function destinationFor(user) {
+            if (role === "admin" && user?.role === "admin") return "/admin";
             const panel = destination.startsWith("/panel");
             if (user?.role === "business") return panel ? destination : "/panel";
             return panel ? "/profile" : destination;
@@ -565,24 +567,27 @@
         }
 
         function showForm(focusTab = false) {
+            const admin = role === "admin";
+            if (admin) mode = "login";
             const registering = mode === "register";
             const business = role === "business";
             const title = registering ? "Hesap oluştur" : "Giriş yap";
-            const heading = business ? (registering ? "İşletme hesabı oluştur" : "İşletme girişi") : title;
+            const heading = admin ? "Yönetici girişi" : business ? (registering ? "İşletme hesabı oluştur" : "İşletme girişi") : title;
             panel.innerHTML = `<div class="account-auth-head">
-                    <span class="discovery-eyebrow">${business ? "İşletme Paneli" : "Önersene Hesap"}</span>
+                    <span class="discovery-eyebrow">${admin ? "Yönetim" : business ? "İşletme Paneli" : "Önersene Hesap"}</span>
                     <h1>${heading}</h1>
-                    <p class="account-info">${business ? "İşletmeni haritaya ekle; kampanya ve menünü yönet." : "Mekânları kaydet, kampanyaları takip et, sana uygun öneriler al."}</p>
+                    <p class="account-info">${admin ? "Yönetici hesabınla giriş yaparak işletme başvurularını, kampanyaları ve kullanıcıları yönet." : business ? "İşletmeni haritaya ekle; kampanya ve menünü yönet." : "Mekânları kaydet, kampanyaları takip et, sana uygun öneriler al."}</p>
                 </div>
                 <div class="os-segmented account-auth-role" role="group" aria-label="Hesap türü">
-                    <button type="button" data-auth-role="user" aria-pressed="${!business}">Kullanıcı</button>
+                    <button type="button" data-auth-role="user" aria-pressed="${role === "user"}">Kullanıcı</button>
                     <button type="button" data-auth-role="business" aria-pressed="${business}">İşletme</button>
+                    <button type="button" data-auth-role="admin" aria-pressed="${admin}">Yönetici</button>
                 </div>
                 <div class="os-google account-auth-google" data-google-button></div>
-                <div class="saved-actions account-auth-modes" role="group" aria-label="Hesap işlemi">
+                ${admin ? "" : `<div class="saved-actions account-auth-modes" role="group" aria-label="Hesap işlemi">
                     <button class="saved-control" type="button" data-auth-mode="login" aria-label="Giriş yap" aria-pressed="${!registering}">Giriş yap</button>
                     <button class="saved-control" type="button" data-auth-mode="register" aria-label="Hesap oluştur" aria-pressed="${registering}">Hesap oluştur</button>
-                </div>
+                </div>`}
                 <form class="account-auth-form">
                     ${registering ? authField("displayName", "Görünen ad", "text", "name", 'maxlength="50"') : ""}
                     ${authField("email", "E-posta", "email", "username", 'maxlength="254"')}
@@ -616,11 +621,15 @@
             }
             mountGoogle(panel.querySelector("[data-google-button]"), async credential => {
                 await store.googleLogin(credential, role);
+                if (admin && store.currentUser()?.role !== "admin") {
+                    await store.logout();
+                    throw new Error("Bu hesapta yönetici yetkisi yok.");
+                }
                 if (panel.isConnected) replaceRoute(destinationFor(store.currentUser()));
             }, message => {
                 panel.querySelector("[data-auth-error]").textContent = message;
             });
-            if (focusTab) panel.querySelector(`[data-auth-mode="${mode}"]`).focus({ preventScroll: true });
+            if (focusTab) panel.querySelector(admin ? '[data-auth-role="admin"]' : `[data-auth-mode="${mode}"]`).focus({ preventScroll: true });
             const form = panel.querySelector("form");
             const password = form.elements.password;
             if (registering) {
@@ -652,7 +661,11 @@
                 form.querySelectorAll("[aria-invalid]").forEach(field => field.removeAttribute("aria-invalid"));
                 try {
                     if (registering) await store.register({ ...data, role });
-                    else await store.login(data);
+                    else await store.login(admin ? { ...data, adminLogin: true } : data);
+                    if (admin && store.currentUser()?.role !== "admin") {
+                        await store.logout();
+                        throw new Error("Bu hesapta yönetici yetkisi yok.");
+                    }
                     if (!panel.isConnected) return;
                     if (registering && store.currentUser()?.role !== "business") showOnboarding();
                     else replaceRoute(destinationFor(store.currentUser()));
@@ -1026,7 +1039,6 @@
                     <nav class="profile-menu" aria-label="Profil bölümleri">
                         ${PROFILE_SECTIONS.map(([key, iconName, title]) => `<button type="button" class="profile-menu-item" data-profile-tab="${key}"
                             ${key === current ? 'aria-current="page"' : ""}>${icon(iconName, { size: 18 })}<span>${title}</span>${key === "saved" ? '<span class="profile-menu-count" data-profile-saved-count></span>' : ""}</button>`).join("")}
-                        <a class="profile-menu-item" href="/admin" data-nav data-admin-nav-link hidden>${icon("dashboard", { size: 18 })}<span>Yönetici Paneli</span></a>
                     </nav>
                 </aside>
                 <div class="profile-content">
@@ -1115,7 +1127,6 @@
         const account = page.querySelector("[data-profile-account]");
         const preferencesWrap = page.querySelector("[data-profile-preferences-wrap]");
         const identity = page.querySelector("[data-profile-identity]");
-        const adminNavLink = page.querySelector("[data-admin-nav-link]");
         const storageInfo = page.querySelector("[data-profile-storage]");
         const upcomingBox = page.querySelector("[data-profile-upcoming]");
         const quickRecBox = page.querySelector("[data-profile-quick-rec]");
@@ -1250,7 +1261,6 @@
                     <span class="profile-identity-text"><strong>${escapeHtml(user.displayName)}</strong><span>${escapeHtml(user.email)}</span></span>`
                 : `<span class="profile-avatar" aria-hidden="true">${window.OnerseneIcons.icon("user")}</span>
                     <span class="profile-identity-text"><strong>Misafir</strong><a href="${escapeHtml(authLink("/profile"))}" data-nav>Giriş yap</a></span>`;
-            if (adminNavLink) adminNavLink.hidden = user?.role !== "admin";
             if (!user) {
                 const signup = `<p class="account-info profile-card">Kaydettiklerini kaybetme, telefonunda da gör.
                     <a href="${escapeHtml(authLink("/profile"))}&amp;mode=register" data-nav>Hesap oluştur</a></p>`;

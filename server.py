@@ -153,8 +153,9 @@ def create_app():
 
     csp_policy = (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' https://unpkg.com; "
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; "
+        "script-src 'self' 'unsafe-inline' https://unpkg.com https://accounts.google.com/gsi/client; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://accounts.google.com/gsi/style; "
+        "frame-src 'self' https://accounts.google.com/gsi/; "
         "font-src 'self' https://fonts.gstatic.com data:; "
         "img-src 'self' data: blob: https:; "
         "connect-src 'self' https://tiles.openfreemap.org https:; "

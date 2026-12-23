@@ -18,6 +18,52 @@ DEMO = json.loads((ROOT / "data" / "demo.json").read_text(encoding="utf-8"))
 CATEGORIES = DEMO["categories"]
 CITIES = DEMO["cities"]
 DEMO_BUSINESSES = DEMO["businesses"]
+
+def _use_ankara_catalog():
+    """Pick a catalog once at startup. Never create a database during import."""
+    import os
+    import sqlite3
+    from contextlib import closing
+    from storage import database_path
+
+    mode = os.getenv("ONERSENE_CATALOG", "auto").strip().lower()
+    if mode in ("demo", "ankara"):
+        return mode == "ankara"
+    if mode != "auto":
+        raise ValueError("ONERSENE_CATALOG: auto, demo veya ankara")
+    path = database_path().resolve()
+    if not path.is_file():
+        return False
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+        return db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='yerel20'"
+        ).fetchone() is not None
+
+
+ANKARA_CATALOG = _use_ankara_catalog()
+GMK_REMOVED = {b["id"] for b in DEMO["businesses"] if b["categoryId"]==2} if ANKARA_CATALOG else set()
+LOCAL_REPLACED = set()
+if ANKARA_CATALOG:
+    LOCAL_REPLACED = {b["id"] for b in DEMO["businesses"] if b["categoryId"] in (1,2)}
+    DEMO_BUSINESSES = [b for b in DEMO_BUSINESSES if b["id"] not in LOCAL_REPLACED]
+    # Ankara marketleri 29
+    LOCAL_REPLACED.update(b["id"] for b in DEMO["businesses"] if b["categoryId"] == 7)
+    DEMO_BUSINESSES = [b for b in DEMO_BUSINESSES if b["categoryId"] != 7]
+    for _id, _name, _street, _lat, _lng, _phone, _close, _delivery in [
+        (951, "ŞOK Market · GMK", "Gazi Mustafa Kemal Blv. No:63/B", 39.927742, 32.846512, "0850 808 0000", "21:00", True),
+        (952, "BİM · Şehit Gönenç", "Şehit Gönenç Cd. No:20/A", 39.9232706, 32.8438399, "0850 254 4444", "21:00", False),
+        (953, "ŞOK Market · Necatibey", "Necatibey Cd. No:84/A", 39.922001, 32.847330, "0850 808 0000", "21:00", True),
+        (954, "Ağırlar Market", "Akıncılar Sk. No:9 D:9", 39.928169, 32.844971, "0312 231 88 00", "23:00", True),
+        (955, "Çağdaş Market · Milli Müdafaa", "Milli Müdafaa Cd. No:6/65-66", 39.920002, 32.852576, "0312 418 40 61", "22:00", True),
+        (956, "Kızılay Başkent Market", "Ziya Gökalp Cd.", 39.920744, 32.856331, "0312 592 93 00", "19:00", False),
+        (957, "Çağdaş Market · GMK", "Gazi Mustafa Kemal Blv. No:16", 39.922866, 32.850438, "0312 230 60 26", "21:00", True),
+        (958, "Çağdaş Market · İzmir 1", "İzmir-1 Cd. No:19/A", 39.922908, 32.853312, "0312 419 49 63", "22:00", True),
+        (959, "Tarım Kredi Kooperatif Market", "Necatibey Cd. No:60", 39.923974, 32.849423, "0312 281 24 00", "21:00", True),
+    ]:
+        DEMO_BUSINESSES.append(dict(id=_id,name=_name,categoryId=7,categoryName="Market",
+            address=("Maltepe, " if _id<955 else "Kızılay, ")+_street+", Çankaya, Ankara", phone=_phone,
+            latitude=_lat,longitude=_lng, rating=None, amenities=["delivery"] if _delivery else [],
+            description=_street+" · Kapanış "+_close+(" · Tuvalet kâğıdı" if _id in (955,957,958) else ""), openingHours="Kapanış "+_close))
 FIRST_OWNER_ID = 1000
 
 # Physical conditions a business can declare; the recommender matches requests against them.
@@ -88,7 +134,14 @@ def business_from_row(row, cover_photo=None):
     if "status" in keys:
         item["status"] = row["status"]
         item["statusNote"] = row["status_note"] or ""
-        item["verified"] = row["status"] == "approved"
+        item["localSample"] = "yerel_ornek" in keys and bool(row["yerel_ornek"])
+        item["verified"] = row["status"] == "approved" and not item["localSample"]
+        if item["localSample"]:
+            import re
+            import hours
+            m = re.fullmatch(r"(\d\d:\d\d)-(\d\d:\d\d)",item["openingHours"])
+            if m:
+                item["schedule"] = hours.uniform_schedule(*m.groups())
         item["submittedAt"] = row["submitted_at"]
         item["reviewedAt"] = row["reviewed_at"]
     if "removed_at" in keys and row["removed_at"]:
@@ -145,7 +198,34 @@ def menu_from_row(row):
 
 def demo_campaigns(today=None):
     today = today or date.today()
-    return [
+    local = [{'businessId': 955,
+      'description': 'Örnek kampanya, mağazada geçmez. 32’li tuvalet kâğıdı paketinde sepette '
+                     '%20 indirim.',
+      'discountText': '%20',
+      'endsOn': '2027-01-05',
+      'id': -9955,
+      'isActive': True,
+      'startsOn': '2026-12-23',
+      'title': '32’li tuvalet kâğıdında %20 indirim'},
+     {'businessId': 957,
+      'description': 'Örnek kampanya, mağazada geçmez. 32’li tuvalet kâğıdı paketinde sepette '
+                     '%20 indirim.',
+      'discountText': '%20',
+      'endsOn': '2027-01-05',
+      'id': -9957,
+      'isActive': True,
+      'startsOn': '2026-12-23',
+      'title': '32’li tuvalet kâğıdında %20 indirim'},
+     {'businessId': 958,
+      'description': 'Örnek kampanya, mağazada geçmez. 32’li tuvalet kâğıdı paketinde sepette '
+                     '%20 indirim.',
+      'discountText': '%20',
+      'endsOn': '2027-01-05',
+      'id': -9958,
+      'isActive': True,
+      'startsOn': '2026-12-23',
+      'title': '32’li tuvalet kâğıdında %20 indirim'}] if ANKARA_CATALOG else []
+    return local + [
         {
             "id": -index,
             "businessId": item["businessId"],
@@ -157,6 +237,8 @@ def demo_campaigns(today=None):
             "isActive": True,
         }
         for index, item in enumerate(DEMO.get("campaigns", []), start=1)
+        if item["businessId"] not in LOCAL_REPLACED
+        if item["businessId"] not in GMK_REMOVED
     ]
 
 

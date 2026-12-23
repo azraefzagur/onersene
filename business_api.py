@@ -28,7 +28,12 @@ PHOTO_TYPES = {
     "image/png": ".png",
     "image/webp": ".webp",
 }
+# Gemini direct v26
 gemini = GeminiRecommender()
+gemini.require_ai = (
+    catalog.ANKARA_CATALOG or os.getenv("ONERSENE_AI", "").lower() == "on"
+    or bool(os.getenv("GEMINI_API_KEY", "").strip())
+)
 ai_requests = auth.RateLimit(int(os.environ.get("AI_REQUESTS_PER_HOUR", "30")), 3600)
 review_requests = auth.RateLimit(int(os.environ.get("REVIEW_WRITES_PER_HOUR", "20")), 3600)
 geocode_requests = auth.RateLimit(int(os.environ.get("GEOCODE_REQUESTS_PER_HOUR", "30")), 3600)
@@ -570,10 +575,19 @@ def ai_recommend():
         with connect() as db:
             preferences = get_preferences(db, user["id"])
             user_history = feedback_api.recommendation_history(db, user["id"])
-    result = recommend(
+    strict = getattr(gemini, "require_ai", False) is True
+    if strict and not gemini.enabled:
+        raise ApiError(503,"Gemini bağlı değil. Önersene’yi Gemini-Baslat.command ile aç ve anahtarını Terminal’e gir.")
+    from onersene_trip import respond
+    plan = respond(message, history, latitude, longitude, gemini, user_history) if strict else None
+    result = plan or recommend(
         message, latitude, longitude, gemini,
         history=history, preferences=preferences, user_history=user_history,
     )
+    if strict and result.get("source") not in ("ai","catalog_ai"):
+        if result["intro"].startswith("Nöbetçi eczane"):
+            raise ApiError(422,result["intro"])
+        raise ApiError(502,"Gemini geçerli bir yanıt üretmedi. Yerel öneri gösterilmedi. Tekrar dene.")
     catalog.record([item["business"]["id"] for item in result["recommendations"]], "recommended")
     catalog.record_campaign(
         [c["id"] for item in result["recommendations"] for c in item.get("campaigns", [])],

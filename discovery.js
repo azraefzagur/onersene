@@ -128,7 +128,8 @@
             ${brand()}
             <nav class="top-nav" aria-label="Ana gezinme">${navLinks(active)}</nav>
             <div class="top-actions">
-                <span class="discovery-demo-label">Örnek veriler</span>
+                ${active === "home" && location.pathname === "/" && store.currentUser()?.role === "admin"
+                    ? `<button type="button" class="home-admin-toggle" aria-expanded="false" aria-controls="home-admin" data-home-admin>${icon("dashboard", { size: 17 })}<span>Yönetici Paneli</span></button>` : ""}
                 <span class="account-notif-slot" data-notif-slot>${window.OnerseneAccount.notificationBell ? window.OnerseneAccount.notificationBell() : ""}</span>
                 <span class="account-top-control" data-account-top-control>${window.OnerseneAccount.topControl()}</span>
                 <button class="icon-button discovery-theme-button" type="button" data-theme-toggle aria-label="${theme() === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}" title="${theme() === "dark" ? "Açık tema" : "Koyu tema"}">${icon(theme() === "dark" ? "sun" : "moon")}</button>
@@ -262,6 +263,7 @@
     }
 
     function verifiedBadge(business, compact = false) {
+        if (business?.localSample) return "";
         if (!business || !business.verified) return "";
         return `<span class="os-verified-badge${compact ? " os-verified-compact" : ""}" title="Doğrulanmış işletme">${icon("check", { size: compact ? 12 : 14 })}<span>${compact ? "Doğrulanmış" : "Doğrulanmış işletme"}</span></span>`;
     }
@@ -295,7 +297,7 @@
                 </div>
                 <span class="discovery-card-meta">${escapeHtml(metaLine)}${verifiedBadge(business, true)}</span>
                 <p>${escapeHtml(business.description)}</p>
-                ${state.campaigns.has(business.id) ? `<span class="os-campaign-chip">${icon("percent", { size: 13 })}${escapeHtml(state.campaigns.get(business.id).title)}</span>` : ""}
+                ${state.campaigns.has(business.id) ? `<span class="os-campaign-chip">${escapeHtml(state.campaigns.get(business.id).title)}</span>` : ""}
                 <div class="feedback-card-tools">
                     <a class="discovery-detail-link" href="/business-detail?id=${business.id}" data-nav>Detayı gör ${icon("arrow-right", { size: 15 })}</a>
                     <div class="discovery-card-actions-right">
@@ -473,7 +475,7 @@
         const metaLine = [business.categoryName, district, dist].filter(Boolean).map(escapeHtml).join(" · ");
         const hasCoords = Number.isFinite(business.latitude) && Number.isFinite(business.longitude);
         const directionsUrl = hasCoords
-            ? `https://www.google.com/maps/dir/?api=1&amp;destination=${escapeHtml(business.latitude)},${escapeHtml(business.longitude)}`
+            ? `https://www.google.com/maps/dir/?api=1&amp;destination=${business.localSample?encodeURIComponent(business.name+" "+business.address+" Ankara"):escapeHtml(business.latitude)+","+escapeHtml(business.longitude)}`
             : "";
         return `<div class="map-popup-card" data-popup-business-id="${business.id}">
             <div class="map-popup-top">
@@ -493,7 +495,7 @@
             </div>
             ${(status || campaign) ? `<div class="map-popup-badges">
                 ${status}
-                ${campaign ? `<span class="os-campaign-chip">${String(campaign.discountText || "").startsWith("%") ? "" : icon("percent", { size: 12 })}${escapeHtml(campaign.discountText || campaign.title)}</span>` : ""}
+                ${campaign ? `<span class="os-campaign-chip">${escapeHtml(campaign.discountText || campaign.title)}</span>` : ""}
             </div>` : ""}
             <div class="map-popup-actions">
                 ${renderSaveButton(business)}
@@ -527,7 +529,7 @@
                 <span class="map-preview-meta">${business.rating == null ? "Yeni" : `<span class="discovery-rating">${icon("star", { size: 12 })} ${escapeHtml(business.rating)}</span>`} · ${escapeHtml(business.categoryName)}${district ? ` · ${escapeHtml(district)}` : ""}</span>
                 <div class="map-preview-badges">
                     ${status}
-                    ${campaign ? `<span class="os-campaign-chip">${String(campaign.discountText || "").startsWith("%") ? "" : icon("percent", { size: 12 })}${escapeHtml(campaign.discountText || campaign.title)}</span>` : ""}
+                    ${campaign ? `<span class="os-campaign-chip">${escapeHtml(campaign.discountText || campaign.title)}</span>` : ""}
                 </div>
             </div>
             <div class="map-preview-actions">
@@ -544,8 +546,8 @@
                 <header class="catalog-head">
                     <div>
                         <span class="discovery-eyebrow">Ankara · Çankaya</span>
-                        <h1>Mekânları keşfet</h1>
-                        <p>Kategori seç, ara ve filtrele. Bir karta tıklayınca işletmenin detayı açılır.</p>
+                        <h1>Mekânları keşfet</h1><p class="yerel-note">Örnek hesaplarda menüler, kampanyalar ve saatler örnektir. Harita konumları yaklaşık, görseller temsilidir.</p>
+                        <p>Kafe ve restoranları menü, kampanya veya semte göre keşfet.</p>
                     </div>
                     <div class="catalog-head-controls">
                         <form id="discovery-search" class="catalog-search" role="search">
@@ -787,14 +789,14 @@
         if (error) {
             container.innerHTML = `<div class="ui-empty-state discovery-error" role="alert"><span class="ui-empty-icon">${icon("x", { size: 22 })}</span><strong>İşletmeler yüklenemedi</strong><p>Bağlantıyı kontrol edip tekrar deneyin.</p><button type="button" class="outline-button" data-retry>Tekrar dene</button></div>`;
         } else if (!items.length && queryState().savedOnly) {
-            container.innerHTML = `<p class="discovery-result-count">0 işletme · Örnek veriler</p><div class="ui-empty-state"><span class="ui-empty-icon">${icon("bookmark", { size: 22 })}</span><strong>Henüz kaydettiğin bir yer yok</strong><p>Kartlardaki kaydet düğmesiyle beğendiğin mekânları listene ekleyebilirsin.</p><button type="button" class="outline-button" data-clear-filters>Filtreleri temizle</button></div>`;
+            container.innerHTML = `<p class="discovery-result-count">0 işletme</p><div class="ui-empty-state"><span class="ui-empty-icon">${icon("bookmark", { size: 22 })}</span><strong>Henüz kaydettiğin bir yer yok</strong><p>Kartlardaki kaydet düğmesiyle beğendiğin mekânları listene ekleyebilirsin.</p><button type="button" class="outline-button" data-clear-filters>Filtreleri temizle</button></div>`;
         } else if (!items.length) {
             container.innerHTML = `<div class="ui-empty-state"><span class="ui-empty-icon">${icon("search", { size: 22 })}</span><strong>Sonuç bulunamadı</strong><p>Seçtiğin filtrelere uyan işletme yok. Başka bir kelime veya kategori deneyebilirsin.</p><button type="button" class="outline-button" data-clear-filters>Filtreleri temizle</button></div>`;
         } else {
             const filters = queryState();
             let cardsHtml;
             if (filters.sort === "distance") {
-            const ref = options.location || window.OnerseneBusiness?.currentLocation?.() || ANKARA_REF;
+            const ref = window.OnerseneBusiness?.currentLocation?.() || ANKARA_REF;
             items.sort((a, b) => {
                 const da = (Number.isFinite(a.latitude) && Number.isFinite(a.longitude)) ? distanceKm(ref, a) : Infinity;
                 const db = (Number.isFinite(b.latitude) && Number.isFinite(b.longitude)) ? distanceKm(ref, b) : Infinity;
@@ -810,7 +812,7 @@
             } else {
                 cardsHtml = items.map(businessCard).join("");
             }
-            container.innerHTML = `<p class="discovery-result-count">${items.length} işletme · Örnek veriler</p>${cardsHtml}`;
+            container.innerHTML = `<p class="discovery-result-count">${items.length} işletme</p>${cardsHtml}`;
         }
         if (!error && hiddenKey) {
             container.insertAdjacentHTML("beforeend", `<button type="button" class="saved-control feedback-hidden-toggle" data-toggle-hidden
@@ -1135,7 +1137,19 @@
         });
     }
 
-    async function renderHome() {
+    function toggleAdmin(button) {
+        const host = document.getElementById("home-admin");
+        if (!host || store.currentUser()?.role !== "admin") return;
+        const opening = host.hidden;
+        if (opening) window.OnerseneAdmin.renderAdmin(host);
+        else host.replaceChildren();
+        host.hidden = !opening;
+        button.setAttribute("aria-expanded", String(opening));
+        button.querySelector("span").textContent = opening ? "Haritaya dön" : "Yönetici Paneli";
+        if (!opening) window.dispatchEvent(new Event("resize"));
+    }
+
+    async function renderHome(openAdmin = false) {
         const request = ++state.request;
         state.selectedId = null;
         state.mapFilter = "";
@@ -1143,7 +1157,9 @@
         state.recommended = new Map();
         discoveryItems = null;
         discoveryMap.clear();
-        shell(homeLayout(), "home");
+        const admin = store.currentUser()?.role === "admin";
+        shell((admin ? '<div id="home-admin" hidden></div>' : "") + homeLayout(), "home");
+        if (admin && openAdmin) toggleAdmin(document.querySelector("[data-home-admin]"));
         leaveAccount = window.OnerseneBusiness.mountChat(document.querySelector("[data-home-chat]"),
             { onResults: showRecommendations, onFocus: focusRecommendation });
         try {
@@ -1240,7 +1256,7 @@
                             <p class="detail-address-row">${icon("pin", { size: 16 })}<span>${escapeHtml(business.address)}</span></p>
                             <div class="detail-action-bar">
                                 <button type="button" class="saved-control detail-save-btn" data-save-id="${business.id}" aria-pressed="${saved}">${icon("bookmark", { size: 16 })}<span>${saved ? "Kaydedildi" : "Kaydet"}</span></button>
-                                <a class="saved-control saved-directions" data-visit-directions="${business.id}" href="https://www.google.com/maps/dir/?api=1&amp;destination=${escapeHtml(business.latitude)},${escapeHtml(business.longitude)}" target="_blank" rel="noopener noreferrer">${icon("locate", { size: 16 })}Yol tarifi al</a>
+                                <a class="saved-control saved-directions" data-visit-directions="${business.id}" href="https://www.google.com/maps/dir/?api=1&amp;destination=${business.localSample?encodeURIComponent(business.name+" "+business.address+" Ankara"):escapeHtml(business.latitude)+","+escapeHtml(business.longitude)}" target="_blank" rel="noopener noreferrer">${icon("locate", { size: 16 })}Yol tarifi al</a>
                                 <button type="button" class="saved-control detail-share-btn" data-share-business="${business.id}" data-share-title="${escapeHtml(business.name)}">${icon("compass", { size: 16 })}<span>Paylaş</span></button>
                                 <a class="primary-button" href="/?focus=${business.id}" data-nav>${icon("pin", { size: 16 })}Haritada gör</a>
                             </div>
@@ -1349,9 +1365,41 @@
 
     const USER_ONLY = new Set(["/", "/categories", "/campaigns", "/ai-chat"]);
 
+    function adminWorkspace() {
+        const user = store.currentUser();
+        return user?.role === "admin" && user.adminOnly === true;
+    }
+
+    function renderAdminWorkspace() {
+        ++state.request;
+        discoveryMap.clear();
+        if (location.pathname !== "/" || location.search) history.replaceState({}, "", "/");
+        document.title = "Yönetici Paneli · Önersene";
+        app.innerHTML = `<div class="app-shell" data-admin-workspace>
+            <header class="topbar">
+                ${brand()}
+                <button type="button" class="outline-button os-small" data-admin-signout>Çıkış yap</button>
+            </header>
+            <div role="alert" class="saved-message" data-admin-session-error></div>
+            <div data-admin-content></div>
+        </div>`;
+        const button = app.querySelector("[data-admin-signout]");
+        button.addEventListener("click", async () => {
+            button.disabled = true;
+            try {
+                await store.logout();
+            } catch {
+                button.disabled = false;
+                app.querySelector("[data-admin-session-error]").textContent = "Çıkış yapılamadı. Tekrar dene.";
+            }
+        });
+        window.OnerseneAdmin.renderAdmin(app.querySelector("[data-admin-content]"));
+    }
+
     function route() {
         leaveAccount?.();
         leaveAccount = null;
+        if (adminWorkspace()) return renderAdminWorkspace();
         document.title = "Önersene";
         // Business accounts manage their place; the visitor map and assistant are for users.
         if (isBusinessUser() && USER_ONLY.has(location.pathname)) {
@@ -1383,9 +1431,10 @@
             return window.OnerseneAccount.renderResetPassword();
         }
         if (location.pathname === "/admin") {
-            ++state.request;
-            discoveryMap.clear();
-            return window.OnerseneAdmin?.renderAdmin();
+            const admin = store.currentUser()?.role === "admin";
+            history.replaceState({}, "", "/");
+            if (isBusinessUser()) return route();
+            return renderHome(admin);
         }
         if (location.pathname === "/profile" || location.pathname === "/profile.html") {
             ++state.request;
@@ -1487,9 +1536,13 @@
             refreshSavedCards(true);
             return;
         }
+        const adminButton = event.target.closest("[data-home-admin]");
+        if (adminButton) return toggleAdmin(adminButton);
         const link = event.target.closest("a[data-nav], a[data-back]");
         if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.button === 0) {
             event.preventDefault();
+            const opened = document.querySelector('[data-home-admin][aria-expanded="true"]');
+            if (opened && link.getAttribute("href") === "/") return toggleAdmin(opened);
             if (link.hasAttribute("data-back") && history.state?.returnTo) history.back();
             else navigate(link.getAttribute("href"), link.href.includes("/business-detail"));
             return;
@@ -1624,7 +1677,12 @@
     document.addEventListener("DOMContentLoaded", () => store.ready().finally(route));
     store.subscribe(() => {
         const role = store.currentUser()?.role || null;
+        if (document.querySelector("[data-admin-workspace]") && !adminWorkspace()) {
+            return replaceRoute("/auth?role=admin");
+        }
         // The sign-in screen moves on by itself after a login.
         if (document.querySelector(".bottom-nav") && role !== navRole && location.pathname !== "/auth") route();
     });
 })();
+
+/* yerel20 */

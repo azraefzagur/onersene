@@ -1,7 +1,7 @@
 /* Administrator moderation panel (/admin) for Önersene (#48, #84). */
 (() => {
     const store = window.OnerseneStore;
-    const { shell, escapeHtml } = window.OnerseneDiscovery;
+    const { escapeHtml } = window.OnerseneDiscovery;
     const icon = window.OnerseneIcons.icon;
 
     async function api(path, method = "GET", body = null) {
@@ -35,33 +35,15 @@
         return { admin: "Yönetici", business: "İşletme", user: "Kullanıcı" }[role] || role;
     }
 
-    function renderAdmin() {
+    function renderAdmin(host) {
+        if (store.currentUser()?.role !== "admin" || !host) return;
         const user = store.currentUser();
-        if (!user || user.role !== "admin") {
-            const unauthNote = user
-                ? `Şu an <strong>${escapeHtml(user.email)}</strong> (${escapeHtml(roleLabel(user.role))}) hesabıyla giriş yaptın. Bu alan yalnızca yönetici yetkisi olan hesaplara açıktır.`
-                : "Yönetici paneline erişmek için yönetici yetkisine sahip bir hesapla giriş yapmalısın.";
-            shell(`<main class="content-page os-page admin-page"><div class="os-wrap">
-                <section class="admin-unauth-card" role="alert">
-                    <span class="admin-unauth-icon">${icon("user", { size: 26 })}</span>
-                    <span class="discovery-eyebrow">Yönetim Erişimi</span>
-                    <h1>${user ? "Yönetici yetkisi gerekli" : "Yetkisiz erişim"}</h1>
-                    <p>${unauthNote}</p>
-                    <div class="admin-unauth-actions">
-                        ${!user ? `<a class="primary-button" href="/auth?returnTo=/admin" data-nav>Giriş yap</a>` : ""}
-                        <a class="${user ? "primary-button" : "outline-button"}" href="/" data-nav>Ana sayfaya dön</a>
-                    </div>
-                </section>
-            </div></main>`, "profile");
-            return;
-        }
-
         let activeTab = "summary";
         let cachedItems = [];
         let searchQuery = "";
         let actionTypeFilter = "all";
 
-        shell(`<main class="content-page os-page admin-page"><div class="os-wrap admin-wrap" data-admin-root>
+        host.innerHTML = `<main class="content-page os-page admin-page"><div class="os-wrap admin-wrap" data-admin-root>
             <header class="admin-header">
                 <div>
                     <span class="discovery-eyebrow">Yönetim Merkezi</span>
@@ -103,9 +85,9 @@
                     </div>
                 </form>
             </dialog>
-        </div></main>`, "profile");
+        </div></main>`;
 
-        const root = document.querySelector("[data-admin-root]");
+        const root = host.querySelector("[data-admin-root]");
         const view = root.querySelector("[data-admin-view]");
         const errorBox = root.querySelector("[data-admin-error]");
         const searchWrap = root.querySelector("[data-admin-search-wrap]");

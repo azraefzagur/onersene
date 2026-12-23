@@ -23,6 +23,17 @@ class SecurityHardeningTests(unittest.TestCase):
         self.assertIn("default-src 'self'", csp)
         self.assertIn("frame-ancestors 'none'", csp)
 
+    def test_google_login_resources_allowed_by_csp(self):
+        policy = self.client.get("/").headers["Content-Security-Policy"]
+        rules = {name: values for name, *values in
+                 (part.split() for part in policy.split(";") if part.strip())}
+        base = "https://accounts.google.com/gsi/"
+        for directive, path in (("script-src", "client"), ("style-src", "style"), ("frame-src", "")):
+            self.assertIn(base + path, rules[directive])
+            self.assertNotIn("*", rules[directive])
+            self.assertNotIn("https:", rules[directive])
+        self.assertEqual(rules["frame-ancestors"], ["'none'"])
+
     def test_api_response_includes_security_headers(self):
         res = self.client.get("/api/health")
         self.assertEqual(res.status_code, 200)
