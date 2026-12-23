@@ -1,0 +1,1916 @@
+{
+  "businesses": [
+    {
+      "id": 801,
+      "categoryId": 2,
+      "name": "CoffeeHub",
+      "address": "Maltepe, Şehit Gönenç Cd. No:5 D:69, Ankara",
+      "latitude": 39.92368,
+      "longitude": 32.84542,
+      "amenities": [
+        "wifi",
+        "outlets",
+        "quiet",
+        "card"
+      ],
+      "openingHours": "08:00-22:00",
+      "description": "Fındıklı latte ve beyaz çikolatalı cookie. Menü, saat ve teklifler örnek, konum yaklaşık."
+    },
+    {
+      "id": 802,
+      "categoryId": 2,
+      "name": "Gümüş Pasta Cafe Bistro",
+      "address": "Maltepe, Gazi Mustafa Kemal Blv. No:110/A, Ankara",
+      "latitude": 39.9305,
+      "longitude": 32.8394,
+      "amenities": [
+        "kids",
+        "outdoor",
+        "delivery",
+        "card"
+      ],
+      "openingHours": "07:00-23:00",
+      "description": "Sütlü Türk kahvesi ve çilekli milföy. Menü, saat ve teklifler örnek, konum yaklaşık."
+    },
+    {
+      "id": 803,
+      "categoryId": 2,
+      "name": "The Coffee Law",
+      "address": "Maltepe, Gazi Mustafa Kemal Blv. No:89, Ankara",
+      "latitude": 39.9289,
+      "longitude": 32.8408,
+      "amenities": [
+        "wifi",
+        "outlets",
+        "quiet",
+        "card"
+      ],
+      "openingHours": "08:00-23:30",
+      "description": "V60 Etiyopya ve bademli kruvasan. Menü, saat ve teklifler örnek, konum yaklaşık."
+    },
+    {
+      "id": 804,
+      "categoryId": 2,
+      "name": "Kentro Cafe",
+      "address": "Demirtepe, Yeşilırmak Cd. No:14, Ankara",
+      "latitude": 39.9237,
+      "longitude": 32.8483,
+      "amenities": [
+        "outdoor",
+        "wifi",
+        "card"
+      ],
+      "openingHours": "08:30-22:30",
+      "description": "Buzlu mocha ve limonlu cheesecake. Menü, saat ve teklifler örnek, konum yaklaşık."
+    },
+    {
+      "id": 805,
+      "categoryId": 2,
+      "name": "Antika Coffee",
+      "address": "Korkutreis, Strazburg Cd. No:21/A, Ankara",
+      "latitude": 39.9259,
+      "longitude": 32.8478,
+      "amenities": [
+        "quiet",
+        "wifi",
+        "pets",
+        "card"
+      ],
+      "openingHours": "09:00-22:00",
+      "description": "Damla sakızlı kahve ve tahinli kurabiye. Menü, saat ve teklifler örnek, konum yaklaşık."
+    },
+    {
+      "id": 806,
+      "categoryId": 2,
+      "name": "New Jersey Coffee House",
+      "address": "Korkutreis, Strazburg Cd. No:2, Ankara",
+      "latitude": 39.9267,
+      "longitude": 32.8518,
+      "amenities": [
+        "wifi",
+        "outlets",
+        "outdoor",
+        "card"
+      ],
+      "openingHours": "08:00-23:00",
+      "description": "Cold brew ve frambuazlı brownie. Menü, saat ve teklifler örnek, konum yaklaşık."
+    },
+    {
+      "id": 807,
+      "categoryId": 2,
+      "name": "Kahveci Hacıbaba",
+      "address": "Necatibey, Necatibey Cd. No:10/A, Ankara",
+      "latitude": 39.9263,
+      "longitude": 32.8522,
+      "amenities": [
+        "kids",
+        "outdoor",
+        "card"
+      ],
+      "openingHours": "08:00-23:30",
+      "description": "Menengiç kahvesi ve fıstıklı baklava. Menü, saat ve teklifler örnek, konum yaklaşık."
+    },
+    {
+      "id": 808,
+      "categoryId": 2,
+      "name": "Coffee de Madrid Necatibey",
+      "address": "Necatibey, Necatibey Cd. No:2/A, Ankara",
+      "latitude": 39.9271,
+      "longitude": 32.8527,
+      "amenities": [
+        "wifi",
+        "quiet",
+        "outlets",
+        "card"
+      ],
+      "openingHours": "08:00-23:00",
+      "description": "Cortado ve san sebastian. Menü, saat ve teklifler örnek, konum yaklaşık."
+    },
+    {
+      "id": 809,
+      "categoryId": 2,
+      "name": "Verte Coffee House",
+      "address": "Kızılay, Sümer-2 Cd. No:24/A, Ankara",
+      "latitude": 39.9215,
+      "longitude": 32.8508,
+      "amenities": [
+        "pets",
+        "wifi",
+        "outdoor",
+        "card"
+      ],
+      "openingHours": "08:30-22:00",
+      "description": "Portakallı cold brew ve havuçlu kek. Menü, saat ve teklifler örnek, konum yaklaşık."
+    },
+    {
+      "id": 810,
+      "categoryId": 2,
+      "name": "Arabica Coffee House GMK",
+      "address": "Kızılay, İzmir 2 Cd. No:34/1, Ankara",
+      "latitude": 39.9211,
+      "longitude": 32.8513,
+      "amenities": [
+        "wifi",
+        "outlets",
+        "card"
+      ],
+      "openingHours": "07:30-00:00",
+      "description": "Karamelli macchiato ve çikolatalı muffin. Menü, saat ve teklifler örnek, konum yaklaşık."
+    },
+    {
+      "id": 811,
+      "categoryId": 2,
+      "name": "Coffee de Madrid GMK",
+      "address": "Kızılay, Gazi Mustafa Kemal Blv. No:10, Ankara",
+      "latitude": 39.9213,
+      "longitude": 32.8528,
+      "amenities": [
+        "wifi",
+        "outdoor",
+        "card"
+      ],
+      "openingHours": "08:00-23:00",
+      "description": "İspanyol latte ve churros. Menü, saat ve teklifler örnek, konum yaklaşık."
+    },
+    {
+      "id": 814,
+      "categoryId": 1,
+      "name": "Eski Sofra",
+      "address": "Necatibey, Necatibey Cd. No:15, Ankara",
+      "latitude": 39.9256,
+      "longitude": 32.8519,
+      "amenities": [
+        "delivery",
+        "kids",
+        "card"
+      ],
+      "openingHours": "08:00-21:00",
+      "description": "Etli kuru fasulye ve pirinç pilavı. Menü, saat ve teklifler örnek, konum yaklaşık."
+    },
+    {
+      "id": 815,
+      "categoryId": 1,
+      "name": "Merkez Lokantası",
+      "address": "Ankara, İvedik Cd. 121/C",
+      "latitude": 39.9655,
+      "longitude": 32.8,
+      "amenities": [
+        "delivery",
+        "card"
+      ],
+      "openingHours": "06:00-21:30",
+      "description": "Kuzu haşlama ve bulgur pilavı. Menü, saat ve teklifler örnek, konum yaklaşık."
+    },
+    {
+      "id": 816,
+      "categoryId": 1,
+      "name": "Bağdat tatlısı Bağdat Lokantası",
+      "address": "Maltepe, G.M.K. Bulvarı Şht. Daniş Tunalıgil Sk. No:6/B, Ankara",
+      "latitude": 39.9277,
+      "longitude": 32.8432,
+      "amenities": [
+        "delivery",
+        "kids",
+        "card"
+      ],
+      "openingHours": "09:00-22:00",
+      "description": "Etli güveç ve bağdat tatlısı. Menü, saat ve teklifler örnek, konum yaklaşık."
+    },
+    {
+      "id": 817,
+      "categoryId": 1,
+      "name": "Masabaşı Kebapçısı",
+      "address": "Kocatepe, Mithatpaşa Cd. No:62 D:A, Ankara",
+      "latitude": 39.9176,
+      "longitude": 32.8582,
+      "amenities": [
+        "kids",
+        "delivery",
+        "card"
+      ],
+      "openingHours": "11:00-23:00",
+      "description": "Adana kebap ve gavurdağı salatası. Menü, saat ve teklifler örnek, konum yaklaşık."
+    },
+    {
+      "id": 818,
+      "categoryId": 1,
+      "name": "Göksu Lokantaları - Kızılay",
+      "address": "Kızılay, Bayındır-1 Sk. No:22, Ankara",
+      "latitude": 39.9229,
+      "longitude": 32.8564,
+      "amenities": [
+        "delivery",
+        "accessible",
+        "card"
+      ],
+      "openingHours": "11:00-22:30",
+      "description": "Hünkar beğendi ve çoban salata. Menü, saat ve teklifler örnek, konum yaklaşık."
+    },
+    {
+      "id": 819,
+      "categoryId": 1,
+      "name": "Urfalı Hayrağ'ın Yeri",
+      "address": "Kızılay, Bayındır-1 Sk. 9/B, Ankara",
+      "latitude": 39.9238,
+      "longitude": 32.8568,
+      "amenities": [
+        "delivery",
+        "kids",
+        "card"
+      ],
+      "openingHours": "08:00-23:00",
+      "description": "Urfa kebap ve bostana salatası. Menü, saat ve teklifler örnek, konum yaklaşık."
+    },
+    {
+      "id": 820,
+      "categoryId": 1,
+      "name": "Tarihi Mutfak Lokantası",
+      "address": "Kocatepe, Mithatpaşa Cd. No:64 D:B, Ankara",
+      "latitude": 39.9174,
+      "longitude": 32.8583,
+      "amenities": [
+        "kids",
+        "accessible",
+        "card"
+      ],
+      "openingHours": "10:30-22:00",
+      "description": "Ankara tava ve cacık. Menü, saat ve teklifler örnek, konum yaklaşık."
+    }
+  ],
+  "menuItems": [
+    {
+      "businessId": 801,
+      "section": "Kahveler",
+      "name": "Fındıklı latte",
+      "description": "Örnek menü",
+      "price": 155.0
+    },
+    {
+      "businessId": 801,
+      "section": "Kahveler",
+      "name": "Americano",
+      "description": "Örnek menü",
+      "price": 108.0
+    },
+    {
+      "businessId": 801,
+      "section": "Kahveler",
+      "name": "Filtre kahve",
+      "description": "Örnek menü",
+      "price": 92.0
+    },
+    {
+      "businessId": 801,
+      "section": "Kahveler",
+      "name": "Latte",
+      "description": "Örnek menü",
+      "price": 132.0
+    },
+    {
+      "businessId": 801,
+      "section": "Tatlılar",
+      "name": "Beyaz çikolatalı cookie",
+      "description": "Örnek menü",
+      "price": 95.0
+    },
+    {
+      "businessId": 801,
+      "section": "Atıştırmalıklar",
+      "name": "Hindi fümeli bagel",
+      "description": "Örnek menü",
+      "price": 195.0
+    },
+    {
+      "businessId": 801,
+      "section": "Soğuk içecekler",
+      "name": "Ev yapımı limonata",
+      "description": "Örnek menü",
+      "price": 97.0
+    },
+    {
+      "businessId": 801,
+      "section": "Tatlılar",
+      "name": "Çikolatalı kek",
+      "description": "Örnek menü",
+      "price": 121.0
+    },
+    {
+      "businessId": 802,
+      "section": "Kahveler",
+      "name": "Sütlü Türk kahvesi",
+      "description": "Örnek menü",
+      "price": 115.0
+    },
+    {
+      "businessId": 802,
+      "section": "Kahveler",
+      "name": "Americano",
+      "description": "Örnek menü",
+      "price": 111.0
+    },
+    {
+      "businessId": 802,
+      "section": "Kahveler",
+      "name": "Filtre kahve",
+      "description": "Örnek menü",
+      "price": 94.0
+    },
+    {
+      "businessId": 802,
+      "section": "Kahveler",
+      "name": "Latte",
+      "description": "Örnek menü",
+      "price": 134.0
+    },
+    {
+      "businessId": 802,
+      "section": "Tatlılar",
+      "name": "Çilekli milföy",
+      "description": "Örnek menü",
+      "price": 160.0
+    },
+    {
+      "businessId": 802,
+      "section": "Atıştırmalıklar",
+      "name": "Peynirli su böreği",
+      "description": "Örnek menü",
+      "price": 120.0
+    },
+    {
+      "businessId": 802,
+      "section": "Soğuk içecekler",
+      "name": "Ev yapımı limonata",
+      "description": "Örnek menü",
+      "price": 99.0
+    },
+    {
+      "businessId": 802,
+      "section": "Tatlılar",
+      "name": "Çikolatalı kek",
+      "description": "Örnek menü",
+      "price": 122.0
+    },
+    {
+      "businessId": 803,
+      "section": "Kahveler",
+      "name": "V60 Etiyopya",
+      "description": "Örnek menü",
+      "price": 175.0
+    },
+    {
+      "businessId": 803,
+      "section": "Kahveler",
+      "name": "Americano",
+      "description": "Örnek menü",
+      "price": 114.0
+    },
+    {
+      "businessId": 803,
+      "section": "Kahveler",
+      "name": "Filtre kahve",
+      "description": "Örnek menü",
+      "price": 96.0
+    },
+    {
+      "businessId": 803,
+      "section": "Kahveler",
+      "name": "Latte",
+      "description": "Örnek menü",
+      "price": 136.0
+    },
+    {
+      "businessId": 803,
+      "section": "Tatlılar",
+      "name": "Bademli kruvasan",
+      "description": "Örnek menü",
+      "price": 150.0
+    },
+    {
+      "businessId": 803,
+      "section": "Atıştırmalıklar",
+      "name": "Avokadolu tost",
+      "description": "Örnek menü",
+      "price": 230.0
+    },
+    {
+      "businessId": 803,
+      "section": "Soğuk içecekler",
+      "name": "Ev yapımı limonata",
+      "description": "Örnek menü",
+      "price": 101.0
+    },
+    {
+      "businessId": 803,
+      "section": "Tatlılar",
+      "name": "Çikolatalı kek",
+      "description": "Örnek menü",
+      "price": 123.0
+    },
+    {
+      "businessId": 804,
+      "section": "Kahveler",
+      "name": "Buzlu mocha",
+      "description": "Örnek menü",
+      "price": 165.0
+    },
+    {
+      "businessId": 804,
+      "section": "Kahveler",
+      "name": "Americano",
+      "description": "Örnek menü",
+      "price": 117.0
+    },
+    {
+      "businessId": 804,
+      "section": "Kahveler",
+      "name": "Filtre kahve",
+      "description": "Örnek menü",
+      "price": 98.0
+    },
+    {
+      "businessId": 804,
+      "section": "Kahveler",
+      "name": "Latte",
+      "description": "Örnek menü",
+      "price": 138.0
+    },
+    {
+      "businessId": 804,
+      "section": "Tatlılar",
+      "name": "Limonlu cheesecake",
+      "description": "Örnek menü",
+      "price": 175.0
+    },
+    {
+      "businessId": 804,
+      "section": "Atıştırmalıklar",
+      "name": "Izgara tavuklu sandviç",
+      "description": "Örnek menü",
+      "price": 220.0
+    },
+    {
+      "businessId": 804,
+      "section": "Soğuk içecekler",
+      "name": "Ev yapımı limonata",
+      "description": "Örnek menü",
+      "price": 103.0
+    },
+    {
+      "businessId": 804,
+      "section": "Tatlılar",
+      "name": "Çikolatalı kek",
+      "description": "Örnek menü",
+      "price": 124.0
+    },
+    {
+      "businessId": 805,
+      "section": "Kahveler",
+      "name": "Damla sakızlı kahve",
+      "description": "Örnek menü",
+      "price": 125.0
+    },
+    {
+      "businessId": 805,
+      "section": "Kahveler",
+      "name": "Americano",
+      "description": "Örnek menü",
+      "price": 120.0
+    },
+    {
+      "businessId": 805,
+      "section": "Kahveler",
+      "name": "Filtre kahve",
+      "description": "Örnek menü",
+      "price": 100.0
+    },
+    {
+      "businessId": 805,
+      "section": "Kahveler",
+      "name": "Latte",
+      "description": "Örnek menü",
+      "price": 140.0
+    },
+    {
+      "businessId": 805,
+      "section": "Tatlılar",
+      "name": "Tahinli kurabiye",
+      "description": "Örnek menü",
+      "price": 85.0
+    },
+    {
+      "businessId": 805,
+      "section": "Atıştırmalıklar",
+      "name": "Kaşarlı bazlama",
+      "description": "Örnek menü",
+      "price": 170.0
+    },
+    {
+      "businessId": 805,
+      "section": "Soğuk içecekler",
+      "name": "Ev yapımı limonata",
+      "description": "Örnek menü",
+      "price": 105.0
+    },
+    {
+      "businessId": 805,
+      "section": "Tatlılar",
+      "name": "Çikolatalı kek",
+      "description": "Örnek menü",
+      "price": 125.0
+    },
+    {
+      "businessId": 806,
+      "section": "Kahveler",
+      "name": "Cold brew",
+      "description": "Örnek menü",
+      "price": 160.0
+    },
+    {
+      "businessId": 806,
+      "section": "Kahveler",
+      "name": "Americano",
+      "description": "Örnek menü",
+      "price": 123.0
+    },
+    {
+      "businessId": 806,
+      "section": "Kahveler",
+      "name": "Filtre kahve",
+      "description": "Örnek menü",
+      "price": 102.0
+    },
+    {
+      "businessId": 806,
+      "section": "Kahveler",
+      "name": "Latte",
+      "description": "Örnek menü",
+      "price": 142.0
+    },
+    {
+      "businessId": 806,
+      "section": "Tatlılar",
+      "name": "Frambuazlı brownie",
+      "description": "Örnek menü",
+      "price": 155.0
+    },
+    {
+      "businessId": 806,
+      "section": "Atıştırmalıklar",
+      "name": "Füme etli sandviç",
+      "description": "Örnek menü",
+      "price": 240.0
+    },
+    {
+      "businessId": 806,
+      "section": "Soğuk içecekler",
+      "name": "Ev yapımı limonata",
+      "description": "Örnek menü",
+      "price": 107.0
+    },
+    {
+      "businessId": 806,
+      "section": "Tatlılar",
+      "name": "Çikolatalı kek",
+      "description": "Örnek menü",
+      "price": 126.0
+    },
+    {
+      "businessId": 807,
+      "section": "Kahveler",
+      "name": "Menengiç kahvesi",
+      "description": "Örnek menü",
+      "price": 125.0
+    },
+    {
+      "businessId": 807,
+      "section": "Kahveler",
+      "name": "Americano",
+      "description": "Örnek menü",
+      "price": 126.0
+    },
+    {
+      "businessId": 807,
+      "section": "Kahveler",
+      "name": "Filtre kahve",
+      "description": "Örnek menü",
+      "price": 104.0
+    },
+    {
+      "businessId": 807,
+      "section": "Kahveler",
+      "name": "Latte",
+      "description": "Örnek menü",
+      "price": 144.0
+    },
+    {
+      "businessId": 807,
+      "section": "Tatlılar",
+      "name": "Fıstıklı baklava",
+      "description": "Örnek menü",
+      "price": 200.0
+    },
+    {
+      "businessId": 807,
+      "section": "Atıştırmalıklar",
+      "name": "Patatesli gözleme",
+      "description": "Örnek menü",
+      "price": 170.0
+    },
+    {
+      "businessId": 807,
+      "section": "Soğuk içecekler",
+      "name": "Ev yapımı limonata",
+      "description": "Örnek menü",
+      "price": 109.0
+    },
+    {
+      "businessId": 807,
+      "section": "Tatlılar",
+      "name": "Çikolatalı kek",
+      "description": "Örnek menü",
+      "price": 127.0
+    },
+    {
+      "businessId": 808,
+      "section": "Kahveler",
+      "name": "Cortado",
+      "description": "Örnek menü",
+      "price": 140.0
+    },
+    {
+      "businessId": 808,
+      "section": "Kahveler",
+      "name": "Americano",
+      "description": "Örnek menü",
+      "price": 129.0
+    },
+    {
+      "businessId": 808,
+      "section": "Kahveler",
+      "name": "Filtre kahve",
+      "description": "Örnek menü",
+      "price": 106.0
+    },
+    {
+      "businessId": 808,
+      "section": "Kahveler",
+      "name": "Latte",
+      "description": "Örnek menü",
+      "price": 146.0
+    },
+    {
+      "businessId": 808,
+      "section": "Tatlılar",
+      "name": "San Sebastian",
+      "description": "Örnek menü",
+      "price": 195.0
+    },
+    {
+      "businessId": 808,
+      "section": "Atıştırmalıklar",
+      "name": "Mozzarellalı panini",
+      "description": "Örnek menü",
+      "price": 215.0
+    },
+    {
+      "businessId": 808,
+      "section": "Soğuk içecekler",
+      "name": "Ev yapımı limonata",
+      "description": "Örnek menü",
+      "price": 111.0
+    },
+    {
+      "businessId": 808,
+      "section": "Tatlılar",
+      "name": "Çikolatalı kek",
+      "description": "Örnek menü",
+      "price": 128.0
+    },
+    {
+      "businessId": 809,
+      "section": "Kahveler",
+      "name": "Portakallı cold brew",
+      "description": "Örnek menü",
+      "price": 175.0
+    },
+    {
+      "businessId": 809,
+      "section": "Kahveler",
+      "name": "Americano",
+      "description": "Örnek menü",
+      "price": 132.0
+    },
+    {
+      "businessId": 809,
+      "section": "Kahveler",
+      "name": "Filtre kahve",
+      "description": "Örnek menü",
+      "price": 108.0
+    },
+    {
+      "businessId": 809,
+      "section": "Kahveler",
+      "name": "Latte",
+      "description": "Örnek menü",
+      "price": 148.0
+    },
+    {
+      "businessId": 809,
+      "section": "Tatlılar",
+      "name": "Havuçlu kek",
+      "description": "Örnek menü",
+      "price": 120.0
+    },
+    {
+      "businessId": 809,
+      "section": "Atıştırmalıklar",
+      "name": "Pestolu sandviç",
+      "description": "Örnek menü",
+      "price": 210.0
+    },
+    {
+      "businessId": 809,
+      "section": "Soğuk içecekler",
+      "name": "Ev yapımı limonata",
+      "description": "Örnek menü",
+      "price": 113.0
+    },
+    {
+      "businessId": 809,
+      "section": "Tatlılar",
+      "name": "Çikolatalı kek",
+      "description": "Örnek menü",
+      "price": 129.0
+    },
+    {
+      "businessId": 810,
+      "section": "Kahveler",
+      "name": "Karamelli macchiato",
+      "description": "Örnek menü",
+      "price": 175.0
+    },
+    {
+      "businessId": 810,
+      "section": "Kahveler",
+      "name": "Americano",
+      "description": "Örnek menü",
+      "price": 135.0
+    },
+    {
+      "businessId": 810,
+      "section": "Kahveler",
+      "name": "Filtre kahve",
+      "description": "Örnek menü",
+      "price": 110.0
+    },
+    {
+      "businessId": 810,
+      "section": "Kahveler",
+      "name": "Latte",
+      "description": "Örnek menü",
+      "price": 150.0
+    },
+    {
+      "businessId": 810,
+      "section": "Tatlılar",
+      "name": "Çikolatalı muffin",
+      "description": "Örnek menü",
+      "price": 120.0
+    },
+    {
+      "businessId": 810,
+      "section": "Atıştırmalıklar",
+      "name": "Üç peynirli tost",
+      "description": "Örnek menü",
+      "price": 190.0
+    },
+    {
+      "businessId": 810,
+      "section": "Soğuk içecekler",
+      "name": "Ev yapımı limonata",
+      "description": "Örnek menü",
+      "price": 115.0
+    },
+    {
+      "businessId": 810,
+      "section": "Tatlılar",
+      "name": "Çikolatalı kek",
+      "description": "Örnek menü",
+      "price": 130.0
+    },
+    {
+      "businessId": 811,
+      "section": "Kahveler",
+      "name": "İspanyol latte",
+      "description": "Örnek menü",
+      "price": 170.0
+    },
+    {
+      "businessId": 811,
+      "section": "Kahveler",
+      "name": "Americano",
+      "description": "Örnek menü",
+      "price": 138.0
+    },
+    {
+      "businessId": 811,
+      "section": "Kahveler",
+      "name": "Filtre kahve",
+      "description": "Örnek menü",
+      "price": 112.0
+    },
+    {
+      "businessId": 811,
+      "section": "Kahveler",
+      "name": "Latte",
+      "description": "Örnek menü",
+      "price": 152.0
+    },
+    {
+      "businessId": 811,
+      "section": "Tatlılar",
+      "name": "Churros",
+      "description": "Örnek menü",
+      "price": 160.0
+    },
+    {
+      "businessId": 811,
+      "section": "Atıştırmalıklar",
+      "name": "Hindi fümeli kruvasan",
+      "description": "Örnek menü",
+      "price": 225.0
+    },
+    {
+      "businessId": 811,
+      "section": "Soğuk içecekler",
+      "name": "Ev yapımı limonata",
+      "description": "Örnek menü",
+      "price": 117.0
+    },
+    {
+      "businessId": 811,
+      "section": "Tatlılar",
+      "name": "Çikolatalı kek",
+      "description": "Örnek menü",
+      "price": 131.0
+    },
+    {
+      "businessId": 814,
+      "section": "Ana yemekler",
+      "name": "Etli kuru fasulye",
+      "description": "Örnek menü",
+      "price": 245.0
+    },
+    {
+      "businessId": 814,
+      "section": "Ana yemekler",
+      "name": "Tas kebabı",
+      "description": "Örnek menü",
+      "price": 370.0
+    },
+    {
+      "businessId": 814,
+      "section": "Eşlikçiler",
+      "name": "Pirinç pilavı",
+      "description": "Örnek menü",
+      "price": 95.0
+    },
+    {
+      "businessId": 814,
+      "section": "Başlangıçlar",
+      "name": "Günün çorbası",
+      "description": "Örnek menü",
+      "price": 108.0
+    },
+    {
+      "businessId": 814,
+      "section": "İçecekler",
+      "name": "Ayran",
+      "description": "Örnek menü",
+      "price": 59.0
+    },
+    {
+      "businessId": 814,
+      "section": "İçecekler",
+      "name": "Maden suyu",
+      "description": "Örnek menü",
+      "price": 49.0
+    },
+    {
+      "businessId": 814,
+      "section": "Tatlılar",
+      "name": "Fırın sütlaç",
+      "description": "Örnek menü",
+      "price": 143.0
+    },
+    {
+      "businessId": 814,
+      "section": "İçecekler",
+      "name": "Çay",
+      "description": "Örnek menü",
+      "price": 39.0
+    },
+    {
+      "businessId": 815,
+      "section": "Ana yemekler",
+      "name": "Kuzu haşlama",
+      "description": "Örnek menü",
+      "price": 465.0
+    },
+    {
+      "businessId": 815,
+      "section": "Ana yemekler",
+      "name": "İzmir köfte",
+      "description": "Örnek menü",
+      "price": 320.0
+    },
+    {
+      "businessId": 815,
+      "section": "Eşlikçiler",
+      "name": "Bulgur pilavı",
+      "description": "Örnek menü",
+      "price": 105.0
+    },
+    {
+      "businessId": 815,
+      "section": "Başlangıçlar",
+      "name": "Günün çorbası",
+      "description": "Örnek menü",
+      "price": 110.0
+    },
+    {
+      "businessId": 815,
+      "section": "İçecekler",
+      "name": "Ayran",
+      "description": "Örnek menü",
+      "price": 60.0
+    },
+    {
+      "businessId": 815,
+      "section": "İçecekler",
+      "name": "Maden suyu",
+      "description": "Örnek menü",
+      "price": 50.0
+    },
+    {
+      "businessId": 815,
+      "section": "Tatlılar",
+      "name": "Fırın sütlaç",
+      "description": "Örnek menü",
+      "price": 145.0
+    },
+    {
+      "businessId": 815,
+      "section": "İçecekler",
+      "name": "Çay",
+      "description": "Örnek menü",
+      "price": 40.0
+    },
+    {
+      "businessId": 816,
+      "section": "Ana yemekler",
+      "name": "Etli güveç",
+      "description": "Örnek menü",
+      "price": 390.0
+    },
+    {
+      "businessId": 816,
+      "section": "Ana yemekler",
+      "name": "Tavuk şiş",
+      "description": "Örnek menü",
+      "price": 310.0
+    },
+    {
+      "businessId": 816,
+      "section": "Eşlikçiler",
+      "name": "Bağdat tatlısı",
+      "description": "Örnek menü",
+      "price": 150.0
+    },
+    {
+      "businessId": 816,
+      "section": "Başlangıçlar",
+      "name": "Günün çorbası",
+      "description": "Örnek menü",
+      "price": 112.0
+    },
+    {
+      "businessId": 816,
+      "section": "İçecekler",
+      "name": "Ayran",
+      "description": "Örnek menü",
+      "price": 61.0
+    },
+    {
+      "businessId": 816,
+      "section": "İçecekler",
+      "name": "Maden suyu",
+      "description": "Örnek menü",
+      "price": 51.0
+    },
+    {
+      "businessId": 816,
+      "section": "Tatlılar",
+      "name": "Fırın sütlaç",
+      "description": "Örnek menü",
+      "price": 147.0
+    },
+    {
+      "businessId": 816,
+      "section": "İçecekler",
+      "name": "Çay",
+      "description": "Örnek menü",
+      "price": 41.0
+    },
+    {
+      "businessId": 817,
+      "section": "Ana yemekler",
+      "name": "Adana kebap",
+      "description": "Örnek menü",
+      "price": 540.0
+    },
+    {
+      "businessId": 817,
+      "section": "Ana yemekler",
+      "name": "Kuzu şiş",
+      "description": "Örnek menü",
+      "price": 680.0
+    },
+    {
+      "businessId": 817,
+      "section": "Eşlikçiler",
+      "name": "Gavurdağı salatası",
+      "description": "Örnek menü",
+      "price": 165.0
+    },
+    {
+      "businessId": 817,
+      "section": "Başlangıçlar",
+      "name": "Günün çorbası",
+      "description": "Örnek menü",
+      "price": 114.0
+    },
+    {
+      "businessId": 817,
+      "section": "İçecekler",
+      "name": "Ayran",
+      "description": "Örnek menü",
+      "price": 62.0
+    },
+    {
+      "businessId": 817,
+      "section": "İçecekler",
+      "name": "Maden suyu",
+      "description": "Örnek menü",
+      "price": 52.0
+    },
+    {
+      "businessId": 817,
+      "section": "Tatlılar",
+      "name": "Fırın sütlaç",
+      "description": "Örnek menü",
+      "price": 149.0
+    },
+    {
+      "businessId": 817,
+      "section": "İçecekler",
+      "name": "Çay",
+      "description": "Örnek menü",
+      "price": 42.0
+    },
+    {
+      "businessId": 818,
+      "section": "Ana yemekler",
+      "name": "Hünkar beğendi",
+      "description": "Örnek menü",
+      "price": 590.0
+    },
+    {
+      "businessId": 818,
+      "section": "Ana yemekler",
+      "name": "Kuzu tandır",
+      "description": "Örnek menü",
+      "price": 730.0
+    },
+    {
+      "businessId": 818,
+      "section": "Eşlikçiler",
+      "name": "Çoban salata",
+      "description": "Örnek menü",
+      "price": 155.0
+    },
+    {
+      "businessId": 818,
+      "section": "Başlangıçlar",
+      "name": "Günün çorbası",
+      "description": "Örnek menü",
+      "price": 116.0
+    },
+    {
+      "businessId": 818,
+      "section": "İçecekler",
+      "name": "Ayran",
+      "description": "Örnek menü",
+      "price": 63.0
+    },
+    {
+      "businessId": 818,
+      "section": "İçecekler",
+      "name": "Maden suyu",
+      "description": "Örnek menü",
+      "price": 53.0
+    },
+    {
+      "businessId": 818,
+      "section": "Tatlılar",
+      "name": "Fırın sütlaç",
+      "description": "Örnek menü",
+      "price": 151.0
+    },
+    {
+      "businessId": 818,
+      "section": "İçecekler",
+      "name": "Çay",
+      "description": "Örnek menü",
+      "price": 43.0
+    },
+    {
+      "businessId": 819,
+      "section": "Ana yemekler",
+      "name": "Urfa kebap",
+      "description": "Örnek menü",
+      "price": 490.0
+    },
+    {
+      "businessId": 819,
+      "section": "Ana yemekler",
+      "name": "Patlıcan kebabı",
+      "description": "Örnek menü",
+      "price": 575.0
+    },
+    {
+      "businessId": 819,
+      "section": "Eşlikçiler",
+      "name": "Bostana salatası",
+      "description": "Örnek menü",
+      "price": 135.0
+    },
+    {
+      "businessId": 819,
+      "section": "Başlangıçlar",
+      "name": "Günün çorbası",
+      "description": "Örnek menü",
+      "price": 118.0
+    },
+    {
+      "businessId": 819,
+      "section": "İçecekler",
+      "name": "Ayran",
+      "description": "Örnek menü",
+      "price": 64.0
+    },
+    {
+      "businessId": 819,
+      "section": "İçecekler",
+      "name": "Maden suyu",
+      "description": "Örnek menü",
+      "price": 54.0
+    },
+    {
+      "businessId": 819,
+      "section": "Tatlılar",
+      "name": "Fırın sütlaç",
+      "description": "Örnek menü",
+      "price": 153.0
+    },
+    {
+      "businessId": 819,
+      "section": "İçecekler",
+      "name": "Çay",
+      "description": "Örnek menü",
+      "price": 44.0
+    },
+    {
+      "businessId": 820,
+      "section": "Ana yemekler",
+      "name": "Ankara tava",
+      "description": "Örnek menü",
+      "price": 510.0
+    },
+    {
+      "businessId": 820,
+      "section": "Ana yemekler",
+      "name": "Kuzu kapama",
+      "description": "Örnek menü",
+      "price": 580.0
+    },
+    {
+      "businessId": 820,
+      "section": "Eşlikçiler",
+      "name": "Cacık",
+      "description": "Örnek menü",
+      "price": 90.0
+    },
+    {
+      "businessId": 820,
+      "section": "Başlangıçlar",
+      "name": "Günün çorbası",
+      "description": "Örnek menü",
+      "price": 120.0
+    },
+    {
+      "businessId": 820,
+      "section": "İçecekler",
+      "name": "Ayran",
+      "description": "Örnek menü",
+      "price": 65.0
+    },
+    {
+      "businessId": 820,
+      "section": "İçecekler",
+      "name": "Maden suyu",
+      "description": "Örnek menü",
+      "price": 55.0
+    },
+    {
+      "businessId": 820,
+      "section": "Tatlılar",
+      "name": "Fırın sütlaç",
+      "description": "Örnek menü",
+      "price": 155.0
+    },
+    {
+      "businessId": 820,
+      "section": "İçecekler",
+      "name": "Çay",
+      "description": "Örnek menü",
+      "price": 45.0
+    }
+  ],
+  "campaigns": [
+    {
+      "id": -80100,
+      "businessId": 801,
+      "title": "Kampüs molası",
+      "description": "Fındıklı latte + Beyaz çikolatalı cookie, 250 TL yerine 200 TL. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "200 TL",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -80101,
+      "businessId": 801,
+      "title": "İki kişilik kahve",
+      "description": "İki filtre kahve al, birini öde. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "1+1",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -80200,
+      "businessId": 802,
+      "title": "Pastane ikilisi",
+      "description": "Sütlü Türk kahvesi + Çilekli milföy, 275 TL yerine 220 TL. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "220 TL",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -80201,
+      "businessId": 802,
+      "title": "İki kişilik kahve",
+      "description": "İki filtre kahve al, birini öde. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "1+1",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -80300,
+      "businessId": 803,
+      "title": "Demleme saati",
+      "description": "V60 Etiyopya + Bademli kruvasan, 325 TL yerine 260 TL. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "260 TL",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -80301,
+      "businessId": 803,
+      "title": "İki kişilik kahve",
+      "description": "İki filtre kahve al, birini öde. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "1+1",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -80400,
+      "businessId": 804,
+      "title": "Öğleden sonra",
+      "description": "Buzlu mocha + Limonlu cheesecake, 340 TL yerine 272 TL. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "272 TL",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -80401,
+      "businessId": 804,
+      "title": "İki kişilik kahve",
+      "description": "İki filtre kahve al, birini öde. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "1+1",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -80500,
+      "businessId": 805,
+      "title": "Kahve yanı",
+      "description": "Damla sakızlı kahve + Tahinli kurabiye, 210 TL yerine 168 TL. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "168 TL",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -80501,
+      "businessId": 805,
+      "title": "İki kişilik kahve",
+      "description": "İki filtre kahve al, birini öde. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "1+1",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -80600,
+      "businessId": 806,
+      "title": "Soğuk kahve molası",
+      "description": "Cold brew + Frambuazlı brownie, 315 TL yerine 252 TL. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "252 TL",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -80601,
+      "businessId": 806,
+      "title": "İki kişilik kahve",
+      "description": "İki filtre kahve al, birini öde. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "1+1",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -80700,
+      "businessId": 807,
+      "title": "Geleneksel tatlar",
+      "description": "Menengiç kahvesi + Fıstıklı baklava, 325 TL yerine 260 TL. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "260 TL",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -80701,
+      "businessId": 807,
+      "title": "İki kişilik kahve",
+      "description": "İki filtre kahve al, birini öde. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "1+1",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -80800,
+      "businessId": 808,
+      "title": "Madrid molası",
+      "description": "Cortado + San Sebastian, 335 TL yerine 268 TL. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "268 TL",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -80801,
+      "businessId": 808,
+      "title": "İki kişilik kahve",
+      "description": "İki filtre kahve al, birini öde. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "1+1",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -80900,
+      "businessId": 809,
+      "title": "Sümer’de mola",
+      "description": "Portakallı cold brew + Havuçlu kek, 295 TL yerine 236 TL. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "236 TL",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -80901,
+      "businessId": 809,
+      "title": "İki kişilik kahve",
+      "description": "İki filtre kahve al, birini öde. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "1+1",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -81000,
+      "businessId": 810,
+      "title": "Tatlı eşlikçi",
+      "description": "Karamelli macchiato + Çikolatalı muffin, 295 TL yerine 236 TL. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "236 TL",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -81001,
+      "businessId": 810,
+      "title": "İki kişilik kahve",
+      "description": "İki filtre kahve al, birini öde. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "1+1",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -81100,
+      "businessId": 811,
+      "title": "İspanyol ikilisi",
+      "description": "İspanyol latte + Churros, 330 TL yerine 264 TL. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "264 TL",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -81101,
+      "businessId": 811,
+      "title": "İki kişilik kahve",
+      "description": "İki filtre kahve al, birini öde. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "1+1",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -81400,
+      "businessId": 814,
+      "title": "Ev yemeği menüsü",
+      "description": "Etli kuru fasulye + Pirinç pilavı, 340 TL yerine 272 TL. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "272 TL",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -81401,
+      "businessId": 814,
+      "title": "Yemek yanında ayran",
+      "description": "Tas kebabı siparişine bir ayran ikram. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "İkram",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -81500,
+      "businessId": 815,
+      "title": "Esnaf menüsü",
+      "description": "Kuzu haşlama + Bulgur pilavı, 570 TL yerine 456 TL. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "456 TL",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -81501,
+      "businessId": 815,
+      "title": "Yemek yanında ayran",
+      "description": "İzmir köfte siparişine bir ayran ikram. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "İkram",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -81600,
+      "businessId": 816,
+      "title": "Yemekten sonra",
+      "description": "Etli güveç + Bağdat tatlısı, 540 TL yerine 432 TL. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "432 TL",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -81601,
+      "businessId": 816,
+      "title": "Yemek yanında ayran",
+      "description": "Tavuk şiş siparişine bir ayran ikram. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "İkram",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -81700,
+      "businessId": 817,
+      "title": "Mangal menüsü",
+      "description": "Adana kebap + Gavurdağı salatası, 705 TL yerine 564 TL. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "564 TL",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -81701,
+      "businessId": 817,
+      "title": "Yemek yanında ayran",
+      "description": "Kuzu şiş siparişine bir ayran ikram. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "İkram",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -81800,
+      "businessId": 818,
+      "title": "Öğle sofrası",
+      "description": "Hünkar beğendi + Çoban salata, 745 TL yerine 596 TL. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "596 TL",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -81801,
+      "businessId": 818,
+      "title": "Yemek yanında ayran",
+      "description": "Kuzu tandır siparişine bir ayran ikram. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "İkram",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -81900,
+      "businessId": 819,
+      "title": "Urfa ikilisi",
+      "description": "Urfa kebap + Bostana salatası, 625 TL yerine 500 TL. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "500 TL",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -81901,
+      "businessId": 819,
+      "title": "Yemek yanında ayran",
+      "description": "Patlıcan kebabı siparişine bir ayran ikram. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "İkram",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -82000,
+      "businessId": 820,
+      "title": "Ankara sofrası",
+      "description": "Ankara tava + Cacık, 600 TL yerine 480 TL. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "480 TL",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    },
+    {
+      "id": -82001,
+      "businessId": 820,
+      "title": "Yemek yanında ayran",
+      "description": "Kuzu kapama siparişine bir ayran ikram. Yalnızca Önersene testi içindir. İşletmede geçmez.",
+      "discountText": "İkram",
+      "startsOn": "2026-12-23",
+      "endsOn": "2027-02-06",
+      "isActive": true
+    }
+  ],
+  "listings": [
+    {
+      "id": 821,
+      "categoryId": 2,
+      "name": "Şelale Cafe",
+      "address": "Maltepe, Gazi Mustafa Kemal Blv. No:43, Çankaya, Ankara",
+      "latitude": 39.9251,
+      "longitude": 32.8478,
+      "description": "Maltepe, Gazi Mustafa Kemal Blv. No:43 · Konum yaklaşık",
+      "amenities": [],
+      "openingHours": "",
+      "rating": 2.8,
+      "reviewCount": 15,
+      "ratingSource": "Google Maps",
+      "approximate": true
+    },
+    {
+      "id": 822,
+      "categoryId": 9,
+      "name": "Maltepe Ekmek Fırını",
+      "address": "Eti, Ali Suavi Sk., Çankaya, Ankara",
+      "latitude": 39.92973,
+      "longitude": 32.84628,
+      "description": "Eti, Ali Suavi Sk. · Konum yaklaşık",
+      "amenities": [],
+      "openingHours": "",
+      "rating": 4.0,
+      "reviewCount": 67,
+      "ratingSource": "Google Maps",
+      "approximate": true
+    },
+    {
+      "id": 823,
+      "categoryId": 9,
+      "name": "Kayalar Fırın",
+      "address": "Maltepe, Gençlik Cd. 111/B, Çankaya, Ankara",
+      "latitude": 39.9295,
+      "longitude": 32.8397,
+      "description": "Maltepe, Gençlik Cd. 111/B · Konum yaklaşık",
+      "amenities": [],
+      "openingHours": "",
+      "rating": 4.1,
+      "reviewCount": 28,
+      "ratingSource": "Google Maps",
+      "approximate": true
+    },
+    {
+      "id": 824,
+      "categoryId": 9,
+      "name": "Tuğba Ekmek ve Pasta Fırını · Sakarya",
+      "address": "Cumhuriyet, Sakarya Cd. No:6, Çankaya, Ankara",
+      "latitude": 39.92165,
+      "longitude": 32.85475,
+      "description": "Cumhuriyet, Sakarya Cd. No:6 · Konum yaklaşık",
+      "amenities": [],
+      "openingHours": "",
+      "rating": 3.3,
+      "reviewCount": 56,
+      "ratingSource": "Google Maps",
+      "approximate": true
+    },
+    {
+      "id": 825,
+      "categoryId": 9,
+      "name": "Simit Dünyası Fırın",
+      "address": "Kızılay, Atatürk Blv. 76-1, Çankaya, Ankara",
+      "latitude": 39.9218,
+      "longitude": 32.85396,
+      "description": "Kızılay, Atatürk Blv. 76-1 · Konum yaklaşık",
+      "amenities": [],
+      "openingHours": "",
+      "rating": 3.6,
+      "reviewCount": 8,
+      "ratingSource": "Google Maps",
+      "approximate": true
+    },
+    {
+      "id": 826,
+      "categoryId": 9,
+      "name": "Tuğba Ekmek ve Pasta Fırını · Ziya Oralay",
+      "address": "Aşıkpaşa, Ziya Oralay Cd. 204/A, Çankaya, Ankara",
+      "latitude": 39.90976,
+      "longitude": 32.88541,
+      "description": "Aşıkpaşa, Ziya Oralay Cd. 204/A · Konum yaklaşık",
+      "amenities": [],
+      "openingHours": "",
+      "rating": 4.2,
+      "reviewCount": 792,
+      "ratingSource": "Google Maps",
+      "approximate": true
+    },
+    {
+      "id": 827,
+      "categoryId": 9,
+      "name": "Lider Fırın",
+      "address": "Sağlık, Atatürk Blv. No:47 D:1, Çankaya, Ankara",
+      "latitude": 39.9251,
+      "longitude": 32.85516,
+      "description": "Sağlık, Atatürk Blv. No:47 D:1 · Konum yaklaşık",
+      "amenities": [],
+      "openingHours": "",
+      "rating": 3.3,
+      "reviewCount": 33,
+      "ratingSource": "Google Maps",
+      "approximate": true
+    },
+    {
+      "id": 828,
+      "categoryId": 9,
+      "name": "Neo Foods (European Bakery)",
+      "address": "Kızılay, Kumrular Cd. No:6/B, Çankaya, Ankara",
+      "latitude": 39.91964,
+      "longitude": 32.85167,
+      "description": "Kızılay, Kumrular Cd. No:6/B · Konum yaklaşık",
+      "amenities": [],
+      "openingHours": "",
+      "rating": 4.5,
+      "reviewCount": 524,
+      "ratingSource": "Google Maps",
+      "approximate": true
+    },
+    {
+      "id": 829,
+      "categoryId": 9,
+      "name": "Divan Pastanesi Kızılay",
+      "address": "Kızılay, Atatürk Blv. No:58, Çankaya, Ankara",
+      "latitude": 39.92433,
+      "longitude": 32.85436,
+      "description": "Kızılay, Atatürk Blv. No:58 · Konum yaklaşık",
+      "amenities": [],
+      "openingHours": "",
+      "rating": 4.2,
+      "reviewCount": 812,
+      "ratingSource": "Google Maps",
+      "approximate": true
+    },
+    {
+      "id": 830,
+      "categoryId": 10,
+      "name": "Bilim Kırtasiye",
+      "address": "Maltepe, Şehit Gönenç Cd. No:5, Çankaya, Ankara",
+      "latitude": 39.923676,
+      "longitude": 32.845416,
+      "description": "Ankara Bilim Üniversitesi Maltepe Kampüsü içinde, otopark katı yakınında · Konum yaklaşık",
+      "amenities": [],
+      "openingHours": "",
+      "rating": null,
+      "reviewCount": 0,
+      "phone": "",
+      "approximate": true
+    },
+    {
+      "id": 831,
+      "categoryId": 10,
+      "name": "Gür Ozalit Kırtasiye",
+      "address": "Kızılay, Karanfil Sk., Çankaya, Ankara",
+      "latitude": 39.91861,
+      "longitude": 32.85541,
+      "description": "Kırtasiye · Mağazadan teslim alma ve adrese servis · Konum yaklaşık",
+      "amenities": [],
+      "openingHours": "",
+      "rating": 4.0,
+      "reviewCount": "1,2 bin",
+      "phone": "0312 418 38 15",
+      "approximate": true,
+      "ratingSource": "Google Maps"
+    },
+    {
+      "id": 832,
+      "categoryId": 10,
+      "name": "Duygu Dijital Fotoğraf Stüdyosu",
+      "address": "Kızılay, İzmir-2 Cd. No:34/D, Çankaya, Ankara",
+      "latitude": 39.9203,
+      "longitude": 32.8518,
+      "description": "Fotoğraf stüdyosu · Fotokopi ve renkli çıktı · Konum yaklaşık",
+      "amenities": [],
+      "openingHours": "",
+      "rating": 4.9,
+      "reviewCount": "4,1 bin",
+      "phone": "",
+      "approximate": true,
+      "ratingSource": "Google Maps"
+    },
+    {
+      "id": 833,
+      "categoryId": 10,
+      "name": "Taner Copy Center",
+      "address": "Kızılay, İzmir-2 Cd. No:36, Çankaya, Ankara",
+      "latitude": 39.9202,
+      "longitude": 32.8518,
+      "description": "Fotokopi ve ozalit · Konum yaklaşık",
+      "amenities": [],
+      "openingHours": "",
+      "rating": 4.6,
+      "reviewCount": 92,
+      "phone": "",
+      "approximate": true,
+      "ratingSource": "Google Maps"
+    },
+    {
+      "id": 834,
+      "categoryId": 10,
+      "name": "Ömer Kırtasiye",
+      "address": "Kızılay, Hanımeli Sk. No:49/D, Çankaya, Ankara",
+      "latitude": 39.924872,
+      "longitude": 32.850689,
+      "description": "Kırtasiye · Mağazadan teslim alma ve adrese servis · Konum yaklaşık",
+      "amenities": [],
+      "openingHours": "",
+      "rating": 4.7,
+      "reviewCount": 20,
+      "phone": "0533 813 86 77",
+      "approximate": true,
+      "ratingSource": "Google Maps"
+    },
+    {
+      "id": 835,
+      "categoryId": 10,
+      "name": "Gür Kopyalama Merkezi",
+      "address": "Kızılay, Karanfil Sk. No:21/A, Çankaya, Ankara",
+      "latitude": 39.918641,
+      "longitude": 32.855396,
+      "description": "Fotokopi ve ozalit · Konum yaklaşık",
+      "amenities": [],
+      "openingHours": "",
+      "rating": 3.9,
+      "reviewCount": 211,
+      "phone": "0312 417 27 24",
+      "approximate": true,
+      "ratingSource": "Google Maps"
+    },
+    {
+      "id": 836,
+      "categoryId": 10,
+      "name": "Ofimak Kırtasiye",
+      "address": "Maltepe, Şehit Daniş Tunalıgil Sk. No:2 D:37, Gazi Mustafa Kemal Blv. No:49, Çankaya, Ankara",
+      "latitude": 39.926345,
+      "longitude": 32.847042,
+      "description": "Kırtasiye · Mağaza içinde alışveriş · Konum yaklaşık",
+      "amenities": [],
+      "openingHours": "",
+      "rating": 4.7,
+      "reviewCount": 15,
+      "phone": "",
+      "approximate": true,
+      "ratingSource": "Google Maps"
+    },
+    {
+      "id": 837,
+      "categoryId": 10,
+      "name": "Akademi Kırtasiye",
+      "address": "Maltepe, Özveren Sk. No:2/A, Çankaya, Ankara",
+      "latitude": 39.922131,
+      "longitude": 32.846554,
+      "description": "Kırtasiye · Konum yaklaşık",
+      "amenities": [],
+      "openingHours": "",
+      "rating": 2.5,
+      "reviewCount": 11,
+      "phone": "0312 231 24 45",
+      "approximate": true,
+      "ratingSource": "Google Maps"
+    }
+  ]
+}

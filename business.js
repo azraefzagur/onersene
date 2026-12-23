@@ -659,7 +659,7 @@
 
     function isOnDutyPharmacyQuery(message) {
         const norm = foldTr(message);
-        if (/eczane/.test(norm) && /(nobet|gece|7\/24|24 saat|su an acik|acik)/.test(norm)) {
+        if (/eczane/.test(norm)) {
             return true;
         }
         if (/\bnobetci\b/.test(norm) && !/(restoran|kafe|cafe|market|firin|spor)/.test(norm)) {
