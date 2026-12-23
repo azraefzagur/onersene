@@ -47,8 +47,8 @@ if ANKARA_CATALOG:
     LOCAL_REPLACED = {b["id"] for b in DEMO["businesses"] if b["categoryId"] in (1,2)}
     DEMO_BUSINESSES = [b for b in DEMO_BUSINESSES if b["id"] not in LOCAL_REPLACED]
     # Ankara marketleri 29
-    LOCAL_REPLACED.update(b["id"] for b in DEMO["businesses"] if b["categoryId"] in (7, 8, 9, 10))
-    DEMO_BUSINESSES = [b for b in DEMO_BUSINESSES if b["categoryId"] not in (7, 8, 9, 10)]
+    LOCAL_REPLACED.update(b["id"] for b in DEMO["businesses"] if b["categoryId"] in (7, 8, 9, 10, 11))
+    DEMO_BUSINESSES = [b for b in DEMO_BUSINESSES if b["categoryId"] not in (7, 8, 9, 10, 11)]
     for _id, _name, _street, _lat, _lng, _phone, _close, _delivery in [
         (951, "ŞOK Market · GMK", "Gazi Mustafa Kemal Blv. No:63/B", 39.927742, 32.846512, "0850 808 0000", "21:00", True),
         (952, "BİM · Şehit Gönenç", "Şehit Gönenç Cd. No:20/A", 39.9232706, 32.8438399, "0850 254 4444", "21:00", False),
