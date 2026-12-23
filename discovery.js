@@ -153,6 +153,7 @@
             ["/", "compass", "Ana sayfa", "home"],
             ["/categories", "grid", "Kategoriler", "categories"],
             ["/campaigns", "percent", compact ? "Kampanya" : "Kampanyalar", "campaigns"],
+            ["/pharmacies", "medical", compact ? "Eczane" : "Nöbetçi Eczane", "pharmacies"],
             ["/profile", "user", "Profil", "profile"]
         ];
         return links.map(([url, name, label, key]) =>
@@ -1443,6 +1444,12 @@
             return;
         }
         if (location.pathname === "/business-detail") return renderDetail();
+        if (location.pathname === "/pharmacies" && window.OnersenePharmacies?.render) {
+            ++state.request;
+            discoveryMap.clear();
+            leaveAccount = window.OnersenePharmacies.render();
+            return;
+        }
         if (location.pathname === "/") return renderHome();
         if (location.pathname === "/categories") return renderDiscovery(true);
         return renderSoon();
