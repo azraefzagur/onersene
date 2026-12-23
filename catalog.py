@@ -6,6 +6,7 @@ database already exists, so public GET requests never create files.
 """
 
 import json
+import os
 import statistics
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -19,18 +20,12 @@ CATEGORIES = DEMO["categories"]
 CITIES = DEMO["cities"]
 DEMO_BUSINESSES = DEMO["businesses"]
 
-def _use_ankara_catalog():
+def _has_legacy_ankara():
     """Pick a catalog once at startup. Never create a database during import."""
-    import os
     import sqlite3
     from contextlib import closing
     from storage import database_path
 
-    mode = os.getenv("ONERSENE_CATALOG", "auto").strip().lower()
-    if mode in ("demo", "ankara"):
-        return mode == "ankara"
-    if mode != "auto":
-        raise ValueError("ONERSENE_CATALOG: auto, demo veya ankara")
     path = database_path().resolve()
     if not path.is_file():
         return False
@@ -40,15 +35,20 @@ def _use_ankara_catalog():
         ).fetchone() is not None
 
 
-ANKARA_CATALOG = _use_ankara_catalog()
+CATALOG_MODE = os.getenv("ONERSENE_CATALOG", "auto").strip().lower()
+if CATALOG_MODE not in ("demo", "ankara", "auto"):
+    raise ValueError("ONERSENE_CATALOG: auto, demo veya ankara")
+LEGACY_ANKARA = CATALOG_MODE != "demo" and _has_legacy_ankara()
+ANKARA_CATALOG = CATALOG_MODE == "ankara" or LEGACY_ANKARA
+ANKARA_CAMPAIGNS = []
 GMK_REMOVED = {b["id"] for b in DEMO["businesses"] if b["categoryId"]==2} if ANKARA_CATALOG else set()
 LOCAL_REPLACED = set()
 if ANKARA_CATALOG:
     LOCAL_REPLACED = {b["id"] for b in DEMO["businesses"] if b["categoryId"] in (1,2)}
     DEMO_BUSINESSES = [b for b in DEMO_BUSINESSES if b["id"] not in LOCAL_REPLACED]
     # Ankara marketleri 29
-    LOCAL_REPLACED.update(b["id"] for b in DEMO["businesses"] if b["categoryId"] == 7)
-    DEMO_BUSINESSES = [b for b in DEMO_BUSINESSES if b["categoryId"] != 7]
+    LOCAL_REPLACED.update(b["id"] for b in DEMO["businesses"] if b["categoryId"] in (7, 8, 9, 10))
+    DEMO_BUSINESSES = [b for b in DEMO_BUSINESSES if b["categoryId"] not in (7, 8, 9, 10)]
     for _id, _name, _street, _lat, _lng, _phone, _close, _delivery in [
         (951, "ŞOK Market · GMK", "Gazi Mustafa Kemal Blv. No:63/B", 39.927742, 32.846512, "0850 808 0000", "21:00", True),
         (952, "BİM · Şehit Gönenç", "Şehit Gönenç Cd. No:20/A", 39.9232706, 32.8438399, "0850 254 4444", "21:00", False),
@@ -64,6 +64,32 @@ if ANKARA_CATALOG:
             address=("Maltepe, " if _id<955 else "Kızılay, ")+_street+", Çankaya, Ankara", phone=_phone,
             latitude=_lat,longitude=_lng, rating=None, amenities=["delivery"] if _delivery else [],
             description=_street+" · Kapanış "+_close+(" · Tuvalet kâğıdı" if _id in (955,957,958) else ""), openingHours="Kapanış "+_close))
+
+    shared = json.loads((ROOT / "data" / "ankara.json").read_text(encoding="utf-8"))
+    for entry in shared["listings"]:
+        DEMO_BUSINESSES.append(dict(entry, categoryName=next(
+            c["name"] for c in CATEGORIES if c["id"] == entry["categoryId"]),
+            verified=False, phone=entry.get("phone", ""), coverPhoto=None))
+
+    # Legacy installs already have these venues in SQLite. Do not duplicate them.
+    if not LEGACY_ANKARA:
+        import hours
+        import re
+        categories = {row["id"]: row["name"] for row in CATEGORIES}
+        existing_ids = {row["id"] for row in DEMO_BUSINESSES}
+        for entry in shared["businesses"]:
+            if entry["id"] in existing_ids or not 801 <= entry["id"] <= 820:
+                raise ValueError("Ankara katalog numarası geçersiz")
+            existing_ids.add(entry["id"])
+            business = dict(entry, categoryName=categories[entry["categoryId"]],
+                            localSample=True, verified=False, rating=None, phone="", coverPhoto=None)
+            match = re.fullmatch(r"(\d\d:\d\d)-(\d\d:\d\d)", entry["openingHours"])
+            if match:
+                business["schedule"] = hours.uniform_schedule(*match.groups())
+            DEMO_BUSINESSES.append(business)
+        DEMO["menuItems"] = DEMO.get("menuItems", []) + shared["menuItems"]
+        ANKARA_CAMPAIGNS = shared["campaigns"]
+
 FIRST_OWNER_ID = 1000
 
 # Physical conditions a business can declare; the recommender matches requests against them.
@@ -225,7 +251,7 @@ def demo_campaigns(today=None):
       'isActive': True,
       'startsOn': '2026-12-23',
       'title': '32’li tuvalet kâğıdında %20 indirim'}] if ANKARA_CATALOG else []
-    return local + [
+    return local + [dict(c) for c in ANKARA_CAMPAIGNS] + [
         {
             "id": -index,
             "businessId": item["businessId"],
@@ -360,7 +386,7 @@ def all_businesses():
     if not summaries:
         return DEMO_BUSINESSES + owners
     demos = [
-        {**item, "rating": summaries[item["id"]][0], "reviewCount": summaries[item["id"]][1]}
+        {**item, "rating": summaries[item["id"]][0], "reviewCount": summaries[item["id"]][1], "ratingSource": "Önersene"}
         if item["id"] in summaries else item
         for item in DEMO_BUSINESSES
     ]

@@ -9280,3 +9280,5 @@ h1, h2, h3,
     color: #ffffff;
     border-color: #ffffff;
 }
+
+.discovery-categories a.discovery-category { text-decoration: none; }

@@ -143,6 +143,7 @@
 
     // Masaüstünde aynı bağlantılar üst çubukta (top-nav), dar ekranlarda alttaki yüzen çubukta gösterilir.
     function navLinks(active, compact = false) {
+        if (active === "pharmacies") active = "categories";
         navRole = store.currentUser()?.role || null;
         const links = isBusinessUser() ? [
             ["/panel", "dashboard", "Özet", "summary"],
@@ -153,7 +154,6 @@
             ["/", "compass", "Ana sayfa", "home"],
             ["/categories", "grid", "Kategoriler", "categories"],
             ["/campaigns", "percent", compact ? "Kampanya" : "Kampanyalar", "campaigns"],
-            ["/pharmacies", "medical", compact ? "Eczane" : "Nöbetçi Eczane", "pharmacies"],
             ["/profile", "user", "Profil", "profile"]
         ];
         return links.map(([url, name, label, key]) =>
@@ -232,7 +232,9 @@
     function categoryControls(current, isCategoryPage) {
         return `<div class="discovery-categories ${isCategoryPage ? "discovery-categories-grid" : ""}" aria-label="Kategoriler">
             <button type="button" class="discovery-category ${!current ? "active" : ""}" data-category="">Tümü</button>
-            ${state.categories.map(category => `<button type="button" class="discovery-category ${String(category.id) === current ? "active" : ""}" data-category="${category.id}">
+            ${state.categories.map(category => category.id === 8
+                ? `<a class="discovery-category" href="/pharmacies" data-nav>${categoryIcon(category)}Nöbetçi Eczane</a>`
+                : `<button type="button" class="discovery-category ${String(category.id) === current ? "active" : ""}" data-category="${category.id}">
                 ${categoryIcon(category)}${escapeHtml(category.name)}
             </button>`).join("")}
         </div>`;
@@ -298,6 +300,7 @@
                 </div>
                 <span class="discovery-card-meta">${escapeHtml(metaLine)}${verifiedBadge(business, true)}</span>
                 <p>${escapeHtml(business.description)}</p>
+                ${business.ratingSource === "Google Maps" ? `<small class="os-muted">Google Maps · ${business.reviewCount} değerlendirme · 23.12.2026</small>` : ""}
                 ${state.campaigns.has(business.id) ? `<span class="os-campaign-chip">${escapeHtml(state.campaigns.get(business.id).title)}</span>` : ""}
                 <div class="feedback-card-tools">
                     <a class="discovery-detail-link" href="/business-detail?id=${business.id}" data-nav>Detayı gör ${icon("arrow-right", { size: 15 })}</a>
@@ -396,7 +399,7 @@
     }
 
     function mapFilterPillsHtml() {
-        return buildMapFilterItems().map(({ key, label, iconHtml, count }) => {
+        return buildMapFilterItems().filter(item => item.key !== "8").map(({ key, label, iconHtml, count }) => {
             const active = state.mapFilter === key;
             const countBadge = count == null ? "" : `<span class="map-filter-count">${count}</span>`;
             return `<button type="button" class="map-filter-pill${active ? " active" : ""}" data-map-filter="${escapeHtml(key)}" aria-pressed="${active}">${iconHtml}<span>${escapeHtml(label)}</span>${countBadge}</button>`;
@@ -477,7 +480,7 @@
         const metaLine = [business.categoryName, district, dist].filter(Boolean).map(escapeHtml).join(" · ");
         const hasCoords = Number.isFinite(business.latitude) && Number.isFinite(business.longitude);
         const directionsUrl = hasCoords
-            ? `https://www.google.com/maps/dir/?api=1&amp;destination=${business.localSample?encodeURIComponent(business.name+" "+business.address+" Ankara"):escapeHtml(business.latitude)+","+escapeHtml(business.longitude)}`
+            ? `https://www.google.com/maps/dir/?api=1&amp;destination=${(business.localSample || business.approximate)?encodeURIComponent(business.name+" "+business.address+" Ankara"):escapeHtml(business.latitude)+","+escapeHtml(business.longitude)}`
             : "";
         return `<div class="map-popup-card" data-popup-business-id="${business.id}">
             <div class="map-popup-top">
@@ -1339,7 +1342,7 @@
                             <p class="detail-address-row">${icon("pin", { size: 16 })}<span>${escapeHtml(business.address)}</span></p>
                             <div class="detail-action-bar">
                                 <button type="button" class="saved-control detail-save-btn" data-save-id="${business.id}" aria-pressed="${saved}">${icon("bookmark", { size: 16 })}<span>${saved ? "Kaydedildi" : "Kaydet"}</span></button>
-                                <a class="saved-control saved-directions" data-visit-directions="${business.id}" href="https://www.google.com/maps/dir/?api=1&amp;destination=${business.localSample?encodeURIComponent(business.name+" "+business.address+" Ankara"):escapeHtml(business.latitude)+","+escapeHtml(business.longitude)}" target="_blank" rel="noopener noreferrer">${icon("locate", { size: 16 })}Yol tarifi al</a>
+                                <a class="saved-control saved-directions" data-visit-directions="${business.id}" href="https://www.google.com/maps/dir/?api=1&amp;destination=${(business.localSample || business.approximate)?encodeURIComponent(business.name+" "+business.address+" Ankara"):escapeHtml(business.latitude)+","+escapeHtml(business.longitude)}" target="_blank" rel="noopener noreferrer">${icon("locate", { size: 16 })}Yol tarifi al</a>
                                 <button type="button" class="saved-control detail-share-btn" data-share-business="${business.id}" data-share-title="${escapeHtml(business.name)}">${icon("compass", { size: 16 })}<span>Paylaş</span></button>
                                 <a class="primary-button" href="/?focus=${business.id}" data-nav>${icon("pin", { size: 16 })}Haritada gör</a>
                             </div>
@@ -1533,7 +1536,11 @@
             return;
         }
         if (location.pathname === "/") return renderHome();
-        if (location.pathname === "/categories") return renderDiscovery(true);
+        if (location.pathname === "/categories") {
+            const filters = queryState();
+            if (filters.categoryId === "8" || /eczane/i.test(filters.q)) return replaceRoute("/pharmacies");
+            return renderDiscovery(true);
+        }
         return renderSoon();
     }
 
