@@ -131,7 +131,8 @@ class PublicCatalogTests(BusinessApiCase):
         self.call("GET", "/api/businesses/999/extras", expect=404)
         self.assertEqual({c["business"]["id"] for c in self.get("/api/campaigns")}, {1, 4, 7, 10, 15, 19, 22, 25, 26, 31, 33, 37, 40, 43, 44, 49, 51, 55})
         self.assertEqual(len(self.get("/api/amenities")), 15)
-        self.assertEqual(self.get("/api/config"), {"googleClientId": None, "aiEnabled": False})
+        self.assertEqual(self.get("/api/config"), {"googleClientId": None, "aiEnabled": False,
+                                                "aiProvider": {"name": "Gemini", "recipient": "Google"}})
 
     def test_reads_do_not_create_the_database(self):
         for path in ("/api/campaigns", "/api/businesses", "/api/businesses/1/extras", "/api/my/dashboard"):

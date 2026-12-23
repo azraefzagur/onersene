@@ -523,7 +523,9 @@ location sadece belirtilmiş semt veya şehir adı (eksiz). product yalnızca ö
 aranan ürün veya mutfak adı (pizza, İtalyan gibi), genel yemek ve kategori adını yazma.
 required ve excluded sadece zorunlu ve yasaklanan özellikler. Pahalı olmasın = low.
 open sadece şu an açık istenmişse true. Takip sorularında geçerli bağlamı koru.
-Birden çok alternatif kategori için category boş bırak."""
+Birden çok alternatif kategori için category boş bırak.
+Özellik anahtarlarının anlamları (yalnızca kullanıcının istediğine birebir uyanı seç):
+""" + ", ".join(f"{key} = {label}" for key, label in catalog.AMENITIES.items())
         return self._json(prompt, {"mesaj": message, "gecmis": [
             {"kullanici": t["message"], "asistan": t.get("reply", ""),
              "yerler": [r["name"] for r in t.get("recommendations", [])]} for t in history]},
@@ -809,8 +811,12 @@ def recommend(message, latitude=None, longitude=None, gemini=None, history=None,
     for key, words in AMENITY_WORDS.items():
         if any(re.search(r"\b" + re.escape(w) + r"\s+(?:olmasin|istemiyorum|olmay[ai]n|degil)", text) for w in words):
             excluded.add(key)
-    required = features("required") | (set(amenities) & {a for a, _ in DIET_AMENITIES.values()})
+    # A model-only amenity (not backed by the user's words) ranks but never filters:
+    # a misread key such as "sessiz" -> sea_view must not wipe out the candidates.
+    suggested = features("required")
+    required = (suggested & set(amenities)) | (set(amenities) & {a for a, _ in DIET_AMENITIES.values()})
     required -= excluded
+    amenities = [*amenities, *sorted(suggested - set(amenities))]
     amenities = [k for k in catalog.AMENITIES if k in set(amenities) | required and k not in excluded]
     campaign_bias = wants_campaign(message)
     open_now_requested = wants_open_now(message) or intent.get("open") is True
@@ -825,8 +831,12 @@ def recommend(message, latitude=None, longitude=None, gemini=None, history=None,
     for b in businesses:
         locations.update(fold(part.strip()) for part in b["address"].split(",") if len(part.strip()) >= 4)
     places = {p for p in locations if re.search(r"\b" + re.escape(p) + r"(?:['’]?(?:da|de|ta|te)(?:ki)?)?\b", text)}
-    if term("location"):
-        places.add(term("location"))
+    # Only trust a model location the user actually wrote (now or in an earlier search);
+    # models tend to copy the prompt's example district ("Kızılay") into unrelated searches.
+    said = " ".join([text, *(fold(turn["message"]) for turn in search_history)])
+    model_place = term("location")
+    if model_place and re.sub(r"['’]?(?:da|de|ta|te)$", "", model_place) in said:
+        places.add(model_place)
     product = next((w for w in ("pizza", "hamburger", "burger", "sushi", "makarna", "italyan",
                                "latte", "cheesecake", "kebap", "doner", "lahmacun", "tiramisu")
                     if re.search(r"\b" + w, text)), term("product"))

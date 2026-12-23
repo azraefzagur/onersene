@@ -3,6 +3,7 @@
     const store = window.OnerseneStore;
     const { shell, escapeHtml, navigate } = window.OnerseneDiscovery;
     const icon = window.OnerseneIcons.icon;
+    let aiLabel = "Yapay zekâ";
     const ANKARA = [32.8458, 39.924];
     const MAP_STYLE = "https://tiles.openfreemap.org/styles/positron";
     function currentMapStyle(themeName) {
@@ -579,7 +580,7 @@
         ${d.cost!=null?`<div class="sum32">Tahmini toplam <b>${tl32(d.cost)}</b></div>${d.limit!=null?`<small>Kalan bütçe · ${tl32(d.limit-d.cost)}</small>`:""}`:d.minimum!=null&&!a&&d.limit!=null&&d.minimum>d.limit?`<b>En düşük toplam ${tl32(d.minimum)}</b>`:""}
         ${a&&!d.compare?'<div class="opts32"><button type="button" data-suggest="Daha ucuz bir plan öner">Daha ucuz</button><button type="button" data-suggest="Kafeyi değiştir">Kafeyi değiştir</button></div>':""}
         ${a?'<small>Menü fiyatlarıyla hesaplandı. İndirim ve ulaşım hariç. Mesafeler yaklaşık.</small>':""}
-        <small>Gemini${d.items.some(s=>s.sample)?" · Örnek menü":""}</small></div>`;
+        <small>${escapeHtml(aiLabel)}${d.items.some(s=>s.sample)?" · Örnek menü":""}</small></div>`;
     }
     const footCache32=new Map();
     let nextFoot32=0;
@@ -698,16 +699,16 @@
             return `<div class="os-msg os-msg-bot">
                 <p>${escapeHtml(result.intro)}</p>
                 ${item ? recommendationList([item]) + catalogDetails(item) : ""}
-                <small class="os-source">${result.source === "catalog_ai" ? "Gemini · Önersene kataloğu" : "Önersene kataloğu"}</small></div>`;
+                <small class="os-source">${result.source === "catalog_ai" ? escapeHtml(aiLabel) + " · Önersene kataloğu" : "Önersene kataloğu"}</small></div>`;
         }
         if (result.mode === "chat") {
-            const label = result.source === "ai" ? "Gemini" : "Yerel mod";
+            const label = result.source === "ai" ? escapeHtml(aiLabel) : "Yerel mod";
             return `<div class="os-msg os-msg-bot"><p>${escapeHtml(result.intro)}</p><small class="os-source">${label}</small></div>`;
         }
         return `<div class="os-msg os-msg-bot">
             <p>${escapeHtml(result.intro)}</p>
             ${recommendationList(result.recommendations)}
-            <small class="os-source">${result.source === "ai" ? "Gemini" : result.intentUsed ? "Gemini analizi · Yerel filtreler" : "Yerel kurallar kullanıldı"}${result.locationUsed || !result.recommendations.length ? "" : " · Konum paylaşılmadı, Ankara Bilim Üniversitesi çevresi kullanıldı"}</small>
+            <small class="os-source">${result.source === "ai" ? escapeHtml(aiLabel) : result.intentUsed ? escapeHtml(aiLabel) + " analizi · Yerel filtreler" : "Yerel kurallar kullanıldı"}${result.locationUsed || !result.recommendations.length ? "" : " · Konum paylaşılmadı, Ankara Bilim Üniversitesi çevresi kullanıldı"}</small>
         </div>`;
     }
 
@@ -771,7 +772,8 @@
         return `<section class="os-chat os-chat-home" aria-labelledby="os-chat-title">
                 <header class="os-chat-head">
                     <div><span class="discovery-eyebrow">Önersene</span><h1 id="os-chat-title">Mekân asistanı</h1>
-                        <p class="os-chat-lead">Örnek teklifler işletmelerde geçmez. Yaya rotası için iki mekânın koordinatları OpenStreetMap yönlendirme servisine gider. Yanıtı Gemini hazırlar. Mesajın, son konuşmaların ve tercihlerin Google ile paylaşılır.</p></div>
+                        <details class="os-chat-info"><summary>Veri ve gizlilik</summary>
+                        <p class="os-chat-lead">Örnek teklifler işletmelerde geçmez. Yaya rotası için iki mekânın koordinatları OpenStreetMap yönlendirme servisine gider. <span data-ai-disclosure>Yapay zekâ hizmeti bilgisi yükleniyor.</span></p></details></div>
                     <div class="os-chat-head-row">
                         <p class="os-location-status" id="os-location-status">${locationStatus()}</p>
                         <button type="button" class="outline-button os-small" data-new-chat ${state.chat.length ? "" : "hidden"}>Yeni sohbet</button>
@@ -794,6 +796,18 @@
     function mountChat(container, hooks = {}) {
         chatHooks = hooks;
         container.innerHTML = chatPanel();
+        api("/api/config").then(config => {
+            if (!container.isConnected) return;
+            const disclosure = container.querySelector("[data-ai-disclosure]");
+            aiLabel = config.aiProvider?.name || "Yapay zekâ";
+            disclosure.textContent = config.aiEnabled
+                ? `Yanıtı ${aiLabel} hazırlar. Mesajın, son konuşmaların ve tercihlerin ${config.aiProvider?.recipient || aiLabel} ile paylaşılır.`
+                : "Yerel mod açık; mesajların dış bir yapay zekâ hizmetine gönderilmez.";
+            renderChatLog();
+        }).catch(() => {
+            const disclosure = container.querySelector("[data-ai-disclosure]");
+            if (disclosure) disclosure.textContent = "Yapay zekâ açıksa mesajın, son konuşmaların ve tercihlerin seçili sağlayıcıya gönderilir.";
+        });
         renderChatLog();
         const previous = lastRecommendations();
         if (previous.length) hooks.onResults?.(previous);
@@ -829,7 +843,7 @@
             if (history.length) payload.history = history;
             entry = { role: "bot", result: await api("/api/ai/recommend", "POST", payload) };
         } catch (error) {
-            entry = { role: "error", text: error.message, retry: /Gemini/.test(error.message) };
+            entry = { role: "error", text: error.message, retry: /Gemini|EVREN|Yapay zekâ/.test(error.message) };
         }
         if (!state.chat.includes(pending)) return;
         state.chat = state.chat.filter(item => item !== pending);
