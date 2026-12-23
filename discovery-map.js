@@ -272,7 +272,21 @@
                 currentTheme = detectTheme();
             }
             if (!window.maplibregl) {
-                setMessage("Harita yüklenemedi. İşletmeleri soldaki listeden inceleyebilirsiniz.");
+                setMessage("Harita bekleniyor…");
+                const tag = document.getElementById("os-map31");
+                const unavailable = () => {
+                    if (generation === currentGeneration && !window.maplibregl)
+                        setMessage("Harita yüklenemedi. Kategorilerden mekânlara ulaşabilirsin.");
+                };
+                tag?.addEventListener("load", () => {
+                    if (generation !== currentGeneration || !window.maplibregl) return;
+                    setMessage("");
+                    const pos = window.OnerseneBusiness?.currentLocation?.();
+                    render(items, handlers, pos ? {center:[pos.longitude,pos.latitude],zoom:13} : view);
+                    if (pos) showUser(pos);
+                }, {once:true});
+                tag?.addEventListener("error", unavailable, {once:true});
+                setTimeout(unavailable, 6500);
                 return false;
             }
             if (!document.getElementById(containerId)) {

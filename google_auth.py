@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 import auth
-from account_api import ApiError, account_role, json_response, public_user, read_body
+from account_api import ApiError, account_role, json_response, session_profile, read_body
 from storage import connect, timestamp, utc_now
 
 ISSUERS = {"accounts.google.com", "https://accounts.google.com"}
@@ -90,13 +90,26 @@ def handle(ip):
     credential = body.get("credential")
     if not isinstance(credential, str) or not 1 <= len(credential) <= 4096:
         raise ApiError(400, "Google oturumu eksik", "credential")
-    role = account_role(body)
+    admin_login = body.get("role") == "admin"
+    role = "user" if admin_login else account_role(body)
     try:
         claims = verify_token(credential)
     except GoogleTokenError as error:
         raise ApiError(401, str(error)) from None
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
-        user, status = find_or_create(db, claims, role)
+        if admin_login:
+            user = db.execute("""SELECT users.id, users.email, users.display_name, account.role
+                                 FROM users JOIN user_accounts AS account ON users.id = account.user_id
+                                 WHERE account.google_sub = ? AND account.role = 'admin'
+                                 AND account.suspended_at IS NULL""", (claims["sub"],)).fetchone()
+            if not user:
+                raise ApiError(403, "Bu Google hesabı etkin bir yönetici hesabına bağlı değil. E-posta ile giriş yapmayı deneyebilirsin.")
+            status = 200
+        else:
+            user, status = find_or_create(db, claims, role)
+        profile = session_profile(db, user)
+        if not admin_login and profile.get("adminOnly"):
+            raise ApiError(403, "Bu hesap için Yönetici sekmesinden giriş yap.")
         token = auth.create_session(db, user["id"])
-    return auth.set_session_cookie(json_response(public_user(user), status), token)
+    return auth.set_session_cookie(json_response(profile, status), token)

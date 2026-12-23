@@ -1,7 +1,7 @@
 /* Administrator moderation panel (/admin) for Önersene (#48, #84). */
 (() => {
     const store = window.OnerseneStore;
-    const { shell, escapeHtml } = window.OnerseneDiscovery;
+    const { escapeHtml } = window.OnerseneDiscovery;
 
     async function api(path, method = "GET", body = null) {
         const init = { method, credentials: "same-origin", headers: {} };
@@ -22,22 +22,13 @@
 
     const SEARCHABLE_TABS = new Set(["applications", "businesses", "campaigns", "users"]);
 
-    function renderAdmin() {
-        const user = store.currentUser();
-        if (!user || user.role !== "admin") {
-            shell(`<main class="content-page os-page"><div class="os-wrap"><div class="panel discovery-status" role="alert">
-                <h1>Yetkisiz erişim</h1>
-                <p>Yönetici paneline yalnızca yönetici hesapları erişebilir.</p>
-                <a class="primary-button" href="/" data-nav>Ana sayfaya dön</a>
-            </div></div></main>`, "profile");
-            return;
-        }
-
+    function renderAdmin(host) {
+        if (store.currentUser()?.role !== "admin" || !host) return;
         let activeTab = "summary";
         let cachedItems = [];
         let searchQuery = "";
 
-        shell(`<main class="content-page os-page"><div class="os-wrap" data-admin-root>
+        host.innerHTML = `<main class="content-page os-page"><div class="os-wrap" data-admin-root>
             <header class="os-page-head">
                 <span class="discovery-eyebrow">Yönetim</span>
                 <h1>Yönetici Paneli</h1>
@@ -68,9 +59,9 @@
                     </div>
                 </form>
             </dialog>
-        </div></main>`, "profile");
+        </div></main>`;
 
-        const root = document.querySelector("[data-admin-root]");
+        const root = host.querySelector("[data-admin-root]");
         const view = root.querySelector("[data-admin-view]");
         const errorBox = root.querySelector("[data-admin-error]");
         const searchWrap = root.querySelector("[data-admin-search-wrap]");

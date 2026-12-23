@@ -357,7 +357,7 @@ class GeminiRecommenderTests(unittest.TestCase):
                      "distanceKm": 0.3, "matchedAmenities": [], "campaigns": []}
         with patch.dict(os.environ, {"ONERSENE_AI": ""}):
             self.assertEqual(recommender("STOP").choose("kafe", [candidate], True)["intro"], "Merhaba")
-            self.assertEqual(captured["model"], os.getenv("GEMINI_MODEL") or "gemini-3.8-flash")
+            self.assertEqual(captured["model"], os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite")
             self.assertEqual(captured["config"]["response_mime_type"], "application/json")
             self.assertEqual(captured["config"]["response_json_schema"]["type"], "object")
             self.assertIsNone(recommender("refusal").choose("kafe", [candidate], True))

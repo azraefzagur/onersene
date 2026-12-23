@@ -124,6 +124,33 @@ def credentials(body):
     return validate_email(body), validate_password(body)
 
 
+def admin_only(db, user):
+    if user["role"] != "admin":
+        return False
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='admin_only_users'").fetchone():
+        return False
+    return bool(db.execute("SELECT 1 FROM admin_only_users WHERE user_id=?", (user["id"],)).fetchone())
+
+
+@bp.before_app_request
+def restrict_admin_workspace():
+    if not request.path.startswith(("/api/me/", "/api/my/", "/api/ai/")):
+        return
+    token = auth.read_token(request.headers)
+    if token:
+        with connect() as db:
+            user = auth.session_user(db, token)
+            if user and admin_only(db, user):
+                raise ApiError(403, "Bu hesap yalnızca yönetici panelini kullanabilir.")
+
+
+def session_profile(db, user):
+    profile = public_user(user)
+    if admin_only(db, user):
+        profile["adminOnly"] = True
+    return profile
+
+
 def public_user(user):
     return {"id": user["id"], "email": user["email"], "displayName": user["display_name"], "role": user["role"]}
 
@@ -177,13 +204,17 @@ def login(db, body, ip):
         raise ApiError(429, "Çok fazla giriş denemesi. Daha sonra tekrar dene.")
     if not allowed:
         raise ApiError(401, "E-posta veya şifre hatalı")
+    if body.get("adminLogin") is not True and admin_only(db, user):
+        raise ApiError(403, "Bu hesap için Yönetici sekmesinden giriş yap.")
+    if body.get("adminLogin") is True and user["role"] != "admin":
+        raise ApiError(403, "Bu hesapta yönetici yetkisi yok.")
     if user["suspended_at"] is not None:
         raise ApiError(403, "Hesabın askıya alındı.")
     db.execute(
         "DELETE FROM sessions WHERE user_id = ? AND expires_at <= ?",
         (user["id"], timestamp(utc_now())),
     )
-    return public_user(user), auth.create_session(db, user["id"])
+    return session_profile(db, user), auth.create_session(db, user["id"])
 
 
 def saved_record(row, business_ids):
@@ -301,8 +332,8 @@ def auth_me():
     if token:
         with connect() as db:
             user = auth.session_user(db, token)
-        if user:
-            return json_response(public_user(user))
+            if user:
+                return json_response(session_profile(db, user))
     raise ApiError(401, NO_SESSION)
 
 
