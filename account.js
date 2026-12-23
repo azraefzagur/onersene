@@ -109,8 +109,141 @@
         };
     }
 
+    const notifState = { items: [], unreadCount: 0, open: false, userId: null, loading: false, version: 0 };
+
+    function notifIconName(kind) {
+        return {
+            verification: "check",
+            review: "star",
+            coupon: "percent",
+            reminder: "hourglass",
+            reply: "sparkles"
+        }[kind] || "bell";
+    }
+
+    function formatNotifDate(iso) {
+        if (!iso || iso.length < 10) return "";
+        const [y, m, d] = iso.slice(0, 10).split("-");
+        return `${d}.${m}.${y}`;
+    }
+
+    function notificationBell() {
+        const user = store.currentUser();
+        if (!user) return "";
+        const count = notifState.unreadCount;
+        const badge = count > 0
+            ? `<span class="notif-badge" data-notif-badge>${count > 9 ? "9+" : count}</span>`
+            : `<span class="notif-badge" data-notif-badge hidden>0</span>`;
+        return `<div class="notif-bell-wrap" data-notif-wrap>
+            <button type="button" class="icon-button notif-bell-btn" data-notif-toggle aria-label="Bildirimler${count ? ` (${count} okunmamış)` : ""}" aria-haspopup="dialog" aria-expanded="${notifState.open}">
+                ${window.OnerseneIcons.icon("bell", { size: 19 })}
+                ${badge}
+            </button>
+            <div class="notif-popover" data-notif-popover role="dialog" aria-label="Bildirimler" ${notifState.open ? "" : "hidden"}>
+                ${renderNotifPopoverInner()}
+            </div>
+        </div>`;
+    }
+
+    function renderNotifPopoverInner() {
+        const items = notifState.items;
+        return `<div class="notif-popover-head">
+                <strong>Bildirimler</strong>
+                ${notifState.unreadCount > 0 ? `<button type="button" class="link-button notif-mark-all" data-notif-read-all>Tümünü okundu işaretle</button>` : ""}
+            </div>
+            ${items.length ? `<ul class="notif-list">${items.map(item => `
+                <li class="notif-item${item.unread ? " is-unread" : ""}">
+                    <a href="${escapeHtml(item.href || "/")}" data-nav data-notif-key="${escapeHtml(item.key)}" class="notif-item-link">
+                        <span class="notif-item-icon is-${escapeHtml(item.kind)}">${window.OnerseneIcons.icon(notifIconName(item.kind), { size: 15 })}</span>
+                        <span class="notif-item-body">
+                            <span class="notif-item-title-row">
+                                <strong>${escapeHtml(item.title)}</strong>
+                                ${item.unread ? `<i class="notif-unread-dot" aria-label="Okunmadı"></i>` : ""}
+                            </span>
+                            <small class="notif-item-text">${escapeHtml(item.body)}</small>
+                            <time class="notif-item-time">${escapeHtml(formatNotifDate(item.createdAt))}</time>
+                        </span>
+                    </a>
+                </li>`).join("")}</ul>`
+                : `<div class="notif-empty">
+                    <span>${window.OnerseneIcons.icon("bell", { size: 20 })}</span>
+                    <p>${notifState.loading ? "Bildirimler yükleniyor…" : "Henüz yeni bildirimin yok."}</p>
+                </div>`}`;
+    }
+
+    function updateNotifDom() {
+        const slot = document.querySelector("[data-notif-slot]");
+        if (!slot) return;
+        const user = store.currentUser();
+        if (!user) {
+            slot.innerHTML = "";
+            return;
+        }
+        if (!slot.querySelector("[data-notif-wrap]")) {
+            slot.innerHTML = notificationBell();
+            return;
+        }
+        const btn = slot.querySelector("[data-notif-toggle]");
+        const badge = slot.querySelector("[data-notif-badge]");
+        const pop = slot.querySelector("[data-notif-popover]");
+        const count = notifState.unreadCount;
+        if (btn) {
+            btn.setAttribute("aria-expanded", String(notifState.open));
+            btn.setAttribute("aria-label", `Bildirimler${count ? ` (${count} okunmamış)` : ""}`);
+        }
+        if (badge) {
+            badge.hidden = count <= 0;
+            badge.textContent = count > 9 ? "9+" : String(count);
+        }
+        if (pop) {
+            pop.hidden = !notifState.open;
+            pop.innerHTML = renderNotifPopoverInner();
+        }
+    }
+
+    async function refreshNotifications() {
+        const user = store.currentUser();
+        if (!user) {
+            notifState.items = [];
+            notifState.unreadCount = 0;
+            notifState.open = false;
+            notifState.userId = null;
+            updateNotifDom();
+            return;
+        }
+        const version = ++notifState.version;
+        notifState.loading = true;
+        notifState.userId = user.id;
+        try {
+            const payload = await store.api("GET", "/api/me/notifications");
+            if (version !== notifState.version || store.currentUser()?.id !== user.id) return;
+            notifState.items = Array.isArray(payload?.items) ? payload.items : [];
+            notifState.unreadCount = Number(payload?.unreadCount || 0);
+        } catch {
+            // Keep existing state quietly if offline or unauthorized.
+        } finally {
+            if (version === notifState.version) {
+                notifState.loading = false;
+                updateNotifDom();
+            }
+        }
+    }
+
+    async function markNotificationsRead(keys = null) {
+        if (!store.currentUser()) return;
+        try {
+            const payload = await store.api("POST", "/api/me/notifications/read", keys ? { keys } : {});
+            notifState.items = Array.isArray(payload?.items) ? payload.items : notifState.items.map(i => ({ ...i, unread: false }));
+            notifState.unreadCount = Number(payload?.unreadCount ?? 0);
+            updateNotifDom();
+        } catch {
+            // Ignore transient network errors when marking read.
+        }
+    }
+
     function topNotices() {
         queueMicrotask(refreshReminders);
+        queueMicrotask(refreshNotifications);
         const notice = store.currentNotice();
         const hint = store.showSignupHint();
         return `<aside class="account-top-notices" aria-label="Hesap bildirimleri" ${notice || hint ? "" : "hidden"}>
@@ -128,6 +261,11 @@
     function syncTopbar() {
         const control = document.querySelector("[data-account-top-control]");
         const user = store.currentUser();
+        if ((user?.id || null) !== notifState.userId) {
+            queueMicrotask(refreshNotifications);
+        } else {
+            updateNotifDom();
+        }
         const link = control?.firstElementChild;
         if (link && (user ? link.getAttribute("aria-label") !== "Profil: " + user.displayName
             : link.classList.contains("account-avatar"))) {
@@ -153,6 +291,37 @@
         if (event.target.closest("[data-dismiss-signup]")) {
             store.dismissSignupHint();
             document.querySelector(".account-top-link")?.focus({ preventScroll: true });
+            return;
+        }
+        if (event.target.closest("[data-notif-toggle]")) {
+            notifState.open = !notifState.open;
+            updateNotifDom();
+            if (notifState.open) refreshNotifications();
+            return;
+        }
+        if (event.target.closest("[data-notif-read-all]")) {
+            markNotificationsRead(null);
+            return;
+        }
+        const notifLink = event.target.closest("[data-notif-key]");
+        if (notifLink) {
+            const key = notifLink.dataset.notifKey;
+            notifState.open = false;
+            updateNotifDom();
+            if (key) markNotificationsRead([key]);
+            return;
+        }
+        if (notifState.open && !event.target.closest("[data-notif-wrap]")) {
+            notifState.open = false;
+            updateNotifDom();
+        }
+    });
+
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && notifState.open) {
+            notifState.open = false;
+            updateNotifDom();
+            document.querySelector("[data-notif-toggle]")?.focus({ preventScroll: true });
         }
     });
 
@@ -315,7 +484,7 @@
     }
 
     function renderAuth() {
-        shell(`<main class="content-page account-page"><div class="account-wrap account-auth" data-account-auth>
+        shell(`<main class="content-page account-page account-auth-page"><div class="account-wrap account-auth account-auth-card" data-account-auth>
             <p class="discovery-status">Oturum kontrol ediliyor…</p>
         </div></main>`, "profile");
 
@@ -334,8 +503,11 @@
         }
 
         function showForgotPassword() {
-            panel.innerHTML = `<h1>Şifremi unuttum</h1>
-                <p class="account-info">Hesabına kayıtlı e-posta adresini gir; tek kullanımlık şifre sıfırlama bağlantısı gönderelim.</p>
+            panel.innerHTML = `<div class="account-auth-head">
+                    <span class="discovery-eyebrow">Önersene Hesap</span>
+                    <h1>Şifremi unuttum</h1>
+                    <p class="account-info">Hesabına kayıtlı e-posta adresini gir; tek kullanımlık şifre sıfırlama bağlantısı gönderelim.</p>
+                </div>
                 <form class="account-auth-form" data-forgot-form>
                     ${authField("email", "E-posta", "email", "username", 'maxlength="254"')}
                     <p class="saved-message" data-forgot-error role="alert"></p>
@@ -401,15 +573,18 @@
             const business = role === "business";
             const title = registering ? "Hesap oluştur" : "Giriş yap";
             const heading = admin ? "Yönetici girişi" : business ? (registering ? "İşletme hesabı oluştur" : "İşletme girişi") : title;
-            panel.innerHTML = `<h1>${heading}</h1>
-                <div class="os-segmented auth-roles" role="group" aria-label="Hesap türü">
+            panel.innerHTML = `<div class="account-auth-head">
+                    <span class="discovery-eyebrow">${admin ? "Yönetim" : business ? "İşletme Paneli" : "Önersene Hesap"}</span>
+                    <h1>${heading}</h1>
+                    <p class="account-info">${admin ? "Yönetici hesabınla giriş yaparak işletme başvurularını, kampanyaları ve kullanıcıları yönet." : business ? "İşletmeni haritaya ekle; kampanya ve menünü yönet." : "Mekânları kaydet, kampanyaları takip et, sana uygun öneriler al."}</p>
+                </div>
+                <div class="os-segmented account-auth-role" role="group" aria-label="Hesap türü">
                     <button type="button" data-auth-role="user" aria-pressed="${role === "user"}">Kullanıcı</button>
                     <button type="button" data-auth-role="business" aria-pressed="${business}">İşletme</button>
                     <button type="button" data-auth-role="admin" aria-pressed="${admin}">Yönetici</button>
                 </div>
-                <p class="account-info">${admin ? "Yönetici hesabınla giriş yaparak işletme başvurularını, kampanyaları ve kullanıcıları yönet." : business ? "İşletmeni haritaya ekle; kampanya ve menünü yönet." : "Mekânları kaydet, kampanyaları takip et, sana uygun öneriler al."}</p>
-                <div class="os-google" data-google-button></div>
-                ${admin ? "" : `<div class="saved-actions" role="group" aria-label="Hesap işlemi">
+                <div class="os-google account-auth-google" data-google-button></div>
+                ${admin ? "" : `<div class="saved-actions account-auth-modes" role="group" aria-label="Hesap işlemi">
                     <button class="saved-control" type="button" data-auth-mode="login" aria-label="Giriş yap" aria-pressed="${!registering}">Giriş yap</button>
                     <button class="saved-control" type="button" data-auth-mode="register" aria-label="Hesap oluştur" aria-pressed="${registering}">Hesap oluştur</button>
                 </div>`}
@@ -685,7 +860,7 @@
             <p>Konum izni isteğe bağlıdır. Uygulama konumunu sunucuda saklamaz ve erişim günlüğüne yazmaz. Yol tarifi bağlantıları Google Haritalar’da açılır.</p>
             <p>Şifren rastgele salt ile özetlenir. Uygulama yalnızca oturum için <code>HttpOnly</code> ve <code>SameSite=Lax</code> bir çerez kullanır.</p>
             <h2>Verilerine erişim, düzeltme ve silme</h2>
-            <p>Profil’den kayıtlarını ve tercihlerini görebilir ve düzenleyebilirsin. Hesap adı ve e-postası için bu demoda düzenleme ekranı bulunmuyor.</p>
+            <p>Profil’den kayıtlarını, tercihlerini, görünen adını ve şifreni görebilir ve güncelleyebilirsin.</p>
             <p>Profil’deki <strong>Gizlilik ve veriler</strong> bölümünden verilerini JSON olarak indirebilir, hesabını silebilir veya bu tarayıcıdaki yerel verileri temizleyebilirsin. Hesabını sildiğinde başkalarının ortak listelerine eklediğin mekânlar, ekleyen adı kaldırılarak listede kalır.</p>
             <a class="saved-control" href="/profile" data-nav>Profil’e dön</a>
         </article></main>`, "privacy");
@@ -694,6 +869,26 @@
     function mountPrivacy(panel) {
         let current;
         let active = true;
+        let hasPassword = true;
+
+        function confirmFieldHtml(user) {
+            if (hasPassword) {
+                return `<label>Şifren <input type="password" name="password" autocomplete="current-password"
+                    required maxlength="128" autofocus></label>`;
+            }
+            return `<label>Onay için e-posta adresini yaz (<strong>${escapeHtml(user.email)}</strong>)
+                <input type="email" name="confirmEmail" autocomplete="email" placeholder="${escapeHtml(user.email)}"
+                    required maxlength="254" autofocus></label>`;
+        }
+
+        function onSecurityChange(event) {
+            if (typeof event?.detail?.hasPassword !== "boolean") return;
+            hasPassword = event.detail.hasPassword;
+            const user = store.currentUser();
+            const slot = panel.querySelector("[data-delete-confirm-slot]");
+            if (user && slot) slot.innerHTML = confirmFieldHtml(user);
+        }
+        window.addEventListener("onersene:account-security", onSecurityChange);
 
         function sync() {
             const user = store.currentUser();
@@ -716,8 +911,7 @@
                             <li>Listelerin, üyeliklerin, oyların, ziyaretlerin ve değerlendirmelerin silinir.</li>
                             <li>Başkalarının ortak listelerine eklediğin mekânlar, adın kaldırılarak kalır.</li>
                         </ul>
-                        <label>Şifren <input type="password" name="password" autocomplete="current-password"
-                            required maxlength="128" autofocus></label>
+                        <div data-delete-confirm-slot>${confirmFieldHtml(user)}</div>
                         <p class="feedback-message" role="alert"></p>
                         <div class="privacy-actions">
                             <button class="saved-control privacy-danger" type="submit">Hesabı kalıcı olarak sil</button>
@@ -762,7 +956,6 @@
             const dialog = panel.querySelector("dialog");
             const trigger = panel.querySelector("[data-delete-account]");
             const form = dialog.querySelector("form");
-            const password = form.elements.password;
             const problem = form.querySelector("[role=alert]");
             const cancel = form.querySelector("[data-cancel-delete]");
             const submit = form.querySelector('[type="submit"]');
@@ -782,26 +975,38 @@
                 if (busy) return;
                 busy = true;
                 problem.textContent = "";
-                submit.disabled = cancel.disabled = password.disabled = true;
+                const confirmInput = form.elements.confirmEmail || form.elements.password;
+                submit.disabled = cancel.disabled = true;
+                if (confirmInput) confirmInput.disabled = true;
                 try {
-                    await store.deleteAccount(password.value);
+                    const payload = form.elements.confirmEmail
+                        ? { confirmEmail: form.elements.confirmEmail.value }
+                        : form.elements.password.value;
+                    await store.deleteAccount(payload);
                     if (!active || store.currentUser()) return;
                     panel.querySelector("h2")?.focus({ preventScroll: true });
                     panel.querySelector("[role=status]").textContent = "Hesabın ve verilerin silindi";
                 } catch (failure) {
                     problem.textContent = failure.message;
-                    password.disabled = false;
-                    password.focus();
+                    if (confirmInput) {
+                        confirmInput.disabled = false;
+                        confirmInput.focus();
+                    }
                 } finally {
                     busy = false;
-                    submit.disabled = cancel.disabled = password.disabled = false;
+                    submit.disabled = cancel.disabled = false;
+                    if (confirmInput) confirmInput.disabled = false;
                 }
             });
         }
 
         sync();
         const unsubscribe = store.subscribe(sync);
-        return () => { active = false; unsubscribe(); };
+        return () => {
+            active = false;
+            window.removeEventListener("onersene:account-security", onSecurityChange);
+            unsubscribe();
+        };
     }
 
     // Profil bölümleri: solda menü, sağda tek bölüm. Seçili bölüm adres çubuğunda ?tab= olarak tutulur.
@@ -898,11 +1103,13 @@
                                 </section>
                             </div>
                         </div>
-                        <section class="profile-card" data-coupon-history hidden></section>
-                        <section class="profile-card" data-campaign-section hidden>
-                            <h2>Geçerli kayıtlı kampanyalar</h2>
-                            <div class="os-campaign-grid" data-profile-campaigns aria-live="polite"></div>
-                        </section>`)}
+                        <div class="profile-bottom-grid">
+                            <section class="profile-card" data-coupon-history hidden></section>
+                            <section class="profile-card" data-campaign-section hidden>
+                                <h2>Geçerli kayıtlı kampanyalar</h2>
+                                <div class="os-campaign-grid" data-profile-campaigns aria-live="polite"></div>
+                            </section>
+                        </div>`)}
                     ${pane("history", `<div class="profile-history" data-profile-history></div>`)}
                     ${pane("preferences", `<div data-profile-preferences-wrap></div>
                         <section class="profile-card insights-panel" data-insights-profile aria-label="Önersene seni nasıl tanıyor?"></section>`)}
@@ -932,6 +1139,8 @@
         let savedCampaignCount = null;
         let visitCount = null;
         let displayedUser;
+        let profileSavedNotice = "";
+        let accountHasPassword = true;
 
         function updateKpis() {
             const savedEntries = store.listSaved();
@@ -1066,12 +1275,26 @@
                     <div><dt>E-posta</dt><dd>${escapeHtml(user.email)}</dd></div>
                     <div><dt>Aktif oturum</dt><dd data-active-sessions>—</dd></div>
                 </dl>
+                <form class="account-auth-form account-inline-form" data-profile-name-form>
+                    <div class="account-field">
+                        <label for="profile-displayName">Görünen ad</label>
+                        <input id="profile-displayName" name="displayName" type="text" autocomplete="name"
+                            maxlength="50" required value="${escapeHtml(user.displayName)}">
+                    </div>
+                    <div class="saved-actions">
+                        <button type="submit" class="primary-button">Adı kaydet</button>
+                    </div>
+                    <p class="saved-message" data-profile-name-error role="alert"></p>
+                    <p class="account-status-ok" data-profile-name-status role="status">${escapeHtml(profileSavedNotice)}</p>
+                </form>
                 <div class="saved-actions">
                     <button type="button" class="saved-control" data-account-logout aria-label="Çıkış yap">Çıkış yap</button>
                     <button type="button" class="saved-control" data-account-logout-all aria-label="Tüm cihazlardan çıkış yap">Tüm cihazlardan çıkış yap</button>
                 </div>
                 <p class="saved-message" data-logout-error role="alert"></p>
-            </section>`;
+            </section>
+            <section class="profile-card account-profile-panel" aria-label="Şifre ve giriş güvenliği" data-password-panel></section>`;
+            profileSavedNotice = "";
             preferencesWrap.innerHTML = `<section class="profile-card account-profile-panel" aria-label="Tercihler" id="account-preferences" tabindex="-1">
                 <h2>Öneri tercihlerin</h2>
                 <p class="account-info">Bu tercihler öneri asistanının sıralamasını etkiler.</p>
@@ -1081,11 +1304,124 @@
             const preferences = preferencesWrap.querySelector("[data-profile-preferences]");
             bindReminderPreference(preferences);
             const sessionsEl = account.querySelector("[data-active-sessions]");
+            const passwordPanel = account.querySelector("[data-password-panel]");
+
+            function renderPasswordPanel(statusNotice = "") {
+                if (!passwordPanel || !passwordPanel.isConnected) return;
+                const heading = accountHasPassword ? "Şifre değiştir" : "Şifre belirle";
+                const lead = accountHasPassword
+                    ? "Şifreni güncellediğinde diğer cihazlardaki açık oturumların otomatik kapatılır."
+                    : "Google ile açılan hesabına şifre tanımlayarak e-posta ve şifreyle de giriş yapabilirsin.";
+                passwordPanel.innerHTML = `<h2>${heading}</h2>
+                    <p class="account-info">${lead}</p>
+                    <form class="account-auth-form" data-profile-password-form>
+                        ${accountHasPassword ? `<div class="account-field">
+                            <label for="profile-currentPassword">Mevcut şifre</label>
+                            <input id="profile-currentPassword" name="currentPassword" type="password"
+                                autocomplete="current-password" maxlength="128" required>
+                        </div>` : ""}
+                        <div class="account-field">
+                            <label for="profile-newPassword">Yeni şifre</label>
+                            <input id="profile-newPassword" name="newPassword" type="password"
+                                autocomplete="new-password" minlength="8" maxlength="128" required>
+                        </div>
+                        <p class="account-password-rules" data-profile-password-rules aria-live="polite"></p>
+                        <div class="account-field">
+                            <label for="profile-newPasswordConfirm">Yeni şifre (tekrar)</label>
+                            <input id="profile-newPasswordConfirm" name="newPasswordConfirm" type="password"
+                                autocomplete="new-password" minlength="8" maxlength="128" required>
+                        </div>
+                        <div class="saved-actions">
+                            <button type="submit" class="primary-button">${heading}</button>
+                        </div>
+                        <p class="saved-message" data-profile-password-error role="alert"></p>
+                        <p class="account-status-ok" data-profile-password-status role="status">${escapeHtml(statusNotice)}</p>
+                    </form>`;
+
+                const pwForm = passwordPanel.querySelector("[data-profile-password-form]");
+                const newPw = pwForm.elements.newPassword;
+                const confirmPw = pwForm.elements.newPasswordConfirm;
+                const rules = pwForm.querySelector("[data-profile-password-rules]");
+                const pwErr = pwForm.querySelector("[data-profile-password-error]");
+                const pwOk = pwForm.querySelector("[data-profile-password-status]");
+                const updateRules = () => {
+                    const size = Array.from(newPw.value).length;
+                    const checks = [
+                        [size >= 8 && size <= 128, "8–128 karakter"],
+                        [/\p{L}/u.test(newPw.value), "en az bir harf"],
+                        [/\p{Nd}/u.test(newPw.value), "en az bir rakam"]
+                    ];
+                    rules.innerHTML = checks.map(([met, label]) => `<span class="account-rule${met ? " met" : ""}">${met ? window.OnerseneIcons.icon("check", { size: 14 }) : ""}${label}</span>`).join(" · ");
+                };
+                newPw.addEventListener("input", updateRules);
+                updateRules();
+                pwForm.addEventListener("input", () => { pwErr.textContent = ""; });
+                pwForm.addEventListener("submit", async event => {
+                    event.preventDefault();
+                    pwErr.textContent = pwOk.textContent = "";
+                    if (newPw.value !== confirmPw.value) {
+                        pwErr.textContent = "Şifreler eşleşmiyor";
+                        confirmPw.focus({ preventScroll: true });
+                        return;
+                    }
+                    const controls = Array.from(pwForm.elements);
+                    for (const c of controls) c.disabled = true;
+                    try {
+                        const body = accountHasPassword
+                            ? { currentPassword: pwForm.elements.currentPassword.value, newPassword: newPw.value }
+                            : { newPassword: newPw.value };
+                        await store.updatePassword(body);
+                        accountHasPassword = true;
+                        window.dispatchEvent(new CustomEvent("onersene:account-security", { detail: { hasPassword: true } }));
+                        if (sessionsEl && sessionsEl.isConnected) sessionsEl.textContent = "1 cihaz";
+                        renderPasswordPanel("Şifren güncellendi.");
+                    } catch (failure) {
+                        if (pwForm.isConnected) pwErr.textContent = failure.message;
+                    } finally {
+                        for (const c of controls) c.disabled = false;
+                    }
+                });
+            }
+
+            renderPasswordPanel();
+
+            const nameForm = account.querySelector("[data-profile-name-form]");
+            const nameErr = nameForm.querySelector("[data-profile-name-error]");
+            const nameOk = nameForm.querySelector("[data-profile-name-status]");
+            nameForm.addEventListener("input", () => { nameErr.textContent = nameOk.textContent = ""; });
+            nameForm.addEventListener("submit", async event => {
+                event.preventDefault();
+                nameErr.textContent = nameOk.textContent = "";
+                const trimmed = nameForm.elements.displayName.value.trim();
+                if (trimmed === user.displayName) {
+                    nameOk.textContent = "Görünen adın güncel.";
+                    return;
+                }
+                const controls = Array.from(nameForm.elements);
+                for (const c of controls) c.disabled = true;
+                try {
+                    profileSavedNotice = "Görünen adın güncellendi.";
+                    await store.updateProfile(trimmed);
+                } catch (failure) {
+                    profileSavedNotice = "";
+                    if (nameForm.isConnected) nameErr.textContent = failure.message;
+                } finally {
+                    for (const c of controls) c.disabled = false;
+                }
+            });
+
             fetch("/api/auth/sessions", { credentials: "same-origin" })
                 .then(res => res.ok ? res.json() : null)
                 .then(data => {
-                    if (sessionsEl && sessionsEl.isConnected && data) {
+                    if (!data) return;
+                    if (sessionsEl && sessionsEl.isConnected) {
                         sessionsEl.textContent = `${data.activeSessions} cihaz`;
+                    }
+                    if (typeof data.hasPassword === "boolean") {
+                        const changed = accountHasPassword !== data.hasPassword;
+                        accountHasPassword = data.hasPassword;
+                        window.dispatchEvent(new CustomEvent("onersene:account-security", { detail: { hasPassword: data.hasPassword } }));
+                        if (changed) renderPasswordPanel();
                     }
                 })
                 .catch(() => {});
@@ -1330,5 +1666,5 @@
         });
     }
 
-    window.OnerseneAccount = { authLink, mountDetail, renderProfile, renderAuth, renderResetPassword, renderPrivacy, topControl, topNotices, preferenceChoices };
+    window.OnerseneAccount = { authLink, mountDetail, renderProfile, renderAuth, renderResetPassword, renderPrivacy, topControl, topNotices, notificationBell, refreshNotifications, preferenceChoices };
 })();

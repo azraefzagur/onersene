@@ -48,9 +48,13 @@ def hash_password(password):
     return f"pbkdf2_sha256${PBKDF2_ITERATIONS}${salt.hex()}${digest_pbkdf2(password, salt).hex()}"
 
 
+def has_usable_password(encoded):
+    return isinstance(encoded, str) and "$" in encoded
+
+
 def verify_password(password, encoded):
     # Accounts created with Google sign-in have no usable password ("!google").
-    if encoded is None or "$" not in encoded:
+    if not has_usable_password(encoded):
         digest = digest_scrypt if hasattr(hashlib, "scrypt") else digest_pbkdf2
         dummy = digest(password, DUMMY_SALT)
         hmac.compare_digest(dummy, bytes(len(dummy)))

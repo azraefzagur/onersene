@@ -112,12 +112,20 @@ def validate_email(body):
     return email
 
 
-def validate_password(body):
+def validate_password(body, field_name="password"):
     password_error = "Şifre 8–128 karakter olmalı ve en az bir harf ve bir rakam içermeli"
-    password = text_field(body, "password", password_error)
+    password = text_field(body, field_name, password_error)
     if not 8 <= len(password) <= 128 or not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password):
-        raise ApiError(400, password_error, "password")
+        raise ApiError(400, password_error, field_name)
     return password
+
+
+def validate_display_name(body):
+    name_error = "Görünen ad 1–50 karakter olmalıdır"
+    name = text_field(body, "displayName", name_error).strip()
+    if not 1 <= len(name) <= 50:
+        raise ApiError(400, name_error, "displayName")
+    return name
 
 
 def credentials(body):
@@ -164,10 +172,7 @@ def account_role(body):
 
 def register(db, body):
     email, password = credentials(body)
-    name_error = "Görünen ad 1–50 karakter olmalıdır"
-    name = text_field(body, "displayName", name_error).strip()
-    if not 1 <= len(name) <= 50:
-        raise ApiError(400, name_error, "displayName")
+    name = validate_display_name(body)
     role = account_role(body)
     password_hash = auth.hash_password(password)
     try:
@@ -381,7 +386,95 @@ def auth_sessions():
             "SELECT COUNT(*) AS cnt FROM sessions WHERE user_id = ? AND expires_at > ?",
             (user["id"], now),
         ).fetchone()
-    return json_response({"activeSessions": int(row["cnt"])}, 200)
+        acc = db.execute(
+            """SELECT users.password_hash, account.google_sub
+               FROM users LEFT JOIN user_accounts AS account ON account.user_id = users.id
+               WHERE users.id = ?""",
+            (user["id"],),
+        ).fetchone()
+    return json_response(
+        {
+            "activeSessions": int(row["cnt"]),
+            "hasPassword": auth.has_usable_password(acc["password_hash"]) if acc else False,
+            "googleLinked": bool(acc and acc["google_sub"]),
+        },
+        200,
+    )
+
+
+@bp.route("/me/profile", methods=["PUT", "PATCH"])
+def update_my_profile():
+    body = read_body(required=True)
+    display_name = validate_display_name(body)
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        user = require_session(db)
+        db.execute("UPDATE users SET display_name = ? WHERE id = ?", (display_name, user["id"]))
+        updated = {
+            "id": user["id"],
+            "email": user["email"],
+            "displayName": display_name,
+            "role": user["role"],
+        }
+    return json_response(updated, 200)
+
+
+@bp.put("/me/password")
+def update_my_password():
+    ip = request.remote_addr or "127.0.0.1"
+    body = read_body(required=True)
+    token = auth.read_token(request.headers)
+    if not token:
+        raise ApiError(401, NO_SESSION)
+    new_field = "newPassword" if "newPassword" in body or "password" not in body else "password"
+    new_password = validate_password(body, new_field)
+
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        user = auth.session_user(db, token)
+        if not user:
+            raise ApiError(401, NO_SESSION)
+        password_hash, = db.execute(
+            "SELECT password_hash FROM users WHERE id = ?", (user["id"],)
+        ).fetchone()
+
+        if auth.has_usable_password(password_hash):
+            current_password = body.get("currentPassword")
+
+            def verify_current():
+                if not isinstance(current_password, str) or not 1 <= len(current_password) <= 128:
+                    return False
+                try:
+                    return auth.verify_password(current_password, password_hash)
+                except UnicodeError:
+                    return False
+
+            try:
+                allowed = auth.logins.check_login((user["email"], ip), verify_current)
+            except auth.ScryptUnavailable:
+                raise ApiError(
+                    503, "Bu hesap bu Python sürümünde doğrulanamıyor. Python 3.11 veya üzerini kullanın."
+                ) from None
+            if allowed is None:
+                raise ApiError(429, "Çok fazla giriş denemesi. Daha sonra tekrar dene.")
+            if not allowed:
+                raise ApiError(403, "Mevcut şifre doğrulanamadı", "currentPassword")
+
+        now_ts = timestamp(utc_now())
+        new_hash = auth.hash_password(new_password)
+        db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (new_hash, user["id"]))
+        db.execute(
+            "UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
+            (now_ts, user["id"]),
+        )
+        revoked = db.execute(
+            "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?",
+            (user["id"], auth.token_hash(token)),
+        ).rowcount
+    return json_response(
+        {"message": "Şifren güncellendi.", "hasPassword": True, "revokedOtherSessions": revoked},
+        200,
+    )
 
 
 @bp.post("/auth/logout-all")

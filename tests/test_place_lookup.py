@@ -17,7 +17,7 @@ class PlaceLookup(unittest.TestCase):
             db.execute("""INSERT INTO businesses(owner_id,name,category_id,description,address,phone,
                 opening_hours,latitude,longitude,amenities,created_at,status)
                 VALUES(1,'Azra',2,'','Emek, Ankara','','',39,32,'[]','now','approved')""")
-            db.execute("INSERT INTO menu_items VALUES (1,1000,'Kahveler','Latte','',155)")
+            db.execute("INSERT INTO menu_items(id,business_id,section,name,description,price) VALUES (1,1000,'Kahveler','Latte','',155)")
             db.execute("""INSERT INTO campaigns(business_id,title,description,discount_text,starts_on,created_at)
                 VALUES(1000,'Ders molası','','1+1','2020-01-01','now')""")
 

@@ -14,6 +14,7 @@ import campaign_reminders
 import feedback_api
 import geocoder
 import google_auth
+import hours
 from account_api import ApiError, NO_SESSION, empty_response, get_preferences, json_response, read_body
 from recommend import GeminiRecommender, recommend
 from storage import connect, timestamp, uploads_dir, utc_now
@@ -81,6 +82,30 @@ def day(body, name, label):
         raise ApiError(400, f"{label} YYYY-AA-GG biçiminde olmalı", name) from None
 
 
+def opening_hours_value(body):
+    if "schedule" in body and body["schedule"] is not None:
+        valid = hours.validate_schedule(body["schedule"])
+        if not valid:
+            raise ApiError(400, "Geçerli 7 günlük çalışma saatleri seçin (açılış ve kapanış saati farklı olmalı)", "openingHours")
+        return json.dumps(valid, separators=(",", ":"))
+    raw = body.get("openingHours")
+    if isinstance(raw, dict):
+        valid = hours.validate_schedule(raw)
+        if not valid:
+            raise ApiError(400, "Geçerli 7 günlük çalışma saatleri seçin (açılış ve kapanış saati farklı olmalı)", "openingHours")
+        return json.dumps(valid, separators=(",", ":"))
+    if isinstance(raw, str) and raw.strip().startswith("{"):
+        try:
+            parsed = json.loads(raw)
+        except ValueError:
+            raise ApiError(400, "Geçersiz çalışma saatleri biçimi", "openingHours") from None
+        valid = hours.validate_schedule(parsed)
+        if not valid:
+            raise ApiError(400, "Geçerli 7 günlük çalışma saatleri seçin (açılış ve kapanış saati farklı olmalı)", "openingHours")
+        return json.dumps(valid, separators=(",", ":"))
+    return text(body, "openingHours", "Çalışma saatleri", 100)
+
+
 def business_fields(body):
     category_id = body.get("categoryId")
     try:
@@ -98,7 +123,7 @@ def business_fields(body):
         "description": text(body, "description", "Açıklama", 500),
         "address": text(body, "address", "Adres", 200, required=True),
         "phone": text(body, "phone", "Telefon", 30),
-        "opening_hours": text(body, "openingHours", "Çalışma saatleri", 100),
+        "opening_hours": opening_hours_value(body),
         "latitude": number(body, "latitude", "Enlem", -90, 90),
         "longitude": number(body, "longitude", "Boylam", -180, 180),
         "amenities": json.dumps(list(dict.fromkeys(amenities))),
@@ -137,6 +162,7 @@ def menu_fields(body):
         "name": text(body, "name", "Ürün adı", 80, required=True),
         "description": text(body, "description", "Açıklama", 200),
         "price": number(body, "price", "Fiyat", 0, 100000),
+        "is_available": 0 if body.get("isAvailable") is False else 1,
     }
 
 
@@ -295,8 +321,8 @@ def _my_items(method, resource, item_id=None):
             raise ApiError(404, "Kayıt bulunamadı")
         if method == "DELETE":
             old_image = None
-            if table == "campaigns":
-                img_row = db.execute("SELECT image_filename FROM campaigns WHERE id = ?", (item_id,)).fetchone()
+            if table in ("campaigns", "menu_items"):
+                img_row = db.execute(f"SELECT image_filename FROM {table} WHERE id = ?", (item_id,)).fetchone()
                 old_image = img_row["image_filename"] if img_row else None
             db.execute(f"DELETE FROM {table} WHERE id = ?", (item_id,))
             if old_image:
@@ -334,6 +360,78 @@ def get_amenities():
     return json_response([{"key": key, "label": label} for key, label in catalog.AMENITIES.items() if key in present])
 
 
+import hours as _cmp_hours
+
+
+PRICE_LABELS = {
+    "low": "₺ · Ekonomik",
+    "mid": "₺₺ · Orta",
+    "high": "₺₺₺ · Yüksek",
+}
+
+
+def _hours_summary_for(business):
+    sched = _cmp_hours.schedule_for(business)
+    if sched:
+        rows = _cmp_hours.format_schedule_rows(sched)
+        texts = {r["text"] for r in rows}
+        if len(texts) == 1:
+            return f"Her gün {rows[0]['text']}"
+        now_idx = _cmp_hours.now_istanbul().weekday()
+        today_row = rows[now_idx]
+        return f"Bugün ({today_row['label']}): {today_row['text']}"
+    raw = str(business.get("openingHours") or "").strip()
+    return raw or "Belirtilmemiş"
+
+
+@bp.get("/businesses/compare")
+def compare_businesses():
+    raw_ids = (request.args.get("ids") or "").strip()
+    parts = [p.strip() for p in raw_ids.split(",") if p.strip()]
+    if len(parts) != 2 or not all(re.fullmatch(r"[1-9][0-9]{0,18}", p) for p in parts):
+        raise ApiError(400, "Karşılaştırma için 2 farklı işletme seçilmelidir", "ids")
+    ids = [int(p) for p in parts]
+    if ids[0] == ids[1]:
+        raise ApiError(400, "Aynı işletme iki kez karşılaştırılamaz", "ids")
+    by_id = {b["id"]: b for b in catalog.all_businesses()}
+    for bid in ids:
+        if bid not in by_id:
+            raise ApiError(404, "Seçilen işletmelerden biri bulunamadı")
+    levels = catalog.price_levels_for(ids)
+    items = []
+    for bid in ids:
+        b = by_id[bid]
+        level = levels.get(bid)
+        amenities = b.get("amenities") or []
+        items.append({
+            "id": b["id"],
+            "name": b["name"],
+            "categoryId": b["categoryId"],
+            "categoryName": b.get("categoryName", ""),
+            "address": b.get("address", ""),
+            "phone": b.get("phone", ""),
+            "latitude": b.get("latitude"),
+            "longitude": b.get("longitude"),
+            "coverPhoto": b.get("coverPhoto"),
+            "verified": bool(b.get("verified")),
+            "rating": b.get("rating"),
+            "reviewCount": b.get("reviewCount", 0),
+            "priceLevel": level,
+            "priceLabel": PRICE_LABELS.get(level, "Belirtilmemiş"),
+            "openStatus": _cmp_hours.open_status(b),
+            "openingHoursSummary": _hours_summary_for(b),
+            "amenities": amenities,
+            "amenityLabels": catalog.amenity_labels(amenities),
+            "campaigns": catalog.active_campaigns(bid),
+            "menuCount": len(catalog.menu_for(bid)),
+        })
+    all_amenity_keys = list(dict.fromkeys([k for item in items for k in item["amenities"] if k in catalog.AMENITIES]))
+    return json_response({
+        "items": items,
+        "amenityMatrix": [{"key": k, "label": catalog.AMENITIES[k]} for k in all_amenity_keys],
+    })
+
+
 @bp.get("/campaigns")
 def list_campaigns():
     return json_response(public_campaigns())
@@ -354,11 +452,15 @@ def business_extras(business_id):
         if not user or user["id"] != owner_id:
             catalog.record([business_id], "view")
             catalog.record_campaign([c["id"] for c in active_camps], "view")
+    sched = hours.schedule_for(business)
     return json_response({
         "amenities": business.get("amenities", []),
         "amenityLabels": catalog.amenity_labels(business.get("amenities", [])),
         "phone": business.get("phone", ""),
         "openingHours": business.get("openingHours", ""),
+        "scheduleRows": hours.format_schedule_rows(sched) if sched else [],
+        "todayDay": hours.DAYS[hours.now_istanbul().weekday()],
+        "openStatus": hours.open_status(business),
         "campaigns": active_camps,
         "menu": catalog.menu_for(business_id),
         "photos": catalog.photos_for(business_id),
@@ -495,6 +597,160 @@ def ai_recommend():
 
 
 # ---------- saved campaigns routes ----------
+
+def _ensure_notification_reads(db):
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS notification_reads (
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            item_key TEXT NOT NULL,
+            read_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, item_key)
+        )"""
+    )
+
+
+def _collect_notifications(db, user):
+    _ensure_notification_reads(db)
+    uid = user["id"]
+    read_keys = {
+        row[0]
+        for row in db.execute("SELECT item_key FROM notification_reads WHERE user_id = ?", (uid,))
+    }
+    items = []
+    today = campaign_reminders.today_tr()
+
+    if user["role"] == "business":
+        biz = db.execute("SELECT * FROM businesses WHERE owner_id = ?", (uid,)).fetchone()
+        if biz:
+            if biz["reviewed_at"] and biz["status"] in ("approved", "rejected"):
+                approved = biz["status"] == "approved"
+                key = f"verify:{biz['status']}:{biz['reviewed_at']}"
+                items.append({
+                    "key": key,
+                    "kind": "verification",
+                    "title": "Başvurun onaylandı" if approved else "Başvurun reddedildi",
+                    "body": (
+                        f"{biz['name']} doğrulandı ve keşif ekranında doğrulanmış rozetiyle görünüyor."
+                        if approved
+                        else (f"Red gerekçesi: {biz['status_note']}" if biz["status_note"] else "Bilgilerini güncelleyip tekrar gönderebilirsin.")
+                    ),
+                    "href": "/panel",
+                    "createdAt": biz["reviewed_at"],
+                })
+
+            reviews = db.execute(
+                """SELECT r.id, r.rating, r.comment, r.updated_at, u.display_name
+                   FROM business_reviews AS r JOIN users AS u ON u.id = r.user_id
+                   WHERE r.business_id = ? AND r.user_id != ?
+                   ORDER BY r.updated_at DESC, r.id DESC LIMIT 10""",
+                (biz["id"], uid),
+            ).fetchall()
+            for rev in reviews:
+                snippet = f" — “{rev['comment'][:60]}”" if rev["comment"] else ""
+                items.append({
+                    "key": f"review:{rev['id']}:{rev['updated_at']}",
+                    "kind": "review",
+                    "title": "Yeni yorum geldi",
+                    "body": f"{rev['display_name']} işletmene {rev['rating']}/5 puan verdi{snippet}",
+                    "href": "/panel",
+                    "createdAt": rev["updated_at"],
+                })
+
+            redemptions = db.execute(
+                """SELECT r.id, r.title, r.discount, r.redeemed_at
+                   FROM campaign_redemptions AS r JOIN campaigns AS c ON c.id = r.campaign_id
+                   WHERE c.business_id = ? AND r.redeemed_at IS NOT NULL
+                   ORDER BY r.redeemed_at DESC, r.id DESC LIMIT 10""",
+                (biz["id"],),
+            ).fetchall()
+            for red in redemptions:
+                items.append({
+                    "key": f"coupon:{red['id']}",
+                    "kind": "coupon",
+                    "title": "Kupon kullanıldı",
+                    "body": f"“{red['title']}” kampanyasından bir kupon kasada doğrulandı.",
+                    "href": "/panel",
+                    "createdAt": red["redeemed_at"],
+                })
+
+    if user["role"] != "business":
+        if campaign_reminders.enabled(db, uid):
+            for rem in campaign_reminders.pending(db, uid, today):
+                if rem["ended"]:
+                    title = "Kaydettiğin kupon sona erdi"
+                elif rem["daysLeft"] == 0:
+                    title = "Kaydettiğin kupon bugün bitiyor"
+                elif rem["daysLeft"] == 1:
+                    title = "Kaydettiğin kupon yarın bitiyor"
+                else:
+                    title = f"Kaydettiğin kupon {rem['daysLeft']} gün içinde bitiyor"
+                items.append({
+                    "key": f"reminder:{rem['id']}:{ 'ended' if rem['ended'] else today.isoformat() }",
+                    "kind": "reminder",
+                    "title": title,
+                    "body": f"{rem['business']} · {rem['title']}",
+                    "href": "/campaigns",
+                    "createdAt": f"{today.isoformat()}T09:00:00+00:00",
+                })
+
+        replies = db.execute(
+            """SELECT id, business_id, owner_reply, owner_replied_at
+               FROM business_reviews
+               WHERE user_id = ? AND owner_reply IS NOT NULL AND owner_replied_at IS NOT NULL
+               ORDER BY owner_replied_at DESC, id DESC LIMIT 10""",
+            (uid,),
+        ).fetchall()
+        biz_names = {b["id"]: b["name"] for b in catalog.all_businesses()}
+        for rep in replies:
+            bname = biz_names.get(rep["business_id"], "İşletme")
+            items.append({
+                "key": f"reply:{rep['id']}:{rep['owner_replied_at']}",
+                "kind": "reply",
+                "title": "Yorumuna yanıt geldi",
+                "body": f"{bname}: “{rep['owner_reply'][:70]}”",
+                "href": f"/business-detail?id={rep['business_id']}",
+                "createdAt": rep["owner_replied_at"],
+            })
+
+    items.sort(key=lambda item: item["createdAt"] or "", reverse=True)
+    items = items[:20]
+    for item in items:
+        item["unread"] = item["key"] not in read_keys
+    unread_count = sum(1 for item in items if item["unread"])
+    return {"unreadCount": unread_count, "items": items}
+
+
+@bp.get("/me/notifications")
+def list_my_notifications():
+    user = current_user()
+    with connect() as db:
+        return json_response(_collect_notifications(db, user))
+
+
+@bp.post("/me/notifications/read")
+def mark_my_notifications_read():
+    user = current_user()
+    body = read_body(required=False) or {}
+    requested_keys = body.get("keys")
+    if requested_keys is not None and (
+        not isinstance(requested_keys, list) or not all(isinstance(k, str) and len(k) <= 200 for k in requested_keys)
+    ):
+        raise ApiError(400, "Geçersiz bildirim anahtarları", "keys")
+    now_ts = timestamp(utc_now())
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        current = _collect_notifications(db, user)
+        valid_keys = {item["key"] for item in current["items"]}
+        target_keys = valid_keys if requested_keys is None else (valid_keys & set(requested_keys))
+        for key in target_keys:
+            db.execute(
+                """INSERT INTO notification_reads (user_id, item_key, read_at)
+                   VALUES (?, ?, ?)
+                   ON CONFLICT (user_id, item_key) DO UPDATE SET read_at = excluded.read_at""",
+                (user["id"], key, now_ts),
+            )
+        return json_response(_collect_notifications(db, user))
+
 
 @bp.route("/me/campaign-reminders", methods=["GET", "PUT"])
 def saved_campaign_reminders():
@@ -718,6 +974,61 @@ def my_menu():
 @bp.route("/my/menu/<pos_int:item_id>", methods=["PUT", "DELETE"])
 def my_menu_item(item_id):
     return _my_items(request.method, "menu", item_id)
+
+
+@bp.post("/my/menu/<pos_int:item_id>/image")
+def upload_menu_image(item_id):
+    raw = read_photo_bytes()
+    user = owner()
+    declared = request.mimetype
+    if declared not in PHOTO_TYPES:
+        raise ApiError(415, "Yalnızca JPEG, PNG veya WebP görsel yüklenebilir", "photo")
+    detected = detect_image_mime(raw)
+    if detected != declared:
+        raise ApiError(400, "Geçersiz veya bozuk görsel dosyası", "photo")
+    filename = f"{secrets.token_urlsafe(24)}{PHOTO_TYPES[detected]}"
+    target_dir = uploads_dir()
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        business_id = owned_business(db, user)["id"]
+        row = db.execute(
+            "SELECT id, image_filename FROM menu_items WHERE id = ? AND business_id = ?",
+            (item_id, business_id),
+        ).fetchone()
+        if not row:
+            raise ApiError(404, "Kayıt bulunamadı")
+        old_filename = row["image_filename"]
+        target_dir.mkdir(parents=True, exist_ok=True)
+        file_path = target_dir / filename
+        file_path.write_bytes(raw)
+        try:
+            db.execute("UPDATE menu_items SET image_filename = ? WHERE id = ?", (filename, item_id))
+            updated = db.execute("SELECT * FROM menu_items WHERE id = ?", (item_id,)).fetchone()
+        except Exception:
+            file_path.unlink(missing_ok=True)
+            raise
+    if old_filename:
+        (target_dir / old_filename).unlink(missing_ok=True)
+    return json_response(catalog.menu_from_row(updated), 200)
+
+
+@bp.delete("/my/menu/<pos_int:item_id>/image")
+def delete_menu_image(item_id):
+    user = owner()
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        business_id = owned_business(db, user)["id"]
+        row = db.execute(
+            "SELECT id, image_filename FROM menu_items WHERE id = ? AND business_id = ?",
+            (item_id, business_id),
+        ).fetchone()
+        if not row:
+            raise ApiError(404, "Kayıt bulunamadı")
+        old_filename = row["image_filename"]
+        db.execute("UPDATE menu_items SET image_filename = NULL WHERE id = ?", (item_id,))
+    if old_filename:
+        (uploads_dir() / old_filename).unlink(missing_ok=True)
+    return empty_response(204)
 
 
 @bp.get("/my/photos")

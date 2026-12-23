@@ -27,6 +27,15 @@ class AdminUXTests(unittest.TestCase):
         self.assertIn('store.currentUser()?.role !== "admin"', admin)
         self.assertNotIn("data-admin-login", admin)
 
+    def test_admin_panel_has_application_preview_and_action_filters(self):
+        source = (ROOT / "admin.js").read_text(encoding="utf-8")
+        api_source = (ROOT / "admin_api.py").read_text(encoding="utf-8")
+        self.assertIn("data-admin-preview-dialog", source)
+        self.assertIn("data-admin-preview", source)
+        self.assertIn("data-admin-action-filter", source)
+        self.assertIn('"actions"', source)
+        self.assertIn("cover_photo_for", api_source)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -156,7 +156,7 @@ class BrowserE2EFlowTests(unittest.TestCase):
 
         admin_api.make_admin("e2e-admin@example.test")
         page.goto(self.base + "/admin", wait_until="domcontentloaded")
-        expect(page.locator("h1")).to_contain_text("Yönetici Paneli", timeout=10000)
+        expect(page.locator("[data-admin-root] h1")).to_contain_text("Yönetici Paneli", timeout=10000)
         expect(page.locator(".os-stat").first).to_be_visible(timeout=10000)
 
         for tab in ("applications", "businesses", "campaigns", "users", "actions"):
