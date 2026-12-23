@@ -116,14 +116,14 @@ def respond(message,history,lat,lng,ai,user_history):
     if not compare and not short:payload['enAzKurus']=minimum
     answer=ai._json("""Türkçe samimi, en fazla iki kısa cümle. Sadece verilen verileri kullan. Fiyatlar kuruş, mesafeler kuş uçuşu. Sayıları kart gösterir, yanıtta sayı verme. Kıyaslamada iki mekânın somut farkını belirt, no=0. Aksi halde istenen sıraya, yakınlığa ve açık olanlara öncelik vererek uygun yemek ve kafe ikilisinin no değerini seç, nedenini anlat. Uymuyorsa no=-1 ve tek bir netleştirme sorusu. Kapalı işletmeyi açık gösterme. Yürüme süresi, indirim ve özellik uydurma.""",payload,schema)
     if not isinstance(answer,dict) or type(answer.get('no'))!=int or not isinstance(answer.get('reply'),str) or not answer['reply'].strip():
-        raise ApiError(502,'Gemini planı tamamlayamadı. Tekrar dene.')
+        raise ApiError(502,'Yapay zekâ planı tamamlayamadı. Tekrar dene.')
     result=chat_response(answer['reply'].strip(),'ai')
     data=dict(compare=compare,count=n,limit=limit,minimum=minimum,items=[],study=study,needs=needs)
     result['trip']=data
     if not compare:
         j=answer['no']
         if not short or j==-1:return result
-        if not 0<=j<len(short):raise ApiError(502,'Gemini seçimi katalogla eşleşmedi. Tekrar dene.')
+        if not 0<=j<len(short):raise ApiError(502,'Yapay zekâ seçimi katalogla eşleşmedi. Tekrar dene.')
         _,cost,a,b,walk=short[j]
         ids=[a,b]
         if 'ters' in old or re.search(r'(ders|calis|kahve|kafe).*?(sonra|ardindan).*?(yemek|restoran)',t):

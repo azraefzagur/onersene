@@ -53,7 +53,7 @@ class GeminiIntentTests(unittest.TestCase):
         client.models.generate_content.side_effect = [
             reply({"category": "Kafe", "required": ["vegan_options"], "location": "Maltepe"}),
             reply({"intro": "Önerim", "recommendations": []})]
-        result = r.recommend("Bir yer öner", gemini=r.GeminiRecommender(client))
+        result = r.recommend("Maltepe'de vegan bir yer öner", gemini=r.GeminiRecommender(client))
         calls = client.models.generate_content.call_args_list
         self.assertEqual(len(calls), 2)
         candidates = json.loads(calls[1].kwargs["contents"])["adaylar"]
@@ -62,6 +62,21 @@ class GeminiIntentTests(unittest.TestCase):
             self.assertIn("Maltepe", row["adres"])
             self.assertIn(r.catalog.AMENITIES["vegan_options"], row["amenities"])
         self.assertEqual(result["recommendations"], [])
+
+    @patch.dict("os.environ", {"ONERSENE_AI": ""})
+    def test_unsaid_model_location_and_amenity_do_not_filter(self):
+        # EVREN/DeepSeek read "sessiz" as sea_view and copied the prompt's "Kızılay" example.
+        def reply(data):
+            return SimpleNamespace(candidates=[SimpleNamespace(finish_reason="STOP")], text=json.dumps(data))
+        client = Mock()
+        client.models.generate_content.side_effect = [
+            reply({"mode": "places", "category": "Kafe", "required": ["sea_view"], "location": "Kızılay"}),
+            reply({"intro": "Önerim", "recommendations": []})]
+        r.recommend("Laptopla çalışabileceğim sessiz bir kafe", gemini=r.GeminiRecommender(client))
+        candidates = json.loads(client.models.generate_content.call_args_list[1].kwargs["contents"])["adaylar"]
+        self.assertGreater(len(candidates), 1)
+        self.assertTrue(any("Kızılay" not in row["adres"] for row in candidates))
+        self.assertTrue(any(r.catalog.AMENITIES["sea_view"] not in row["amenities"] for row in candidates))
 
     @patch.dict("os.environ", {"ONERSENE_AI": ""})
     def test_failure_and_missing_key(self):

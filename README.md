@@ -1,5 +1,21 @@
 # Önersene
 
+## Yerelde EVREN / DeepSeek kullanımı
+
+`py -3.12 -m pip install -r requirements.txt` ile bağımlılıkları kur. Proje kökündeki `.env` dosyasına aşağıdaki ayarları ekle:
+
+```dotenv
+AI_PROVIDER=evren
+EVREN_API_KEY=buraya_kendi_anahtarin
+EVREN_BASE_URL=https://evren-llmapi.ssyz.org.tr/v1
+EVREN_MODEL=deepseek-v4.1-flash
+ONERSENE_AI=on
+```
+
+`py -3.12 server.py` yerel `.env` dosyasını otomatik okur; mevcut ortam değişkenleri önceliklidir. Ayar değiştirince sunucuyu yeniden başlat. `.env` Git tarafından dışlanır ve web sunucusu üzerinden sunulmaz. Üretimde aynı değişkenleri sunucu ortamında tanımla. Gemini'ye dönmek için `AI_PROVIDER=gemini` ve `GEMINI_API_KEY` kullan; dış AI çağrılarını kapatmak için `ONERSENE_AI=off` ayarla.
+
+EVREN bağlantısı sohbet, katalog seçimi ve bütçe planı için JSON yanıtlarını kullanır. Model erişimi ve kredi/kota koşulları EVREN hesabına bağlıdır.
+
 ## Önersene nedir
 
 Bir semtte ne yapacağına karar veremediğinde Önersene, mekânları keşfetmene, aklındakileri kaydetmene ve sana uygun öneriler almana yardımcı olur. Bu yerel demo, Ankara’da Ankara Bilim Üniversitesi (Maltepe Kampüsü) çevresinde yedi kategoriden 55 kurgusal işletmeyle çalışır.

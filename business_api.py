@@ -17,6 +17,7 @@ import google_auth
 import hours
 from account_api import ApiError, NO_SESSION, empty_response, get_preferences, json_response, read_body
 from recommend import GeminiRecommender, recommend
+from ai_provider import create_recommender, provider_info
 from storage import connect, timestamp, uploads_dir, utc_now
 
 bp = Blueprint("business", __name__, url_prefix="/api")
@@ -29,10 +30,11 @@ PHOTO_TYPES = {
     "image/webp": ".webp",
 }
 # Gemini direct v26
-gemini = GeminiRecommender()
-gemini.require_ai = (
+gemini = create_recommender()
+gemini.require_ai = os.getenv("ONERSENE_AI", "").lower() != "off" and (
     catalog.ANKARA_CATALOG or os.getenv("ONERSENE_AI", "").lower() == "on"
     or bool(os.getenv("GEMINI_API_KEY", "").strip())
+    or bool(os.getenv("EVREN_API_KEY", "").strip())
 )
 ai_requests = auth.RateLimit(int(os.environ.get("AI_REQUESTS_PER_HOUR", "30")), 3600)
 review_requests = auth.RateLimit(int(os.environ.get("REVIEW_WRITES_PER_HOUR", "20")), 3600)
@@ -337,7 +339,8 @@ def _my_items(method, resource, item_id=None):
 
 @bp.get("/config")
 def get_config():
-    return json_response({"googleClientId": google_auth.client_id() or None, "aiEnabled": gemini.enabled})
+    return json_response({"googleClientId": google_auth.client_id() or None, "aiEnabled": gemini.enabled,
+                          "aiProvider": provider_info()})
 
 
 @bp.get("/amenities")
@@ -577,7 +580,7 @@ def ai_recommend():
             user_history = feedback_api.recommendation_history(db, user["id"])
     strict = getattr(gemini, "require_ai", False) is True
     if strict and not gemini.enabled:
-        raise ApiError(503,"Gemini bağlı değil. Önersene’yi Gemini-Baslat.command ile aç ve anahtarını Terminal’e gir.")
+        raise ApiError(503, provider_info()["name"] + " bağlı değil. API anahtarı ayarını kontrol et.")
     from onersene_trip import respond
     plan = respond(message, history, latitude, longitude, gemini, user_history) if strict else None
     result = plan or recommend(
@@ -587,7 +590,7 @@ def ai_recommend():
     if strict and result.get("source") not in ("ai","catalog_ai"):
         if result["intro"].startswith("Nöbetçi eczane"):
             raise ApiError(422,result["intro"])
-        raise ApiError(502,"Gemini geçerli bir yanıt üretmedi. Yerel öneri gösterilmedi. Tekrar dene.")
+        raise ApiError(502, provider_info()["name"] + " geçerli bir yanıt üretmedi. Tekrar dene.")
     catalog.record([item["business"]["id"] for item in result["recommendations"]], "recommended")
     catalog.record_campaign(
         [c["id"] for item in result["recommendations"] for c in item.get("campaigns", [])],
