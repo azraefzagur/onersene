@@ -178,6 +178,17 @@ class OnDutyPharmaciesTests(unittest.TestCase):
         self.assertIn("refreshLatestPharmacyChat", business_js)
         self.assertIn("os-pharmacy-chat-card", business_js)
         self.assertIn("data-aeo-link", business_js)
+        self.assertIn("onPharmacies", business_js)
+        self.assertIn("data-pharmacy-chat-focus", business_js)
+
+        discovery_js = (ROOT / "discovery.js").read_text(encoding="utf-8")
+        self.assertIn("showOnDutyPharmacies", discovery_js)
+        self.assertIn("pharmacy-map-pin", discovery_js)
+        self.assertIn("pharmacy-pin-label", discovery_js)
+        self.assertIn("disableClustering: true", discovery_js)
+
+        discovery_map_js = (ROOT / "discovery-map.js").read_text(encoding="utf-8")
+        self.assertIn("disableClustering", discovery_map_js)
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@
     let showHidden = false;
     let hiddenKey = "";
     let leaveAccount = null;
-    const state = { categories: [], amenities: [], businesses: [], campaigns: new Map(), openStatuses: new Map(), recommended: new Map(), selectedId: null, compareIds: [], mapFilter: "", request: 0 };
+    const state = { categories: [], amenities: [], businesses: [], campaigns: new Map(), openStatuses: new Map(), recommended: new Map(), onDutyPharmacies: [], selectedId: null, compareIds: [], mapFilter: "", request: 0 };
     const ANKARA_REF = { latitude: 39.924, longitude: 32.8458 };
     const CATEGORY_PHOTOS = {
         1: [
@@ -443,6 +443,7 @@
     function applyMapFilter(filterKey) {
         const nextKey = filterKey !== "" && state.mapFilter === filterKey ? "" : filterKey;
         state.mapFilter = nextKey;
+        state.onDutyPharmacies = [];
         if (state.recommended.size && nextKey !== "") {
             state.recommended = new Map();
             const legend = document.querySelector("[data-legend-rec]");
@@ -1088,6 +1089,7 @@
 
     // Asistanın önerdiği işletmeler haritada sıra numarasıyla öne çıkar, diğerleri soluklaşır.
     function showRecommendations(recommendations) {
+        state.onDutyPharmacies = [];
         state.recommended = new Map(recommendations.map((item, index) => [item.business.id, index + 1]));
         if (state.recommended.size && state.mapFilter) {
             state.mapFilter = "";
@@ -1098,6 +1100,81 @@
         if (!discoveryItems) return; // Harita yüklenince renderHome vurguyu uygular.
         discoveryMap.setBusinesses?.(mapFilteredBusinesses(), mapHandlers);
         fitRecommended();
+    }
+
+    function pharmacyPopupHtml(item) {
+        const distText = item.distanceKm != null ? formatDistance(item.distanceKm) : "";
+        const digits = String(item.phone || "").replace(/\D/g, "");
+        const phoneLabel = window.OnersenePharmacies?.formatPhone
+            ? window.OnersenePharmacies.formatPhone(item.phone)
+            : (item.phone || "");
+        return `<div class="discovery-popup-card pharmacy-popup-card">
+            <div class="discovery-popup-head">
+                <span class="pharmacy-popup-badge">${icon("medical", { size: 12 })} Nöbetçi · ${escapeHtml(item.district || "Ankara")}</span>
+                ${distText ? `<span class="discovery-popup-distance">${escapeHtml(distText)}</span>` : ""}
+            </div>
+            <h3 class="discovery-popup-title">${escapeHtml(item.name)}</h3>
+            <p class="discovery-popup-address">${escapeHtml(item.address || "")}</p>
+            ${item.note ? `<p class="pharmacy-popup-note">${escapeHtml(item.note)}</p>` : ""}
+            <div class="discovery-popup-actions">
+                ${digits ? `<a class="outline-button os-small" href="tel:${escapeHtml(digits)}">${icon("phone", { size: 14 })}${escapeHtml(phoneLabel || "Ara")}</a>` : ""}
+                <a class="primary-button os-small" href="${escapeHtml(item.mapsUrl || "#")}" target="_blank" rel="noopener noreferrer">${icon("locate", { size: 14 })}Yol tarifi</a>
+            </div>
+        </div>`;
+    }
+
+    const pharmacyMapHandlers = {
+        disableClustering: true,
+        getClass: item => `pharmacy-map-pin${item._rank === 1 ? " is-closest" : ""}`,
+        getIconHtml: item => `<span class="pharmacy-pin-dot">${icon("medical", { size: 13 })}</span><span class="pharmacy-pin-label">${escapeHtml(item.name)}</span>`,
+        getPopupHtml: pharmacyPopupHtml,
+        onSelect: id => focusOnDutyPharmacy(id),
+        onDismiss: () => {
+            state.selectedId = null;
+        }
+    };
+
+    function renderOnDutyPharmaciesOnMap() {
+        const items = state.onDutyPharmacies;
+        if (!items.length) return;
+        discoveryMap.setBusinesses?.(items, pharmacyMapHandlers);
+        const fitPoints = [...items];
+        const userLoc = window.OnerseneBusiness?.currentLocation?.();
+        if (userLoc && Number.isFinite(userLoc.latitude) && Number.isFinite(userLoc.longitude)) {
+            discoveryMap.showUser?.(userLoc, false);
+            fitPoints.push(userLoc);
+        }
+        discoveryMap.fitTo?.(fitPoints);
+    }
+
+    function showOnDutyPharmacies(items) {
+        const mappable = (Array.isArray(items) ? items : [])
+            .filter(item => Number.isFinite(item?.latitude) && Number.isFinite(item?.longitude))
+            .map((item, idx) => ({ ...item, _rank: idx + 1 }));
+        state.onDutyPharmacies = mappable;
+        state.selectedId = null;
+        renderMapPreview(null);
+        if (!mappable.length) {
+            if (discoveryItems) {
+                discoveryMap.setBusinesses?.(mapFilteredBusinesses(), mapHandlers);
+            }
+            return;
+        }
+        state.recommended = new Map();
+        const legend = document.querySelector("[data-legend-rec]");
+        if (legend) legend.hidden = true;
+        if (!discoveryItems) return; // Harita yüklenince renderHome nöbetçi eczaneleri çizer.
+        renderOnDutyPharmaciesOnMap();
+    }
+
+    function focusOnDutyPharmacy(id) {
+        const target = state.onDutyPharmacies.find(item => item.id === id);
+        if (!target) return;
+        state.selectedId = id;
+        discoveryMap.selectBusiness?.(target);
+        if (window.matchMedia("(max-width: 900px)").matches) {
+            document.querySelector(".discovery-map-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
     }
 
     function fitRecommended() {
@@ -1156,13 +1233,14 @@
         state.mapFilter = "";
         filterEmptyNotice = false;
         state.recommended = new Map();
+        state.onDutyPharmacies = [];
         discoveryItems = null;
         discoveryMap.clear();
         const admin = store.currentUser()?.role === "admin";
         shell((admin ? '<div id="home-admin" hidden></div>' : "") + homeLayout(), "home");
         if (admin && openAdmin) toggleAdmin(document.querySelector("[data-home-admin]"));
         leaveAccount = window.OnerseneBusiness.mountChat(document.querySelector("[data-home-chat]"),
-            { onResults: showRecommendations, onFocus: focusRecommendation });
+            { onResults: showRecommendations, onFocus: focusRecommendation, onPharmacies: showOnDutyPharmacies, onFocusPharmacy: focusOnDutyPharmacy });
         try {
             const data = await loadCatalog();
             if (request !== state.request) return;
@@ -1174,12 +1252,16 @@
             discoveryMap.render(mapFilteredBusinesses(), mapHandlers,
                 known ? { center: [known.longitude, known.latitude], zoom: 13 } : null);
             discoveryMap.showUser?.(known);
-            fitRecommended();
+            if (state.onDutyPharmacies.length) {
+                renderOnDutyPharmaciesOnMap();
+            } else {
+                fitRecommended();
+            }
             const focus = queryState().focus;
             const focused = focus && state.businesses.some(item => item.id === focus);
             if (focused) selectBusiness(focus);
-            // Konum her açılışta tazelenir; ?focus= ya da öneri varsa harita onlarda kalır.
-            locateOnMap(!focused && !state.recommended.size);
+            // Konum her açılışta tazelenir; ?focus=, öneri ya da nöbetçi eczane varsa harita onlarda kalır.
+            locateOnMap(!focused && !state.recommended.size && !state.onDutyPharmacies.length);
         } catch (error) {
             if (request !== state.request) return;
             discoveryMap.setMessage("İşletmeler yüklenemedi. Sayfayı yenileyip tekrar deneyin.");

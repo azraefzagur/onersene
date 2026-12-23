@@ -701,6 +701,15 @@
         return formatDate(iso);
     }
 
+    function cleanPharmacyAddress(name, address) {
+        const cleanAddr = String(address || "").trim();
+        const cleanName = String(name || "").trim();
+        if (cleanName && foldTr(cleanAddr).startsWith(foldTr(cleanName))) {
+            return cleanAddr.slice(cleanName.length).replace(/^[\s\-:,/]+/, "").trim() || cleanAddr;
+        }
+        return cleanAddr;
+    }
+
     function pharmacyChatEntry(entry) {
         if (entry.error) {
             return `<div class="os-msg os-msg-bot os-pharmacy-chat">
@@ -738,11 +747,12 @@
                         ${distText ? `<span class="os-pharmacy-chat-dist">${icon("pin", { size: 12 })}${escapeHtml(distText)}</span>` : ""}
                     </div>
                     <h4>${escapeHtml(item.name)}</h4>
-                    <p class="os-pharmacy-chat-addr">${escapeHtml(item.address)}</p>
+                    <p class="os-pharmacy-chat-addr">${escapeHtml(cleanPharmacyAddress(item.name, item.address))}</p>
                     ${item.note ? `<p class="os-pharmacy-chat-note">${escapeHtml(item.note)}</p>` : ""}
                     <div class="os-pharmacy-chat-actions">
                         ${digits ? `<a class="outline-button os-small" href="tel:${escapeHtml(digits)}">${icon("phone", { size: 13 })}<span>${escapeHtml(formatPharmacyPhone(item.phone))}</span></a>` : ""}
                         <a class="primary-button os-small" href="${escapeHtml(item.mapsUrl)}" target="_blank" rel="noopener noreferrer">${icon("locate", { size: 13 })}<span>Yol tarifi</span></a>
+                        ${Number.isFinite(item.latitude) && Number.isFinite(item.longitude) ? `<button type="button" class="outline-button os-small" data-pharmacy-chat-focus="${item.id}">${icon("pin", { size: 13 })}<span>Harita</span></button>` : ""}
                     </div>
                 </article>`;
             }).join("")}</div>`
@@ -792,6 +802,7 @@
             if (state.chat[index] === current) {
                 state.chat[index] = updated;
                 renderChatLog();
+                chatHooks.onPharmacies?.((updated.data?.items || []).slice(0, 5));
             }
         } catch {
             // Keep existing pharmacy entry if refresh fails.
@@ -996,8 +1007,13 @@
             if (disclosure) disclosure.textContent = "Yapay zekâ açıksa mesajın, son konuşmaların ve tercihlerin seçili sağlayıcıya gönderilir.";
         });
         renderChatLog();
-        const previous = lastRecommendations();
-        if (previous.length) hooks.onResults?.(previous);
+        const latestEntry = state.chat.at(-1);
+        if (latestEntry?.role === "pharmacy" && latestEntry.data?.items?.length) {
+            hooks.onPharmacies?.(latestEntry.data.items.slice(0, 5));
+        } else {
+            const previous = lastRecommendations();
+            if (previous.length) hooks.onResults?.(previous);
+        }
         return () => {
             if (chatHooks === hooks) chatHooks = {};
         };
@@ -1006,6 +1022,7 @@
     function resetChat() {
         state.chat = [];
         renderChatLog();
+        chatHooks.onPharmacies?.([]);
         chatHooks.onResults?.([]);
         document.getElementById("os-chat-input")?.focus();
     }
@@ -1032,7 +1049,7 @@
             state.chat = state.chat.filter(item => item !== pending);
             state.chat.push(entry);
             renderChatLog();
-            chatHooks.onResults?.([]);
+            chatHooks.onPharmacies?.((entry.data?.items || []).slice(0, 5));
             return;
         }
         const history = chatHistoryPayload();
@@ -2389,6 +2406,7 @@
         if ("suggest" in data) return sendChat(data.suggest);
         if ("newChat" in data) return resetChat();
         if ("recFocus" in data) return chatHooks.onFocus?.(Number(data.recFocus));
+        if ("pharmacyChatFocus" in data) return chatHooks.onFocusPharmacy?.(Number(data.pharmacyChatFocus));
         if ("retryPharmacy" in data) {
             refreshLatestPharmacyChat();
             return;

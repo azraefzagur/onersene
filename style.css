@@ -9191,3 +9191,92 @@ h1, h2, h3,
     text-decoration: underline;
     text-underline-offset: 2px;
 }
+
+
+/* ==================== Haritada İsimli Nöbetçi Eczane Pinleri ==================== */
+.discovery-pin.pharmacy-map-pin {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    height: auto;
+    min-height: 30px;
+    padding: 3px 10px 3px 4px;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #0f172a;
+    border: 2px solid #c21a26;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.24);
+    white-space: nowrap;
+    z-index: 3;
+}
+
+.discovery-pin.pharmacy-map-pin::after {
+    border-top-color: #c21a26;
+}
+
+.discovery-pin.pharmacy-map-pin:hover {
+    transform: translateY(-2px);
+    z-index: 6;
+}
+
+.pharmacy-pin-dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #c21a26;
+    color: #ffffff;
+}
+
+.pharmacy-pin-label {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+    max-width: 175px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.discovery-pin.pharmacy-map-pin.is-closest,
+.discovery-pin.pharmacy-map-pin.selected {
+    background: #c21a26;
+    color: #ffffff;
+    border-color: #ffffff;
+    transform: scale(1.06);
+    box-shadow: 0 0 0 4px rgba(194, 26, 38, 0.28), 0 6px 18px rgba(15, 23, 42, 0.32);
+    z-index: 7;
+}
+
+.discovery-pin.pharmacy-map-pin.is-closest::after,
+.discovery-pin.pharmacy-map-pin.selected::after {
+    border-top-color: #ffffff;
+}
+
+.discovery-pin.pharmacy-map-pin.is-closest .pharmacy-pin-dot,
+.discovery-pin.pharmacy-map-pin.selected .pharmacy-pin-dot {
+    background: #ffffff;
+    color: #c21a26;
+}
+
+[data-theme="dark"] .discovery-pin.pharmacy-map-pin {
+    background: #141f30;
+    color: #f8fafc;
+    border-color: #ef4444;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="dark"] .discovery-pin.pharmacy-map-pin::after {
+    border-top-color: #ef4444;
+}
+
+[data-theme="dark"] .discovery-pin.pharmacy-map-pin.is-closest,
+[data-theme="dark"] .discovery-pin.pharmacy-map-pin.selected {
+    background: #dc2626;
+    color: #ffffff;
+    border-color: #ffffff;
+}

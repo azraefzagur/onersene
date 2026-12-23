@@ -134,6 +134,27 @@
     function mountMap(items) {
         const container = document.getElementById("pharmacy-map");
         if (!container || !window.DiscoveryMap) return;
+        const isUserLoc = state.data?.locationSource === "user";
+        const mappable = items
+            .filter(item => Number.isFinite(item.latitude) && Number.isFinite(item.longitude))
+            .map((item, idx) => ({
+                ...item,
+                _rank: idx + 1,
+                categoryName: "Nöbetçi Eczane",
+                categoryId: 8
+            }));
+        const handlers = {
+            disableClustering: true,
+            getClass: item => `pharmacy-map-pin${item._rank === 1 && isUserLoc ? " is-closest" : ""}`,
+            getIconHtml: item => `<span class="pharmacy-pin-dot">${icon("medical", { size: 13 })}</span><span class="pharmacy-pin-label">${escapeHtml(item.name)}</span>`,
+            getPopupHtml: popupHtml,
+            onSelect: id => {
+                const target = mappable.find(item => item.id === id);
+                selectPharmacy(id, true);
+                if (target) state.map?.selectBusiness?.(target);
+            },
+            onDismiss: () => selectPharmacy(null, false)
+        };
         if (!state.map) {
             state.map = window.DiscoveryMap.create({
                 containerId: "pharmacy-map",
@@ -144,31 +165,22 @@
                 defaultZoom: state.location ? 12.2 : 11.5,
                 selectZoom: 14.5
             });
-            state.map.render({
-                onMapClick: () => selectPharmacy(null, false)
+            state.map.render(mappable, handlers, {
+                center: state.location
+                    ? [state.location.longitude, state.location.latitude]
+                    : ANKARA_CENTER,
+                zoom: state.location ? 12.2 : 11.5
             });
+        } else {
+            state.map.setBusinesses(mappable, handlers);
         }
-        const mappable = items
-            .filter(item => Number.isFinite(item.latitude) && Number.isFinite(item.longitude))
-            .map(item => ({
-                ...item,
-                categoryName: "Nöbetçi Eczane",
-                categoryId: 8
-            }));
-        state.map.setBusinesses(mappable, {
-            selectedId: state.selectedId,
-            getIconHtml: () => `<span class="pharmacy-pin-badge">${icon("medical", { size: 15 })}</span>`,
-            getPopupHtml: popupHtml,
-            onSelect: item => selectPharmacy(item.id, true),
-            onDismiss: () => selectPharmacy(null, false)
-        });
         if (state.location) {
             state.map.showUser(state.location, false);
         }
         if (!state.selectedId && mappable.length) {
-            // Focus on nearest pharmacies so the user sees relevant pins immediately.
-            const fitSubset = state.location ? mappable.slice(0, 8) : mappable.slice(0, 18);
-            state.map.fitTo(fitSubset);
+            const fitSubset = state.location ? mappable.slice(0, 6) : mappable.slice(0, 12);
+            const fitPoints = state.location ? [...fitSubset, state.location] : fitSubset;
+            state.map.fitTo(fitPoints);
         }
     }
 
@@ -462,8 +474,9 @@
             const focusBtn = event.target.closest("[data-pharmacy-focus]");
             if (focusBtn) {
                 const id = Number(focusBtn.dataset.pharmacyFocus);
+                const target = filteredItems().find(item => item.id === id);
                 selectPharmacy(id, false);
-                state.map?.selectBusiness?.(id, { focus: true, openPopup: true });
+                if (target) state.map?.selectBusiness?.(target);
                 document.getElementById("pharmacy-map")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
             }
         };
