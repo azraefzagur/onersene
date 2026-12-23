@@ -22,6 +22,7 @@ import coupons
 import catalog
 import feedback_api
 import hours
+import pharmacies_api
 import privacy_api
 import storage
 from account_api import ApiError, json_response
@@ -46,10 +47,11 @@ PUBLIC_FILES = {
     "/qrcode.js": "application/javascript; charset=utf-8",
     "/coupons.js": "application/javascript; charset=utf-8",
     "/business.js": "application/javascript; charset=utf-8",
+    "/pharmacies.js": "application/javascript; charset=utf-8",
     "/icons.js": "application/javascript; charset=utf-8",
 }
 SPA_ROUTES = {
-    "/", "/auth", "/reset-password", "/admin", "/categories", "/campaigns", "/business-detail", "/profile",
+    "/", "/auth", "/reset-password", "/admin", "/categories", "/campaigns", "/pharmacies", "/business-detail", "/profile",
     "/profile.html", "/ai-chat", "/business-profile", "/business-campaigns",
     "/menu", "/privacy", "/panel", "/panel/edit", "/panel/campaigns", "/panel/menu",
 }
@@ -144,6 +146,7 @@ def create_app():
     flask_app.register_blueprint(admin_api.bp)
     flask_app.register_blueprint(feedback_api.bp)
     flask_app.register_blueprint(privacy_api.bp)
+    flask_app.register_blueprint(pharmacies_api.bp)
 
     @flask_app.before_request
     def check_csrf_header():

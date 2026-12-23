@@ -9,6 +9,7 @@
 #   node --check saved-store.js
 #   node --check account.js
 #   node --check feedback.js
+#   node --check pharmacies.js
 #   node --check icons.js
 
 name: CI
@@ -66,6 +67,7 @@ jobs:
           node --check saved-store.js
           node --check account.js
           node --check feedback.js
+          node --check pharmacies.js
           node --check icons.js
 
   e2e-tests:

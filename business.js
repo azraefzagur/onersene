@@ -608,9 +608,206 @@
     const SUGGESTIONS = [
         { label: "Sessiz kafe", icon: "coffee", query: "Laptopla çalışabileceğim sessiz bir kafe" },
         { label: "Kampanyalı market", icon: "cart", query: "Yakınımda kampanyalı bir market" },
-        { label: "Gece açık eczane", icon: "medical", query: "Gece açık eczane" },
+        { label: "Nöbetçi eczane", icon: "medical", query: "Yakınımdaki nöbetçi eczaneler" },
         { label: "En yüksek puanlı restoran", icon: "star", query: "En yüksek puanlı restoranları göster" }
     ];
+
+    const ANKARA_PHARMACY_DISTRICTS = [
+        "Akyurt", "Altındağ", "Ayaş", "Bala", "Beypazarı", "Çamlıdere", "Çankaya",
+        "Çubuk", "Elmadağ", "Etimesgut", "Evren", "Gölbaşı", "Güdül", "Haymana",
+        "Kahramankazan", "Kalecik", "Keçiören", "Kızılcahamam", "Mamak", "Nallıhan",
+        "Polatlı", "Pursaklar", "Sincan", "Şereflikoçhisar", "Yenimahalle"
+    ];
+
+    const ANKARA_SEMT_TO_DISTRICT = {
+        kizilay: "Çankaya",
+        besevler: "Çankaya",
+        bahcelievler: "Çankaya",
+        cukurambar: "Çankaya",
+        umitkoy: "Çankaya",
+        cayyolu: "Çankaya",
+        balgat: "Çankaya",
+        dikmen: "Çankaya",
+        ayranci: "Çankaya",
+        oran: "Çankaya",
+        cebeci: "Çankaya",
+        tunali: "Çankaya",
+        maltepe: "Çankaya",
+        batikent: "Yenimahalle",
+        demetevler: "Yenimahalle",
+        ostim: "Yenimahalle",
+        eryaman: "Etimesgut",
+        elvankent: "Etimesgut",
+        baglica: "Etimesgut",
+        etlik: "Keçiören",
+        incirli: "Keçiören",
+        ulus: "Altındağ",
+        sihhiye: "Çankaya",
+        lalahan: "Mamak",
+        kazan: "Kahramankazan"
+    };
+
+    function foldTr(value) {
+        return String(value || "")
+            .replace(/İ/g, "i")
+            .replace(/I/g, "ı")
+            .toLowerCase()
+            .replace(/ı/g, "i")
+            .normalize("NFKD")
+            .replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function isOnDutyPharmacyQuery(message) {
+        const norm = foldTr(message);
+        if (/eczane/.test(norm) && /(nobet|gece|7\/24|24 saat|su an acik|acik)/.test(norm)) {
+            return true;
+        }
+        if (/\bnobetci\b/.test(norm) && !/(restoran|kafe|cafe|market|firin|spor)/.test(norm)) {
+            return true;
+        }
+        return false;
+    }
+
+    function extractPharmacyFilter(message) {
+        const norm = foldTr(message);
+        for (const district of ANKARA_PHARMACY_DISTRICTS) {
+            if (norm.includes(foldTr(district))) {
+                return { district, semt: "" };
+            }
+        }
+        for (const [semt, district] of Object.entries(ANKARA_SEMT_TO_DISTRICT)) {
+            if (norm.includes(semt)) {
+                return { district, semt };
+            }
+        }
+        return { district: "", semt: "" };
+    }
+
+    function formatPharmacyPhone(raw) {
+        if (window.OnersenePharmacies?.formatPhone) {
+            return window.OnersenePharmacies.formatPhone(raw);
+        }
+        const digits = String(raw || "").replace(/\D/g, "");
+        if (digits.length === 11 && digits.startsWith("0")) {
+            return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7, 9)} ${digits.slice(9)}`;
+        }
+        return raw || "";
+    }
+
+    function formatPharmacyDate(iso) {
+        if (window.OnersenePharmacies?.formatTurkishDate) {
+            return window.OnersenePharmacies.formatTurkishDate(iso);
+        }
+        return formatDate(iso);
+    }
+
+    function cleanPharmacyAddress(name, address) {
+        const cleanAddr = String(address || "").trim();
+        const cleanName = String(name || "").trim();
+        if (cleanName && foldTr(cleanAddr).startsWith(foldTr(cleanName))) {
+            return cleanAddr.slice(cleanName.length).replace(/^[\s\-:,/]+/, "").trim() || cleanAddr;
+        }
+        return cleanAddr;
+    }
+
+    function pharmacyChatEntry(entry) {
+        if (entry.error) {
+            return `<div class="os-msg os-msg-bot os-pharmacy-chat">
+                <p>${escapeHtml(entry.error)}</p>
+                <div class="os-pharmacy-chat-foot">
+                    <button type="button" class="outline-button os-small" data-retry-pharmacy>Tekrar dene</button>
+                    <a data-aeo-link href="https://www.aeo.org.tr/nobetci-eczaneler" target="_blank" rel="noopener noreferrer">Ankara Eczacı Odası ↗</a>
+                </div>
+            </div>`;
+        }
+        const data = entry.data || {};
+        const items = (data.items || []).slice(0, 5);
+        const isUserLoc = data.locationSource === "user";
+        const dateLabel = formatPharmacyDate(data.date);
+        const districtLabel = entry.district || "";
+        const allHref = districtLabel ? `/pharmacies?district=${encodeURIComponent(districtLabel)}` : "/pharmacies";
+
+        const intro = districtLabel
+            ? `${dateLabel} için <strong>${escapeHtml(districtLabel)}</strong> ilçesindeki nöbetçi eczaneler (${isUserLoc ? "konumuna en yakından uzağa" : "Ankara merkezine göre"}):`
+            : `${dateLabel} için ${isUserLoc ? "<strong>konumuna en yakın</strong>" : "<strong>Ankara merkezine en yakın</strong>"} nöbetçi eczaneler:`;
+
+        const cardsHtml = items.length
+            ? `<div class="os-pharmacy-chat-list">${items.map((item, idx) => {
+                const digits = String(item.phone || "").replace(/\D/g, "");
+                const distText = item.distanceKm != null ? formatDistance(item.distanceKm) : "";
+                const isClosest = idx === 0 && isUserLoc;
+                return `<article class="os-pharmacy-chat-card${isClosest ? " is-closest" : ""}">
+                    <div class="os-pharmacy-chat-head">
+                        <div class="os-pharmacy-chat-badges">
+                            <span class="os-pharmacy-chat-rank">${idx + 1}</span>
+                            <span class="pharmacy-duty-badge">${icon("medical", { size: 11 })} Nöbetçi</span>
+                            <span class="pharmacy-district-pill">${escapeHtml(item.district)}</span>
+                            ${isClosest ? `<span class="pharmacy-closest-pill">En yakın</span>` : ""}
+                        </div>
+                        ${distText ? `<span class="os-pharmacy-chat-dist">${icon("pin", { size: 12 })}${escapeHtml(distText)}</span>` : ""}
+                    </div>
+                    <h4>${escapeHtml(item.name)}</h4>
+                    <p class="os-pharmacy-chat-addr">${escapeHtml(cleanPharmacyAddress(item.name, item.address))}</p>
+                    ${item.note ? `<p class="os-pharmacy-chat-note">${escapeHtml(item.note)}</p>` : ""}
+                    <div class="os-pharmacy-chat-actions">
+                        ${digits ? `<a class="outline-button os-small" href="tel:${escapeHtml(digits)}">${icon("phone", { size: 13 })}<span>${escapeHtml(formatPharmacyPhone(item.phone))}</span></a>` : ""}
+                        <a class="primary-button os-small" href="${escapeHtml(item.mapsUrl)}" target="_blank" rel="noopener noreferrer">${icon("locate", { size: 13 })}<span>Yol tarifi</span></a>
+                        ${Number.isFinite(item.latitude) && Number.isFinite(item.longitude) ? `<button type="button" class="outline-button os-small" data-pharmacy-chat-focus="${item.id}">${icon("pin", { size: 13 })}<span>Harita</span></button>` : ""}
+                    </div>
+                </article>`;
+            }).join("")}</div>`
+            : `<p>Bu filtreye uygun nöbetçi eczane bulunamadı. Tüm Ankara listesini inceleyebilirsin.</p>`;
+
+        const locatePrompt = !isUserLoc
+            ? `<button type="button" class="outline-button os-small" data-share-location>${icon("locate", { size: 13 })}Konumuma göre sırala</button>`
+            : "";
+
+        return `<div class="os-msg os-msg-bot os-pharmacy-chat">
+            <p>${intro}</p>
+            ${cardsHtml}
+            <div class="os-pharmacy-chat-foot">
+                <a class="primary-button os-small" href="${escapeHtml(allHref)}" data-nav>${icon("medical", { size: 14 })}Tüm nöbetçi eczaneler (${escapeHtml(String(data.total ?? items.length))})</a>
+                ${locatePrompt}
+            </div>
+            <small class="os-source">Kaynak: <a data-aeo-link href="${escapeHtml(data.sourceUrl || "https://www.aeo.org.tr/nobetci-eczaneler")}" target="_blank" rel="noopener noreferrer">${escapeHtml(data.source || "Ankara Eczacı Odası")} ↗</a> · Gitmeden önce telefonla teyit etmeni öneririz.</small>
+        </div>`;
+    }
+
+    async function fetchPharmacyChatResult(filter) {
+        const buildUrl = (district, q) => {
+            const params = new URLSearchParams();
+            if (state.location) {
+                params.set("lat", String(state.location.latitude));
+                params.set("lng", String(state.location.longitude));
+            }
+            if (district) params.set("district", district);
+            if (q) params.set("q", q);
+            return "/api/pharmacies/on-duty" + (params.toString() ? `?${params.toString()}` : "");
+        };
+        let data = await api(buildUrl(filter.district, ""));
+        if (filter.district && !(data.items && data.items.length)) {
+            data = await api(buildUrl("", ""));
+            return { role: "pharmacy", district: "", filter, data };
+        }
+        return { role: "pharmacy", district: filter.district || "", filter, data };
+    }
+
+    async function refreshLatestPharmacyChat() {
+        const index = [...state.chat].map(e => e.role).lastIndexOf("pharmacy");
+        if (index === -1) return;
+        const current = state.chat[index];
+        const filter = current.filter || { district: current.district || "", semt: "" };
+        try {
+            const updated = await fetchPharmacyChatResult(filter);
+            if (state.chat[index] === current) {
+                state.chat[index] = updated;
+                renderChatLog();
+                chatHooks.onPharmacies?.((updated.data?.items || []).slice(0, 5));
+            }
+        } catch {
+            // Keep existing pharmacy entry if refresh fails.
+        }
+    }
 
     function recommendationCard(item, index) {
         const business = item.business;
@@ -691,7 +888,7 @@
         if (entry.role === "user") return `<div class="os-msg os-msg-user"><p>${escapeHtml(entry.text)}</p></div>`;
         if (entry.role === "pending") return `<div class="os-msg os-msg-bot"><p class="os-typing">Yazıyor…</p></div>`;
         if (entry.role === "error") return `<div class="os-msg os-msg-bot os-msg-error" role="alert"><p>${escapeHtml(entry.text)}</p>${entry === state.chat.at(-1) && entry.retry ? '<button type="button" class="outline-button os-small" data-retry-chat>Tekrar dene</button>' : ""}</div>`;
-        if (entry.role === "pharmacy") return `<div class="os-msg os-msg-bot"><p>Nöbet bilgisi günlük değişir. Ankara Eczacı Odasının listesinden ilçeni seçip gitmeden önce eczaneyi ara.</p><a data-aeo-link href="https://www.aeo.org.tr/nobetci-eczaneler" target="_blank" rel="noopener noreferrer">Ankara nöbetçi eczaneler ↗</a></div>`;
+        if (entry.role === "pharmacy") return pharmacyChatEntry(entry);
         const result = entry.result;
         if(result.trip)return trip32(result);
         if (["catalog", "catalog_ai"].includes(result.source)) {
@@ -751,7 +948,8 @@
         </div>`);
         log.querySelectorAll(".foot32").forEach(walking32);
         const last = log.lastElementChild;
-        const hasCards = state.chat.at(-1)?.result?.recommendations?.length;
+        const lastEntry = state.chat.at(-1);
+        const hasCards = Boolean(lastEntry?.result?.recommendations?.length || lastEntry?.role === "pharmacy");
         if (!state.chat.length) log.scrollTop = 0;
         else if (hasCards && last) {
             log.scrollTop = last.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop - 10;
@@ -809,8 +1007,13 @@
             if (disclosure) disclosure.textContent = "Yapay zekâ açıksa mesajın, son konuşmaların ve tercihlerin seçili sağlayıcıya gönderilir.";
         });
         renderChatLog();
-        const previous = lastRecommendations();
-        if (previous.length) hooks.onResults?.(previous);
+        const latestEntry = state.chat.at(-1);
+        if (latestEntry?.role === "pharmacy" && latestEntry.data?.items?.length) {
+            hooks.onPharmacies?.(latestEntry.data.items.slice(0, 5));
+        } else {
+            const previous = lastRecommendations();
+            if (previous.length) hooks.onResults?.(previous);
+        }
         return () => {
             if (chatHooks === hooks) chatHooks = {};
         };
@@ -819,6 +1022,7 @@
     function resetChat() {
         state.chat = [];
         renderChatLog();
+        chatHooks.onPharmacies?.([]);
         chatHooks.onResults?.([]);
         document.getElementById("os-chat-input")?.focus();
     }
@@ -826,11 +1030,26 @@
     async function sendChat(message) {
         message = message.trim();
         if (!message || state.chat.some(entry => entry.role === "pending")) return;
-        const q = message.toLocaleLowerCase("tr-TR");
-        if (/eczane/.test(q) && /n[öo]bet|gece|7\/24|24 saat/.test(q)) {
-            state.chat.push({role:"user", text:message},{role:"pharmacy"});
+        if (isOnDutyPharmacyQuery(message)) {
+            const filter = extractPharmacyFilter(message);
+            const pending = { role: "pending" };
+            state.chat.push({ role: "user", text: message }, pending);
             renderChatLog();
-            chatHooks.onResults?.([]);
+            let entry;
+            try {
+                entry = await fetchPharmacyChatResult(filter);
+            } catch (error) {
+                entry = {
+                    role: "pharmacy",
+                    filter,
+                    error: error?.message || "Nöbetçi eczane listesi şu anda alınamadı. Resmi listeden kontrol edebilirsin."
+                };
+            }
+            if (!state.chat.includes(pending)) return;
+            state.chat = state.chat.filter(item => item !== pending);
+            state.chat.push(entry);
+            renderChatLog();
+            chatHooks.onPharmacies?.((entry.data?.items || []).slice(0, 5));
             return;
         }
         const history = chatHistoryPayload();
@@ -2187,8 +2406,15 @@
         if ("suggest" in data) return sendChat(data.suggest);
         if ("newChat" in data) return resetChat();
         if ("recFocus" in data) return chatHooks.onFocus?.(Number(data.recFocus));
+        if ("pharmacyChatFocus" in data) return chatHooks.onFocusPharmacy?.(Number(data.pharmacyChatFocus));
+        if ("retryPharmacy" in data) {
+            refreshLatestPharmacyChat();
+            return;
+        }
         if ("shareLocation" in data) {
-            requestLocation().catch(error => toast(error.message, "error"));
+            requestLocation()
+                .then(() => refreshLatestPharmacyChat())
+                .catch(error => toast(error.message, "error"));
             return;
         }
         if ("openQrMenu" in data) {

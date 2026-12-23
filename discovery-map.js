@@ -192,7 +192,7 @@
             clearMarkers();
             if (!map || !window.maplibregl) return;
             const handlers = lastHandlers || {};
-            const shouldCluster = map.getZoom() < CLUSTER_MAX_ZOOM;
+            const shouldCluster = !handlers.disableClustering && map.getZoom() < CLUSTER_MAX_ZOOM;
             if (!shouldCluster) {
                 for (const business of allItems) createBusinessMarker(business, handlers);
                 return;
