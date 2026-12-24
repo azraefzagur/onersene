@@ -565,7 +565,7 @@
                         <form id="discovery-search" class="catalog-search" role="search">
                             <label class="os-visually-hidden" for="discovery-query">Mekân ara</label>
                             <div class="discovery-search-row">
-                                <input id="discovery-query" name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="İsim, kategori veya semt ara" autocomplete="off">
+                                <input id="discovery-query" name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="İsim, kategori veya semt ara" autocomplete="off" aria-keyshortcuts="/">
                                 <button class="primary-button" type="submit" aria-label="Ara">${icon("search")}</button>
                             </div>
                         </form>
@@ -1588,6 +1588,24 @@
     };
 
     document.addEventListener("keydown", event => {
+        if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            const active = document.activeElement;
+            const editable = active && (
+                active.tagName === "INPUT" ||
+                active.tagName === "TEXTAREA" ||
+                active.tagName === "SELECT" ||
+                active.isContentEditable
+            );
+            if (!editable) {
+                const target = document.getElementById("discovery-query") || document.getElementById("os-chat-input");
+                if (target) {
+                    event.preventDefault();
+                    target.focus();
+                    if (target.tagName === "INPUT" && typeof target.select === "function") target.select();
+                    return;
+                }
+            }
+        }
         if (event.key === "Escape" && document.querySelector('[data-place-menu][aria-expanded="true"]')) {
             event.preventDefault();
             closePlaceMenu(true);
