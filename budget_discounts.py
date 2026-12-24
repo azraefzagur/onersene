@@ -1,6 +1,10 @@
 """Campaign discount parsing, eligibility filtering, and budget calculations."""
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import re
+from zoneinfo import ZoneInfo
+
+_ISTANBUL_TZ = ZoneInfo("Europe/Istanbul")
 
 _ZERO = Decimal("0")
 _HUNDRED = Decimal("100")
@@ -93,3 +97,61 @@ def parse_discount(discount_text, title=""):
     if parsed is not None:
         return parsed
     return _parse_single_text(title)
+
+
+def istanbul_today(now=None):
+    """Return current calendar date in Europe/Istanbul timezone."""
+    if isinstance(now, date) and not isinstance(now, datetime):
+        return now
+    if isinstance(now, datetime):
+        if now.tzinfo is None:
+            return now.replace(tzinfo=_ISTANBUL_TZ).date()
+        return now.astimezone(_ISTANBUL_TZ).date()
+    return datetime.now(_ISTANBUL_TZ).date()
+
+
+def _parse_iso_date(value):
+    if not value:
+        return None
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return value
+    if isinstance(value, str):
+        raw = value.strip()[:10]
+        try:
+            return date.fromisoformat(raw)
+        except ValueError:
+            return None
+    return None
+
+
+def is_campaign_eligible(campaign, today=None):
+    """Return True if a campaign is active, in-date, not sold-out/removed, and monetary."""
+    if not isinstance(campaign, dict):
+        return False
+    if campaign.get("isActive") is False:
+        return False
+    if campaign.get("soldOut") is True:
+        return False
+    if campaign.get("removedAt"):
+        return False
+    day = today if isinstance(today, date) else istanbul_today(today)
+    starts = _parse_iso_date(campaign.get("startsOn"))
+    if campaign.get("startsOn") and (starts is None or starts > day):
+        return False
+    ends = _parse_iso_date(campaign.get("endsOn"))
+    if campaign.get("endsOn") and (ends is None or ends < day):
+        return False
+    return parse_discount(campaign.get("discountText"), campaign.get("title", "")) is not None
+
+
+def eligible_campaigns(campaigns, today=None):
+    """Return list of (campaign, parsed_discount) tuples eligible on ``today``."""
+    day = today if isinstance(today, date) else istanbul_today(today)
+    result = []
+    for campaign in campaigns or ():
+        if not is_campaign_eligible(campaign, today=day):
+            continue
+        parsed = parse_discount(campaign.get("discountText"), campaign.get("title", ""))
+        if parsed is not None:
+            result.append((campaign, parsed))
+    return result
