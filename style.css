@@ -9486,3 +9486,53 @@ h1, h2, h3,
 }
 
 .discovery-categories a.discovery-category { text-decoration: none; }
+
+/* ==================== Surprise Me Picker ==================== */
+.catalog-surprise-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    border-color: #fed7aa;
+    background: #fff5ed;
+    color: #c2410c;
+    font-weight: 600;
+    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.catalog-surprise-btn:hover {
+    background: #ffedd5;
+    border-color: #ea580c;
+    color: #9a3412;
+}
+
+.discovery-card.is-surprised {
+    border-color: #ea580c;
+    box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.22), 0 12px 28px rgba(15, 23, 42, 0.08);
+    transform: translateY(-2px);
+}
+
+[data-theme="dark"] .catalog-surprise-btn {
+    background: rgba(234, 88, 12, 0.16);
+    border-color: rgba(251, 146, 60, 0.4);
+    color: #fdba74;
+}
+
+[data-theme="dark"] .catalog-surprise-btn:hover {
+    background: rgba(234, 88, 12, 0.26);
+    border-color: #f97316;
+    color: #ffedd5;
+}
+
+[data-theme="dark"] .discovery-card.is-surprised {
+    border-color: #f97316;
+    box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.28), 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .catalog-surprise-btn,
+    .discovery-card.is-surprised {
+        transition: none;
+        transform: none;
+    }
+}
