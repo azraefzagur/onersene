@@ -13,48 +13,142 @@
             "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80",
             "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80",
             "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=80",
-            "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80"
+            "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1529042410759-befb1204b468?auto=format&fit=crop&w=800&q=80"
         ],
         2: [
             "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=800&q=80",
             "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=800&q=80",
             "https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=800&q=80",
-            "https://images.unsplash.com/photo-1445116572660-236099ec97a0?auto=format&fit=crop&w=800&q=80"
+            "https://images.unsplash.com/photo-1445116572660-236099ec97a0?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1442512595331-e89e73853f31?auto=format&fit=crop&w=800&q=80"
         ],
         7: [
             "https://images.unsplash.com/photo-1604719312566-8912e9227c6a?auto=format&fit=crop&w=800&q=80",
             "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80",
-            "https://images.unsplash.com/photo-1578916171728-46686eac8d58?auto=format&fit=crop&w=800&q=80"
+            "https://images.unsplash.com/photo-1578916171728-46686eac8d58?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1534723452862-4c874018d66d?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1583258292688-d0213dc5a3a8?auto=format&fit=crop&w=800&q=80"
         ],
         8: [
             "https://images.unsplash.com/photo-1587854692152-cbe660dbde88?auto=format&fit=crop&w=800&q=80",
             "https://images.unsplash.com/photo-1586015555751-63bb77f4322a?auto=format&fit=crop&w=800&q=80",
-            "https://images.unsplash.com/photo-1631549916768-4119b2e5f926?auto=format&fit=crop&w=800&q=80"
+            "https://images.unsplash.com/photo-1631549916768-4119b2e5f926?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1576602976047-174e57a47881?auto=format&fit=crop&w=800&q=80"
         ],
         9: [
             "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=80",
             "https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=800&q=80",
-            "https://images.unsplash.com/photo-1517433670267-08bbd4be890f?auto=format&fit=crop&w=800&q=80"
+            "https://images.unsplash.com/photo-1517433670267-08bbd4be890f?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1558961363-fa8fdf82db35?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1586444248902-2f64eddc13df?auto=format&fit=crop&w=800&q=80"
         ],
         10: [
             "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=800&q=80",
             "https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?auto=format&fit=crop&w=800&q=80",
-            "https://images.unsplash.com/photo-1456735190827-d1262f71b8a3?auto=format&fit=crop&w=800&q=80"
+            "https://images.unsplash.com/photo-1456735190827-d1262f71b8a3?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1583485088034-697b5bc54ccd?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1519682337058-a94d519337bc?auto=format&fit=crop&w=800&q=80"
         ],
         11: [
             "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=800&q=80",
             "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=800&q=80",
-            "https://images.unsplash.com/photo-1540497077202-7c8a3999166f?auto=format&fit=crop&w=800&q=80"
+            "https://images.unsplash.com/photo-1540497077202-7c8a3999166f?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1571902943202-507ec2618e8f?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1518611012118-696072aa579a?auto=format&fit=crop&w=800&q=80"
         ]
     };
 
+    const SUBTYPE_PHOTOS = [
+        [/burger/i, "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80"],
+        [/pilates|reformer/i, "https://images.unsplash.com/photo-1518611012118-696072aa579a?auto=format&fit=crop&w=800&q=80"],
+        [/chocolab|çikolata|tatlı|pasta/i, "https://images.unsplash.com/photo-1551024601-bec78aea704b?auto=format&fit=crop&w=800&q=80"],
+        [/kebap|pide|döner|aspava/i, "https://images.unsplash.com/photo-1529042410759-befb1204b468?auto=format&fit=crop&w=800&q=80"],
+        [/simit|ekmek|fırın/i, "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=80"]
+    ];
+
+    const BRAND_COVERS = [
+        { keys: ["şok", "sok market"], title: "ŞOK", bg1: "#FFD600", bg2: "#F5B800", accent: "#E30613", fg: "#1A1A1A", pillBg: "#E30613", pillFg: "#FFFFFF" },
+        { keys: ["bim ", "bim·", "bim-", "bim–"], exact: "bim", title: "BİM", bg1: "#003B8E", bg2: "#002259", accent: "#E30613", fg: "#FFFFFF", pillBg: "#E30613", pillFg: "#FFFFFF" },
+        { keys: ["a101"], title: "A101", bg1: "#00B5E2", bg2: "#008BB8", accent: "#FFFFFF", fg: "#FFFFFF", pillBg: "#005F80", pillFg: "#FFFFFF" },
+        { keys: ["migros jet"], title: "MİGROS JET", bg1: "#FF6B00", bg2: "#E05200", accent: "#FFF4E6", fg: "#FFFFFF", pillBg: "#1F2937", pillFg: "#FFFFFF" },
+        { keys: ["migros"], title: "MİGROS", bg1: "#FF6B00", bg2: "#E05200", accent: "#FFF4E6", fg: "#FFFFFF", pillBg: "#1F2937", pillFg: "#FFFFFF" },
+        { keys: ["carrefour"], title: "CarrefourSA", bg1: "#004E9E", bg2: "#00316B", accent: "#E30613", fg: "#FFFFFF", pillBg: "#E30613", pillFg: "#FFFFFF" },
+        { keys: ["çağdaş"], title: "ÇAĞDAŞ", bg1: "#C8102E", bg2: "#8F0A20", accent: "#FACC15", fg: "#FFFFFF", pillBg: "#FACC15", pillFg: "#1A1A1A" },
+        { keys: ["starbucks"], title: "STARBUCKS", bg1: "#00704A", bg2: "#004930", accent: "#D4E9E2", fg: "#FFFFFF", pillBg: "#1E3932", pillFg: "#D4E9E2" },
+        { keys: ["kahve dünyası"], title: "KAHVE DÜNYASI", bg1: "#4E2A1E", bg2: "#2C160F", accent: "#D4AF37", fg: "#FFF8F0", pillBg: "#D4AF37", pillFg: "#1F130D" },
+        { keys: ["arabica"], title: "ARABICA", bg1: "#2B1D19", bg2: "#160E0C", accent: "#D97706", fg: "#FAF5F0", pillBg: "#D97706", pillFg: "#FFFFFF" },
+        { keys: ["coffee de madrid"], title: "COFFEE DE MADRID", bg1: "#1E293B", bg2: "#0F172A", accent: "#F59E0B", fg: "#F8FAFC", pillBg: "#F59E0B", pillFg: "#0F172A" },
+        { keys: ["kocatepe"], title: "KOCATEPE 1919", bg1: "#4A2511", bg2: "#2B1408", accent: "#EAB308", fg: "#FEFCE8", pillBg: "#EAB308", pillFg: "#2B1408" },
+        { keys: ["divan"], title: "DİVAN", bg1: "#1B2A4A", bg2: "#0F1A30", accent: "#D4AF37", fg: "#F8FAFC", pillBg: "#D4AF37", pillFg: "#0F1A30" },
+        { keys: ["maydanoz", "maydonoz"], title: "MAYDONOZ DÖNER", bg1: "#15803D", bg2: "#14532D", accent: "#FACC15", fg: "#FFFFFF", pillBg: "#FACC15", pillFg: "#14532D" },
+        { keys: ["kebo"], title: "KEBO", bg1: "#B91C1C", bg2: "#7F1D1D", accent: "#FBBF24", fg: "#FFFFFF", pillBg: "#FBBF24", pillFg: "#450A0A" },
+        { keys: ["aspava"], title: "ASPAVA", bg1: "#991B1B", bg2: "#5C0E0E", accent: "#F59E0B", fg: "#FFFBEB", pillBg: "#F59E0B", pillFg: "#450A0A" }
+    ];
+
+    function matchBrandCover(name) {
+        const lower = String(name || "").toLocaleLowerCase("tr-TR").trim();
+        if (!lower) return null;
+        for (const brand of BRAND_COVERS) {
+            if (brand.exact && lower === brand.exact) return brand;
+            if (brand.keys.some(key => lower.includes(key))) return brand;
+        }
+        return null;
+    }
+
+    const brandCoverCache = new Map();
+
+    function svgEscape(text) {
+        return String(text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function buildBrandCover(brand, business) {
+        const rawName = String(business?.name || brand.title);
+        const parts = rawName.split(/[·–-]/).map(s => s.trim()).filter(Boolean);
+        const branch = parts.length > 1 ? parts[parts.length - 1] : shortNeighborhood(business?.address || "");
+        const cat = business?.categoryName || "";
+        const cacheKey = `${brand.title}|${branch}|${cat}`;
+        if (brandCoverCache.has(cacheKey)) return brandCoverCache.get(cacheKey);
+        const fontSize = brand.title.length > 13 ? 46 : brand.title.length > 9 ? 58 : 76;
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+            <defs>
+                <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="${brand.bg1}"/>
+                    <stop offset="100%" stop-color="${brand.bg2}"/>
+                </linearGradient>
+            </defs>
+            <rect width="800" height="450" fill="url(#g)"/>
+            <circle cx="690" cy="70" r="170" fill="${brand.accent}" fill-opacity="0.14"/>
+            <circle cx="95" cy="395" r="140" fill="${brand.accent}" fill-opacity="0.12"/>
+            <rect x="0" y="434" width="800" height="16" fill="${brand.accent}"/>
+            <text x="400" y="222" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, system-ui, sans-serif" font-weight="800" font-size="${fontSize}" letter-spacing="2" fill="${brand.fg}">${svgEscape(brand.title)}</text>
+            ${branch ? `<text x="400" y="276" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-weight="600" font-size="24" fill="${brand.fg}" fill-opacity="0.86">${svgEscape(branch.slice(0, 36))}</text>` : ""}
+            ${cat ? `<rect x="330" y="314" width="140" height="34" rx="17" fill="${brand.pillBg}" fill-opacity="0.92"/><text x="400" y="337" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-weight="700" font-size="15" fill="${brand.pillFg}">${svgEscape(cat)}</text>` : ""}
+        </svg>`;
+        const uri = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg.replace(/\s+/g, " ").trim());
+        brandCoverCache.set(cacheKey, uri);
+        return uri;
+    }
+
     function getBusinessPhoto(business) {
         if (business?.coverPhoto) return business.coverPhoto;
+        const name = String(business?.name || "");
+        const brand = matchBrandCover(name);
+        if (brand) return buildBrandCover(brand, business);
+        for (const [pattern, url] of SUBTYPE_PHOTOS) {
+            if (pattern.test(name)) return url;
+        }
         const pool = CATEGORY_PHOTOS[business?.categoryId] || CATEGORY_PHOTOS[2];
-        // Spread consecutive IDs in the same category across distinct photos
-        const id = Math.abs(Number(business?.id) || 0);
-        const index = ((id * 2654435761) >>> 0) % pool.length;
-        return pool[index];
+        // Spread consecutive IDs and names across distinct photos
+        let hash = Math.abs(Number(business?.id) || 0) * 2654435761;
+        for (let i = 0; i < name.length; i++) {
+            hash = ((hash * 31) + name.charCodeAt(i)) >>> 0;
+        }
+        return pool[hash % pool.length];
     }
 
     function getCampaignPhoto(campaign, business) {
