@@ -8645,6 +8645,96 @@ h1, h2, h3,
 .opts32 button{font:inherit;font-size:13px;color:inherit;cursor:pointer;background:transparent;border:1px solid currentColor;border-radius:20px;padding:7px 11px}
 [data-theme="dark"] .stop32{background:#141f30;color:#f5f7fc}
 
+.trip32-original {
+    color: var(--ui-muted, #64748b);
+    font-weight: 500;
+    font-size: 0.9em;
+    margin-right: 4px;
+    text-decoration: line-through;
+}
+
+.trip32-savings {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #ecfdf3;
+    color: #15803d;
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.3;
+}
+
+.trip32-discount-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #fff5ed;
+    color: #c2410c;
+    border: 1px solid #fed7aa;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.3;
+    vertical-align: middle;
+}
+
+.catalog-budget-summary {
+    display: grid;
+    gap: 6px;
+    margin-top: 8px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: #fff5ed;
+    border: 1px solid #fed7aa;
+    color: #0f172a;
+    font-size: 14px;
+}
+
+.catalog-budget-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.catalog-budget-final {
+    border-top: 1px dashed rgba(194, 65, 12, 0.35);
+    padding-top: 6px;
+    font-weight: 700;
+}
+
+.catalog-budget-remaining {
+    color: #15803d;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+[data-theme="dark"] .trip32-original {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .trip32-savings {
+    background: rgba(21, 128, 61, 0.22);
+    color: #86efac;
+}
+
+[data-theme="dark"] .trip32-discount-badge {
+    background: rgba(234, 88, 12, 0.2);
+    color: #fdba74;
+    border-color: rgba(234, 88, 12, 0.45);
+}
+
+[data-theme="dark"] .catalog-budget-summary {
+    background: rgba(234, 88, 12, 0.12);
+    border-color: rgba(234, 88, 12, 0.35);
+    color: #f8fafc;
+}
+
+[data-theme="dark"] .catalog-budget-remaining {
+    color: #86efac;
+}
+
 
 /* ==================== Ankara Nöbetçi Eczaneler ==================== */
 .pharmacy-page {
