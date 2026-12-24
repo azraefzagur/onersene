@@ -63,13 +63,15 @@ def enrich(result, message, history, gemini, fold):
             break
         turns.insert(0, [turn["message"], turn["reply"]])
     cap = limit_for([t[0] for t in turns] + [message], fold)
-    menu = item["menu"]
+    menu = [p for p in item["menu"] if p.get("isAvailable") is not False]
     if cap is not None:
         menu = [p for p in menu if p["price"] is not None and 0 <= Decimal(str(p["price"])) <= cap]
         item.update(menu=menu, showMenu=True, filtered=True)
         result["intro"] = f'{b["name"]} • {b["address"]}. '
         result["intro"] += (f'{money(cap)} sınırına uyan {len(menu)} ürün var.' if menu
                             else "Bu bütçeye uygun fiyatlı bir ürün bulamadım.")
+    elif len(menu) != len(item["menu"]):
+        item["menu"] = menu
     offers = item["campaigns"][:30]
     rows = menu[:100]
     call = getattr(gemini, "_json", None)
