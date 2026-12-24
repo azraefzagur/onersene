@@ -1025,28 +1025,41 @@
         }
     }
 
+    // Only public catalog data, in memory. Coalesce rapid filter changes.
+    let catalogSnapshot, catalogPending;
+    async function getSnapshot() {
+        if (catalogSnapshot && Date.now() - catalogSnapshot.at < 30000) return catalogSnapshot.data;
+        if (catalogPending) return catalogPending;
+        catalogPending = (async () => {
+            for (let attempt = 0; attempt < 2; attempt++) {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 3500);
+                try {
+                    const response = await fetch("/api/discovery-snapshot", {signal: controller.signal, cache: "no-store"});
+                    if (!response.ok) throw new Error("Katalog yüklenemedi");
+                    const data = await response.json();
+                    if (!Array.isArray(data.businesses) || !Array.isArray(data.categories)) throw new Error("Eksik katalog");
+                    catalogSnapshot = {at: Date.now(), data};
+                    return data;
+                } catch (error) {
+                    if (attempt) throw error;
+                } finally { clearTimeout(timer); }
+            }
+        })();
+        try { return await catalogPending; } finally { catalogPending = null; }
+    }
+
     async function loadCatalog(filters = {}) {
-        const params = new URLSearchParams();
-        if (filters.categoryId) params.set("categoryId", filters.categoryId);
-        if (filters.q) params.set("q", filters.q);
-        const amenityParams = new URLSearchParams();
-        if (filters.categoryId) amenityParams.set("categoryId", filters.categoryId);
-        const [categoriesResponse, businessesResponse, campaigns, amenities, openStatuses] = await Promise.all([
-            fetch("/api/categories", { cache: "no-store" }),
-            fetch("/api/businesses" + (params.size ? "?" + params : ""), { cache: "no-store" }),
-            fetch("/api/campaigns", { cache: "no-store" }).then(response => response.ok ? response.json() : []).catch(() => []),
-            fetch("/api/amenities" + (amenityParams.size ? "?" + amenityParams : ""), { cache: "no-store" }).then(response => response.ok ? response.json() : []).catch(() => []),
-            fetch("/api/businesses/open-status", { cache: "no-store" }).then(response => response.ok ? response.json() : {}).catch(() => ({}))
-        ]);
-        if (!categoriesResponse.ok || !businessesResponse.ok) throw new Error("API yanıtı başarısız");
-        const [categories, businesses] = await Promise.all([categoriesResponse.json(), businessesResponse.json()]);
-        if (!Array.isArray(categories) || !Array.isArray(businesses)) throw new Error("Geçersiz API yanıtı");
+        const data = await getSnapshot();
+        const category = filters.categoryId;
+        const choices = data.businesses.filter(b => !category || String(b.categoryId) === category);
+        const keys = new Set(choices.flatMap(b => b.amenities || []));
+        const fold = text => text.toLowerCase().replace(/ı/g, "i").normalize("NFKD").replace(/\p{M}/gu, "");
+        const term = fold((filters.q || "").trim());
         return {
-            categories,
-            businesses,
-            campaigns: Array.isArray(campaigns) ? campaigns : [],
-            amenities: Array.isArray(amenities) ? amenities : [],
-            openStatuses: openStatuses && typeof openStatuses === "object" ? openStatuses : {}
+            ...data,
+            businesses: choices.filter(b => !term || fold([b.name, b.categoryName, b.address].join(" ")).includes(term)),
+            amenities: category ? data.amenities.filter(a => keys.has(a.key)) : data.amenities
         };
     }
 
@@ -1275,7 +1288,15 @@
             locateOnMap(!focused && !state.recommended.size && !state.onDutyPharmacies.length);
         } catch (error) {
             if (request !== state.request) return;
-            discoveryMap.setMessage("İşletmeler yüklenemedi. Sayfayı yenileyip tekrar deneyin.");
+            discoveryMap.setMessage("İşletmeler yüklenemedi.");
+            const message = document.getElementById("discovery-map-message");
+            if (message) {
+                const retry = document.createElement("button");
+                retry.className = "outline-button";
+                retry.textContent = "Tekrar dene";
+                retry.onclick = () => renderHome(openAdmin);
+                message.append(" ", retry);
+            }
         }
     }
 
@@ -1491,6 +1512,7 @@
     }
 
     function route() {
+        if (!["/", "/categories", "/search"].includes(location.pathname)) catalogSnapshot = null;
         leaveAccount?.();
         leaveAccount = null;
         if (adminWorkspace()) return renderAdminWorkspace();
