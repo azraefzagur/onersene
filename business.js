@@ -568,23 +568,33 @@
 
     // ---------- AI chat ----------
     const tl32 = k => (k/100).toLocaleString("tr-TR",{maximumFractionDigits:2})+" TL";
+    const tlNum = v => Number(v || 0).toLocaleString("tr-TR",{maximumFractionDigits:2})+" TL";
     function trip32(r) {
         const d=r.trip, e=escapeHtml;
-        const stops=d.items.map((s,i)=>`<div class="stop32">
+        const stops=d.items.map((s,i)=>{
+          const hasDisc = !d.compare && s.savings > 0 && s.discountedTotal != null;
+          const priceHtml = s.product
+            ? `<div>${d.compare?"":d.count+" × "}${e(s.product)} ${hasDisc
+                ? `<del class="trip32-original">${tl32(s.originalPrice)}</del> <b>${tl32(s.discountedTotal)}</b> <span class="trip32-discount-badge">${e(s.appliedCampaign?.discountText || "İndirim")}</span>`
+                : `<b>${tl32(s.price*(d.compare?1:d.count))}</b>`}</div>${hasDisc ? `<small class="trip32-savings">-${tl32(s.savings)} tasarruf · ${e(s.appliedCampaign?.title || "Aktif kampanya")}</small>` : ""}`
+            : "";
+          return `<div class="stop32">
           <small>${i+1} · ${e(s.category)}${s.open===false?" · Şu an kapalı":s.open===true?" · Şu an açık":""}${s.distance!=null?" · Sana "+formatDistance(s.distance/1000):""}</small>
           <a data-nav href="/business-detail?id=${s.id}">${e(s.name)} ↗</a>
-          ${s.product?`<div>${d.compare?"":d.count+" × "}${e(s.product)} <b>${tl32(s.price*(d.compare?1:d.count))}</b></div>`:""}
-          <small>${e(s.features.join(" · "))}${s.rating!=null?" ★ "+e(String(s.rating)):""}</small></div>`).join("");
+          ${priceHtml}
+          <small>${e(s.features.join(" · "))}${s.rating!=null?" ★ "+e(String(s.rating)):""}</small></div>`;
+        }).join("");
         const [a,b]=d.items;
         const route=a&&b&&!d.compare?`<div class="foot32" data-points="${a.lng},${a.lat};${b.lng},${b.lat}">
           <span>Kuş uçuşu ${d.straight} m</span>
           <a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&amp;origin=${a.lat},${a.lng}&amp;destination=${b.lat},${b.lng}&amp;travelmode=walking">Yaya rotasını aç ↗</a></div>`:"";
+        const hasTotalDisc = d.savings > 0 && d.originalCost != null;
         return `<div class="os-msg os-msg-bot trip32">
         <small>${d.compare?"KARŞILAŞTIRMA":d.count+" KİŞİ · "+(d.limit==null?"YEMEK VE KAFE":tl32(d.limit)+" BÜTÇE")}</small>
         <p>${e(r.intro)}</p>${stops}${route}
-        ${d.cost!=null?`<div class="sum32">Tahmini toplam <b>${tl32(d.cost)}</b></div>${d.limit!=null?`<small>Kalan bütçe · ${tl32(d.limit-d.cost)}</small>`:""}`:d.minimum!=null&&!a&&d.limit!=null&&d.minimum>d.limit?`<b>En düşük toplam ${tl32(d.minimum)}</b>`:""}
+        ${d.cost!=null?`<div class="sum32">Tahmini toplam ${hasTotalDisc?`<del class="trip32-original">${tl32(d.originalCost)}</del> `:""}<b>${tl32(d.cost)}</b>${hasTotalDisc?` <span class="trip32-savings">-${tl32(d.savings)} tasarruf</span>`:""}</div>${d.limit!=null?`<small>Kalan bütçe · ${tl32(d.remaining!=null?d.remaining:d.limit-d.cost)}</small>`:""}`:d.minimum!=null&&!a&&d.limit!=null&&d.minimum>d.limit?`<b>En düşük toplam ${tl32(d.minimum)}</b>`:""}
         ${a&&!d.compare?'<div class="opts32"><button type="button" data-suggest="Daha ucuz bir plan öner">Daha ucuz</button><button type="button" data-suggest="Kafeyi değiştir">Kafeyi değiştir</button></div>':""}
-        ${a?'<small>Menü fiyatlarıyla hesaplandı. İndirim ve ulaşım hariç. Mesafeler yaklaşık.</small>':""}
+        ${a?`<small>${hasTotalDisc?"Uygun aktif kampanyalar ve güncel menü fiyatlarıyla hesaplandı.":"Menü fiyatlarıyla hesaplandı."} Ulaşım hariç. Mesafeler yaklaşık.</small>`:""}
         <small>${escapeHtml(aiLabel)}${d.items.some(s=>s.sample)?" · Örnek menü":""}</small></div>`;
     }
     const footCache32=new Map();
@@ -898,8 +908,16 @@
         if(result.trip)return trip32(result);
         if (["catalog", "catalog_ai"].includes(result.source)) {
             const item = result.recommendations[0];
+            const bs = result.budgetSummary;
+            const summaryHtml = bs && bs.savingsTL > 0 ? `<div class="catalog-budget-summary">
+                <div class="catalog-budget-row"><span>Liste toplamı</span><del class="trip32-original">${tlNum(bs.originalTL)}</del></div>
+                <div class="catalog-budget-row"><span>${escapeHtml(bs.campaignTitle || "Kampanya")} <span class="trip32-discount-badge">${escapeHtml(bs.discountText || "")}</span></span><span class="trip32-savings">-${tlNum(bs.savingsTL)}</span></div>
+                <div class="catalog-budget-row catalog-budget-final"><span>İndirimli toplam</span><strong>${tlNum(bs.finalTL)}</strong></div>
+                ${bs.remainingTL != null ? `<small class="catalog-budget-remaining">Kalan bütçe · ${tlNum(bs.remainingTL)}</small>` : ""}
+            </div>` : "";
             return `<div class="os-msg os-msg-bot">
                 <p>${escapeHtml(result.intro)}</p>
+                ${summaryHtml}
                 ${item ? recommendationList([item]) + catalogDetails(item) : ""}
                 <small class="os-source">${result.source === "catalog_ai" ? escapeHtml(aiLabel) + " · Önersene kataloğu" : "Önersene kataloğu"}</small></div>`;
         }
