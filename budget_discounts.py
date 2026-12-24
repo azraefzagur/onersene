@@ -155,3 +155,114 @@ def eligible_campaigns(campaigns, today=None):
         if parsed is not None:
             result.append((campaign, parsed))
     return result
+
+
+def _campaign_key(campaign):
+    if campaign.get("id") is not None:
+        return ("id", campaign["id"])
+    return (
+        "meta",
+        campaign.get("businessId"),
+        str(campaign.get("title") or "").strip().casefold(),
+        str(campaign.get("discountText") or "").strip().casefold(),
+    )
+
+
+def format_tl(amount):
+    """Format a Decimal TL amount in Turkish style (e.g. '125,5 TL', '310 TL')."""
+    return _fmt_number(Decimal(str(amount)).quantize(_CENT, rounding=ROUND_HALF_UP)) + " TL"
+
+
+def calculate_savings(subtotal, parsed):
+    """Compute monetary savings clamped to [0, subtotal] and rounded to kurus."""
+    total = Decimal(str(subtotal))
+    if total <= _ZERO or not isinstance(parsed, dict):
+        return _ZERO
+    kind = parsed.get("type")
+    value = parsed.get("value")
+    if value is None:
+        return _ZERO
+    value = Decimal(str(value))
+    if kind == "percent":
+        if not (_ZERO < value <= _HUNDRED):
+            return _ZERO
+        raw = total * value / _HUNDRED
+    elif kind == "fixed":
+        if value <= _ZERO:
+            return _ZERO
+        raw = value
+    else:
+        return _ZERO
+    savings = raw.quantize(_CENT, rounding=ROUND_HALF_UP)
+    if savings < _ZERO:
+        return _ZERO
+    return min(savings, total.quantize(_CENT, rounding=ROUND_HALF_UP))
+
+
+def apply_order_discount(subtotal, campaigns, preferred=None, applied_ids=None, today=None):
+    """Apply at most one best eligible campaign discount to an order subtotal.
+
+    Prevents duplicate or stacked discounts by skipping campaigns whose key or
+    id is already present in ``applied_ids``.
+    """
+    total = Decimal(str(subtotal))
+    if total <= _ZERO:
+        return {
+            "originalTotal": _ZERO,
+            "savings": _ZERO,
+            "finalTotal": _ZERO,
+            "campaign": None,
+            "parsed": None,
+            "appliedKey": None,
+        }
+    total_q = total.quantize(_CENT, rounding=ROUND_HALF_UP)
+    day = today if isinstance(today, date) else istanbul_today(today)
+    used = set(applied_ids or ())
+
+    def _is_used(campaign):
+        cid = campaign.get("id")
+        if cid is not None and cid in used:
+            return True
+        return _campaign_key(campaign) in used
+
+    def _candidate(campaign, parsed):
+        if _is_used(campaign):
+            return None
+        savings = calculate_savings(total_q, parsed)
+        if savings <= _ZERO:
+            return None
+        return (savings, campaign, parsed)
+
+    best = None
+    if isinstance(preferred, dict) and is_campaign_eligible(preferred, today=day):
+        parsed_pref = parse_discount(preferred.get("discountText"), preferred.get("title", ""))
+        if parsed_pref is not None:
+            best = _candidate(preferred, parsed_pref)
+
+    if best is None:
+        for campaign, parsed in eligible_campaigns(campaigns, today=day):
+            cand = _candidate(campaign, parsed)
+            if cand is None:
+                continue
+            if best is None or cand[0] > best[0]:
+                best = cand
+
+    if best is None:
+        return {
+            "originalTotal": total_q,
+            "savings": _ZERO,
+            "finalTotal": total_q,
+            "campaign": None,
+            "parsed": None,
+            "appliedKey": None,
+        }
+
+    savings, campaign, parsed = best
+    return {
+        "originalTotal": total_q,
+        "savings": savings,
+        "finalTotal": (total_q - savings).quantize(_CENT, rounding=ROUND_HALF_UP),
+        "campaign": campaign,
+        "parsed": parsed,
+        "appliedKey": campaign.get("id") if campaign.get("id") is not None else _campaign_key(campaign),
+    }
