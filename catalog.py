@@ -79,6 +79,7 @@ if ANKARA_CATALOG:
             openingHours="Kapanış "+_close, schedule=_market_schedules[_id]))
 
     shared = json.loads((ROOT / "data" / "ankara.json").read_text(encoding="utf-8"))
+    hour_sources = json.loads((ROOT / "data" / "ankara_sources.json").read_text(encoding="utf-8"))["hours"]
     for entry in shared["listings"]:
         listing = dict(entry, categoryName=next(
             c["name"] for c in CATEGORIES if c["id"] == entry["categoryId"]),
@@ -89,6 +90,8 @@ if ANKARA_CATALOG:
                 listing["schedule"] = valid_sched
             else:
                 listing.pop("schedule", None)
+        if str(entry["id"]) in hour_sources:
+            listing["hoursSource"] = hour_sources[str(entry["id"])]
         DEMO_BUSINESSES.append(listing)
 
     # Legacy installs already have these venues in SQLite. Do not duplicate them.

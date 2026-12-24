@@ -3672,6 +3672,1206 @@
           "close": "21:00"
         }
       }
+    },
+    {
+      "id": 860,
+      "categoryId": 1,
+      "name": "Kebo Kızılay",
+      "address": "Konur Sok., 5B, Çankaya, Ankara",
+      "latitude": 39.919076,
+      "longitude": 32.856209,
+      "phone": "0312 417 73 83",
+      "description": "Fast food · Konur Sok., 5B",
+      "amenities": [],
+      "openingHours": "11:00-22:30",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:30"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:30"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:30"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:30"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:30"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:30"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:30"
+        }
+      }
+    },
+    {
+      "id": 861,
+      "categoryId": 1,
+      "name": "Terasta · Tunalı",
+      "address": "Tunalı Hilmi Cad., 88G · Ertuğ Pasajı, 4, Çankaya, Ankara",
+      "latitude": 39.905504,
+      "longitude": 32.860472,
+      "phone": "0530 738 23 06",
+      "description": "Restoran · Tunalı Hilmi Cad., 88G · Ertuğ Pasajı, 4",
+      "amenities": [],
+      "openingHours": "12:00-00:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "12:00",
+          "close": "00:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "12:00",
+          "close": "00:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "12:00",
+          "close": "00:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "12:00",
+          "close": "00:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "12:00",
+          "close": "00:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "12:00",
+          "close": "00:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "12:00",
+          "close": "00:00"
+        }
+      }
+    },
+    {
+      "id": 862,
+      "categoryId": 1,
+      "name": "Maydanoz Döner · Tunalı",
+      "address": "Tunalı Hilmi Cad., 67A, Çankaya, Ankara",
+      "latitude": 39.908505,
+      "longitude": 32.86186,
+      "phone": "0312 263 30 30",
+      "description": "Fast food · Tunalı Hilmi Cad., 67A",
+      "amenities": [],
+      "openingHours": "10:45-02:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "10:45",
+          "close": "02:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "10:45",
+          "close": "02:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "10:45",
+          "close": "02:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "10:45",
+          "close": "02:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "10:45",
+          "close": "02:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "10:45",
+          "close": "02:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "10:45",
+          "close": "02:00"
+        }
+      }
+    },
+    {
+      "id": 863,
+      "categoryId": 1,
+      "name": "Şimşek Aspava",
+      "address": "Kızılay Mah., İzmir 2. Cad., 34H, Çankaya, Ankara",
+      "latitude": 39.921359,
+      "longitude": 32.851094,
+      "phone": "0312 418 28 88",
+      "description": "Restoran · Kızılay Mah., İzmir 2. Cad., 34H",
+      "amenities": [],
+      "openingHours": "11:00-22:30",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:30"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:30"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:30"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:30"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:30"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:30"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:30"
+        }
+      }
+    },
+    {
+      "id": 864,
+      "categoryId": 1,
+      "name": "Şahin Aspava",
+      "address": "Kızılay Mah., İzmir 2. Cad., 43A, Çankaya, Ankara",
+      "latitude": 39.921147,
+      "longitude": 32.851522,
+      "phone": "0312 317 24 46",
+      "description": "Restoran · Kızılay Mah., İzmir 2. Cad., 43A",
+      "amenities": [],
+      "openingHours": "11:00-22:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "22:00"
+        }
+      }
+    },
+    {
+      "id": 865,
+      "categoryId": 1,
+      "name": "Unique Burgers · Bahçelievler",
+      "address": "Bahçelievler Mah., Profesör Muammer Aksoy Cad., 7A, Çankaya, Ankara",
+      "latitude": 39.9312,
+      "longitude": 32.826659,
+      "phone": "0312 494 00 00",
+      "description": "Fast food · Bahçelievler Mah., Profesör Muammer Aksoy Cad., 7A",
+      "amenities": [],
+      "openingHours": "Güne göre değişir",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "11:45",
+          "close": "21:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "11:45",
+          "close": "21:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "11:45",
+          "close": "21:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "11:45",
+          "close": "21:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "12:00",
+          "close": "21:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "11:45",
+          "close": "21:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "11:45",
+          "close": "21:00"
+        }
+      }
+    },
+    {
+      "id": 866,
+      "categoryId": 1,
+      "name": "Tevfik Kış Pide Kebap",
+      "address": "Kızılay Mah., Menekşe 1 Cad., 3B, Çankaya, Ankara",
+      "latitude": 39.92319,
+      "longitude": 32.852966,
+      "phone": "0312 418 42 28",
+      "description": "Restoran · Kızılay Mah., Menekşe 1 Cad., 3B",
+      "amenities": [],
+      "openingHours": "07:00-22:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "22:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "22:00"
+        }
+      }
+    },
+    {
+      "id": 867,
+      "categoryId": 1,
+      "name": "Dilek Mutfağı",
+      "address": "Kızılay, Menekşe-2 Sk. no:16, Çankaya/Ankara, Türkiye",
+      "latitude": 39.921787,
+      "longitude": 32.850689,
+      "phone": "0312 837 83 92",
+      "description": "Restoran · Kızılay, Menekşe-2 Sk. no:16, Çankaya/Ankara, Türkiye",
+      "amenities": [],
+      "openingHours": "07:00-21:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "21:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "21:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "21:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "21:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "21:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "21:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "21:00"
+        }
+      }
+    },
+    {
+      "id": 868,
+      "categoryId": 2,
+      "name": "Kocatepe Coffee 1919 Tunalı",
+      "address": "Çankaya Mah., İran Cad., 5A, Çankaya, Ankara",
+      "latitude": 39.902542,
+      "longitude": 32.860832,
+      "phone": "0536 222 40 14",
+      "description": "Kahve dükkânı · Çankaya Mah., İran Cad., 5A",
+      "amenities": [],
+      "openingHours": "08:00-00:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        }
+      }
+    },
+    {
+      "id": 869,
+      "categoryId": 2,
+      "name": "Coffee de Madrid · Tunalı",
+      "address": "Tunalı Hilmi Cad., 74A, Çankaya, Ankara",
+      "latitude": 39.907287,
+      "longitude": 32.861194,
+      "phone": "",
+      "description": "Kahve dükkânı · Tunalı Hilmi Cad., 74A",
+      "amenities": [],
+      "openingHours": "07:30-23:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "23:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "23:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "23:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "23:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "23:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "23:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "23:00"
+        }
+      }
+    },
+    {
+      "id": 870,
+      "categoryId": 2,
+      "name": "Arabica Coffee House · Bahçeli 7. Cadde",
+      "address": "Yukarı Bahçelievler Mah., Aşkabat Cad., 3B, Çankaya, Ankara",
+      "latitude": 39.924394,
+      "longitude": 32.825863,
+      "phone": "444 23 39",
+      "description": "Kahve dükkânı · Yukarı Bahçelievler Mah., Aşkabat Cad., 3B",
+      "amenities": [],
+      "openingHours": "08:00-00:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        }
+      }
+    },
+    {
+      "id": 871,
+      "categoryId": 2,
+      "name": "Kahve Dünyası · Kızılay",
+      "address": "Atatürk Bul., 96B, Çankaya, Ankara",
+      "latitude": 39.921573,
+      "longitude": 32.853377,
+      "phone": "0312 471 42 77",
+      "description": "Kafe · Atatürk Bul., 96B",
+      "amenities": [],
+      "openingHours": "10:00-22:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "22:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "22:00"
+        }
+      }
+    },
+    {
+      "id": 872,
+      "categoryId": 2,
+      "name": "Coffee P22 Kızılay",
+      "address": "Meşrutiyet Cad., 25, Çankaya, Ankara",
+      "latitude": 39.918488,
+      "longitude": 32.858347,
+      "phone": "0501 002 12 22",
+      "description": "Kahve dükkânı · Meşrutiyet Cad., 25",
+      "amenities": [],
+      "openingHours": "08:00-23:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        }
+      }
+    },
+    {
+      "id": 873,
+      "categoryId": 2,
+      "name": "Starbucks · Çankaya Caddesi",
+      "address": "Çankaya Cad., 7, Çankaya, Ankara",
+      "latitude": 39.886183,
+      "longitude": 32.856561,
+      "phone": "0312 514 21 39",
+      "description": "Kahve dükkânı · Çankaya Cad., 7",
+      "amenities": [],
+      "openingHours": "07:30-22:15",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "22:15"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "22:15"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "22:15"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "22:15"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "22:15"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "22:15"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "22:15"
+        }
+      }
+    },
+    {
+      "id": 874,
+      "categoryId": 2,
+      "name": "Pariba Coffee · Bestekâr",
+      "address": "Bestekar Cad., 49B, Çankaya, Ankara",
+      "latitude": 39.907715,
+      "longitude": 32.859848,
+      "phone": "",
+      "description": "Kahve dükkânı · Bestekar Cad., 49B",
+      "amenities": [],
+      "openingHours": "09:00-21:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        }
+      }
+    },
+    {
+      "id": 875,
+      "categoryId": 2,
+      "name": "Chocolabs Tunalı Bestekar",
+      "address": "Bestekar Cad., 72A, Çankaya, Ankara",
+      "latitude": 39.907905,
+      "longitude": 32.859396,
+      "phone": "0312 468 52 92",
+      "description": "Kafe · Bestekar Cad., 72A",
+      "amenities": [],
+      "openingHours": "11:00-00:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "00:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "00:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "00:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "00:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "00:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "00:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "00:00"
+        }
+      }
+    },
+    {
+      "id": 876,
+      "categoryId": 7,
+      "name": "Migros · Aşkabat Caddesi",
+      "address": "Yukarı Bahçelievler Mah., Aşkabat Cad., 25B, Çankaya, Ankara",
+      "latitude": 39.921912,
+      "longitude": 32.826332,
+      "phone": "444 10 44",
+      "description": "Market · Yukarı Bahçelievler Mah., Aşkabat Cad., 25B",
+      "amenities": [],
+      "openingHours": "09:00-22:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        }
+      }
+    },
+    {
+      "id": 877,
+      "categoryId": 7,
+      "name": "Migros Jet · Bahçelievler",
+      "address": "Bahçelievler Mah., Profesör Muammer Aksoy Cad., 73A, Çankaya, Ankara",
+      "latitude": 39.925352,
+      "longitude": 32.828335,
+      "phone": "0850 250 36 80",
+      "description": "Market · Bahçelievler Mah., Profesör Muammer Aksoy Cad., 73A",
+      "amenities": [],
+      "openingHours": "09:00-22:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        }
+      }
+    },
+    {
+      "id": 878,
+      "categoryId": 7,
+      "name": "Migros · Ayrancı Elçi Sokak",
+      "address": "Ayrancı Mah., Elçi Sok., 11B, Çankaya, Ankara",
+      "latitude": 39.90264,
+      "longitude": 32.848269,
+      "phone": "444 10 44",
+      "description": "Market · Ayrancı Mah., Elçi Sok., 11B",
+      "amenities": [],
+      "openingHours": "09:00-22:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        }
+      }
+    },
+    {
+      "id": 879,
+      "categoryId": 7,
+      "name": "CarrefourSA · Tunalı Hilmi",
+      "address": "Barbaros Mah. Tunalı Hilmi Cad. No:67/A-B Çankaya, Ankara",
+      "latitude": 39.908415,
+      "longitude": 32.861833,
+      "phone": "0312 909 39 91",
+      "description": "Market · Barbaros Mah. Tunalı Hilmi Cad. No:67/A-B Çankaya, Ankara",
+      "amenities": [],
+      "openingHours": "08:00-22:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        }
+      }
+    },
+    {
+      "id": 880,
+      "categoryId": 7,
+      "name": "Çağdaş Market · Dr. Mediha Eldem",
+      "address": "Kültür Mah., Doktor Mediha Eldem Sok., 72, Çankaya, Ankara",
+      "latitude": 39.917348,
+      "longitude": 32.860425,
+      "phone": "0312 418 69 23",
+      "description": "Market · Kültür Mah., Doktor Mediha Eldem Sok., 72",
+      "amenities": [],
+      "openingHours": "09:30-22:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "09:30",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "09:30",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "09:30",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "09:30",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "09:30",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:30",
+          "close": "22:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:30",
+          "close": "22:00"
+        }
+      }
+    },
+    {
+      "id": 881,
+      "categoryId": 7,
+      "name": "Ayrancı Market",
+      "address": "İlkadım Mah., Şair Baki Cad., No:9A, Çankaya, Ankara",
+      "latitude": 39.89391,
+      "longitude": 32.846441,
+      "phone": "0312 440 16 03",
+      "description": "Market · İlkadım Mah., Şair Baki Cad., No:9A",
+      "amenities": [],
+      "openingHours": "07:00-00:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "00:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "00:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "00:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "00:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "00:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "00:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "00:00"
+        }
+      }
+    },
+    {
+      "id": 882,
+      "categoryId": 7,
+      "name": "Çağdaş Market · Birlik",
+      "address": "Birlik Mah., 486 Sok., No:2, Çankaya, Ankara",
+      "latitude": 39.879132,
+      "longitude": 32.880585,
+      "phone": "0312 495 85 84",
+      "description": "Market · Birlik Mah., 486 Sok., No:2",
+      "amenities": [],
+      "openingHours": "09:00-22:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        }
+      }
+    },
+    {
+      "id": 883,
+      "categoryId": 7,
+      "name": "A101 · İzmir 2. Cadde",
+      "address": "Kızılay Mah., İzmir 2. Cad., 55C, Çankaya, Ankara",
+      "latitude": 39.920235,
+      "longitude": 32.850693,
+      "phone": "0850 822 99 00",
+      "description": "Market · Kızılay Mah., İzmir 2. Cad., 55C",
+      "amenities": [],
+      "openingHours": "09:00-21:00",
+      "rating": null,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        }
+      }
     }
   ]
 }
