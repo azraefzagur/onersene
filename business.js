@@ -2019,10 +2019,76 @@
         }
     }
 
+    function parseSingleBudgetDiscount(text) {
+        const cleaned = String(text || "").trim();
+        if (!cleaned) return null;
+        const pctPrefix = cleaned.match(/(?<!-)%\s*(\d+(?:[.,]\d{1,2})?)/);
+        const pctSuffix = cleaned.match(/(?<![\d-])(\d+(?:[.,]\d{1,2})?)\s*%/);
+        const pctMatch = pctPrefix || pctSuffix;
+        if (pctMatch) {
+            const pct = Number(pctMatch[1].replace(",", "."));
+            if (Number.isFinite(pct) && pct > 0 && pct <= 100) {
+                return { type: "percent", label: `%${pct.toLocaleString("tr-TR", { maximumFractionDigits: 2 })}` };
+            }
+            return null;
+        }
+        if (/\b\d+\s*\+\s*\d+\b|\b\d+\s*al\s*\d+\s*[oö]de\b|ücretsiz|ucretsiz|bedava|hediye/i.test(cleaned)) {
+            return null;
+        }
+        if (/-\s*(?:₺\s*)?\d/.test(cleaned)) return null;
+        const toNum = (whole, frac) => Number(String(whole).replace(/\./g, "") + (frac ? "." + frac : ""));
+        const fixedDisc = cleaned.match(/(?<![\d.,-])(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?\s*(?:tl|₺|lira)\s*(?:indirim|iskonto)/i);
+        if (fixedDisc) {
+            const val = toNum(fixedDisc[1], fixedDisc[2]);
+            if (Number.isFinite(val) && val > 0) {
+                return { type: "fixed", label: `${val.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} TL` };
+            }
+            return null;
+        }
+        const fixedSimple = cleaned.match(/(?:₺\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?|(?<![\d.,-])(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?\s*(?:tl|₺|lira))(?!(?:\s*(?:üzeri|uzeri|üstü|ustu|altı|alti|ve\s+üzeri|ve\s+uzeri)))/i);
+        if (fixedSimple) {
+            const val = fixedSimple[1] !== undefined
+                ? toNum(fixedSimple[1], fixedSimple[2])
+                : toNum(fixedSimple[3], fixedSimple[4]);
+            if (Number.isFinite(val) && val > 0) {
+                return { type: "fixed", label: `${val.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} TL` };
+            }
+        }
+        return null;
+    }
+
+    function describeBudgetDiscount(discountText, title = "") {
+        const parsed = parseSingleBudgetDiscount(discountText) || parseSingleBudgetDiscount(title);
+        if (parsed) {
+            return {
+                eligible: true,
+                kind: "eligible",
+                label: parsed.label,
+                message: `Yapay zekâ bütçe hesabında geçerli: ${parsed.label} indirim`
+            };
+        }
+        const hasText = Boolean(String(discountText || "").trim() || String(title || "").trim());
+        if (hasText && String(discountText || "").trim()) {
+            return {
+                eligible: false,
+                kind: "info",
+                label: "",
+                message: "Bilgilendirme kampanyası · Tutar indirimi olarak uygulanmaz"
+            };
+        }
+        return {
+            eligible: false,
+            kind: "muted",
+            label: "",
+            message: "Örn. %20 veya 50 TL yazarsan yapay zekâ bütçe hesabına dahil edilir."
+        };
+    }
+
     function campaignForm(campaign) {
         revokePendingCampaignImage();
         const c = campaign || { title: "", discountText: "", description: "", startsOn: today(), endsOn: "", isActive: true, imageUrl: null };
         const hasImage = Boolean(c.imageUrl);
+        const discPreview = describeBudgetDiscount(c.discountText, c.title);
         return `<form data-business-form="campaign" class="os-form" ${campaign ? `data-id="${campaign.id}"` : ""} data-existing-image="${escapeHtml(c.imageUrl || "")}">
             <div class="os-section-head">
                 <h2>${campaign ? "Kampanyayı düzenle" : "Yeni kampanya"}</h2>
@@ -2047,6 +2113,7 @@
                         <label>Başlık<input name="title" value="${escapeHtml(c.title)}" required maxlength="80" placeholder="Örn. Filtre kahvede %20 indirim"></label>
                         <label>İndirim etiketi<input name="discountText" value="${escapeHtml(c.discountText)}" maxlength="30" placeholder="%20, 1+1, 250 TL"></label>
                     </div>
+                    <p class="os-discount-preview is-${discPreview.kind}" data-campaign-discount-preview>${escapeHtml(discPreview.message)}</p>
                     <label>Açıklama<textarea name="description" maxlength="500" rows="2" placeholder="Koşullar, saatler…">${escapeHtml(c.description)}</textarea></label>
                     <div class="os-grid-2">
                         <label>Başlangıç<input type="date" name="startsOn" value="${escapeHtml(c.startsOn)}" required></label>
@@ -2127,6 +2194,7 @@
                                     </div>
                                     <div class="os-campaign-manage-meta">
                                         ${c.discountText ? `<span class="os-discount os-small">${escapeHtml(c.discountText)}</span>` : ""}
+                                        ${describeBudgetDiscount(c.discountText, c.title).eligible ? `<span class="os-discount-ai-tag">AI bütçe uyumlu</span>` : ""}
                                         <small>${icon("clock", { size: 13 })} ${formatDate(c.startsOn)} – ${c.endsOn ? formatDate(c.endsOn) : "süresiz"}</small>
                                     </div>
                                     ${c.description ? `<p class="os-campaign-manage-desc">${escapeHtml(c.description)}</p>` : ""}
@@ -2394,6 +2462,18 @@
             toast(error.message, "error");
         }
     }
+
+    document.addEventListener("input", event => {
+        const input = event.target;
+        if (!input || (input.name !== "discountText" && input.name !== "title")) return;
+        const form = input.closest('form[data-business-form="campaign"]');
+        if (!form) return;
+        const preview = form.querySelector("[data-campaign-discount-preview]");
+        if (!preview) return;
+        const info = describeBudgetDiscount(form.elements.discountText?.value || "", form.elements.title?.value || "");
+        preview.textContent = info.message;
+        preview.className = `os-discount-preview is-${info.kind}`;
+    });
 
     document.addEventListener("submit", async event => {
         const form = event.target;
