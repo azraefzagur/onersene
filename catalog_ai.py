@@ -1,6 +1,7 @@
 """Ground named-place replies in the current public catalog."""
 import re
 from decimal import Decimal
+import budget_discounts
 
 LEADS = {
     "birlikte": "Birlikte gidecekseniz şu siparişi düşünebilirsiniz",
@@ -63,9 +64,23 @@ def enrich(result, message, history, gemini, fold):
             break
         turns.insert(0, [turn["message"], turn["reply"]])
     cap = limit_for([t[0] for t in turns] + [message], fold)
+    offers_all = item.get("campaigns") or []
     menu = [p for p in item["menu"] if p.get("isAvailable") is not False]
     if cap is not None:
-        menu = [p for p in menu if p["price"] is not None and 0 <= Decimal(str(p["price"])) <= cap]
+        affordable = []
+        for p in menu:
+            if p["price"] is None:
+                continue
+            price_dec = Decimal(str(p["price"]))
+            if price_dec < 0:
+                continue
+            if price_dec <= cap:
+                affordable.append(p)
+            else:
+                disc = budget_discounts.apply_order_discount(price_dec, offers_all)
+                if disc["finalTotal"] <= cap:
+                    affordable.append(p)
+        menu = affordable
         item.update(menu=menu, showMenu=True, filtered=True)
         result["intro"] = f'{b["name"]} • {b["address"]}. '
         result["intro"] += (f'{money(cap)} sınırına uyan {len(menu)} ürün var.' if menu
@@ -101,17 +116,40 @@ def enrich(result, message, history, gemini, fold):
     if strict and (not isinstance(plan.get("reply"),str) or not plan["reply"].strip()):
         return result
     lines = [plan["reply"].strip()[:700] if strict else result["intro"]]
+    applied_campaign = None
     if focus == "order":
         if not order or any(rows[i-1]["price"] is None for i in order):
             return result
         total = sum(Decimal(str(rows[i-1]["price"])) for i in order)
-        if cap is not None and total > cap:
+        preferred = offers[offer-1] if offer else None
+        discount = budget_discounts.apply_order_discount(total, offers_all, preferred=preferred)
+        final_total = discount["finalTotal"]
+        if cap is not None and final_total > cap:
             return result
         parts = [f'{order.count(i)} × {rows[i-1]["name"]}' for i in dict.fromkeys(order)]
         lines.append(LEADS[tone] + " — " + ", ".join(parts) + ".")
-        lines.append(f"İndirimsiz toplam {money(total)}.")
-        if cap is not None:
-            lines.append(f"Bütçenden {money(cap-total)} kalır.")
+        if discount["savings"] > 0:
+            applied_campaign = discount["campaign"]
+            lines.append(
+                f'Liste toplamı {money(discount["originalTotal"])}, '
+                f'"{applied_campaign["title"]}" ({discount["parsed"]["label"]}) kampanyasıyla '
+                f'{money(discount["savings"])} indirim, indirimli toplam {money(final_total)}.'
+            )
+            if cap is not None:
+                lines.append(f"Bütçenden {money(cap - final_total)} kalır.")
+            item["showOffers"] = True
+            result["budgetSummary"] = {
+                "originalTL": float(discount["originalTotal"]),
+                "savingsTL": float(discount["savings"]),
+                "finalTL": float(final_total),
+                "remainingTL": float(cap - final_total) if cap is not None else None,
+                "campaignTitle": applied_campaign["title"],
+                "discountText": applied_campaign.get("discountText") or discount["parsed"]["label"],
+            }
+        else:
+            lines.append(f"İndirimsiz toplam {money(total)}.")
+            if cap is not None:
+                lines.append(f"Bütçenden {money(cap-total)} kalır.")
         item["showMenu"] = True
     elif focus == "missing":
         lines.append("İstediğin ayrıntıyı mevcut kayıtlardan doğrulayamadım.")
@@ -127,6 +165,15 @@ def enrich(result, message, history, gemini, fold):
         item["showOffers"] = True
         if offer:
             c = offers[offer-1]
-            lines.append(f'Ayrıca şu kampanyaya bakabilirsin — {c["title"]} {c.get("discountText") or ""}.')
+            is_applied = applied_campaign is not None and (
+                (c.get("id") is not None and c.get("id") == applied_campaign.get("id"))
+                or (
+                    c.get("id") is None
+                    and c.get("title") == applied_campaign.get("title")
+                    and c.get("discountText") == applied_campaign.get("discountText")
+                )
+            )
+            if not is_applied:
+                lines.append(f'Ayrıca şu kampanyaya bakabilirsin — {c["title"]} {c.get("discountText") or ""}.')
     result.update(source="catalog_ai", intro=" ".join(lines))
     return result
