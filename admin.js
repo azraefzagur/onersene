@@ -39,6 +39,34 @@
         return `${(value / (1024 * 1024)).toFixed(2).replace(".", ",")} MB`;
     }
 
+    function csvCell(value) {
+        let text = String(value ?? "");
+        if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
+        return `"${text.replace(/"/g, '""')}"`;
+    }
+
+    function exportActionsCsv(items) {
+        const header = ["Tarih", "Yönetici", "İşlem", "Hedef Türü", "Hedef ID", "Gerekçe"];
+        const rows = (items || []).map(a => [
+            (a.createdAt || "").slice(0, 19).replace("T", " "),
+            a.adminEmail || "",
+            a.action || "",
+            a.targetType || "",
+            a.targetId ?? "",
+            a.reason || ""
+        ]);
+        const csv = "\uFEFF" + [header, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "onersene-islem-kaydi.csv";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
     function roleLabel(role) {
         return { admin: "Yönetici", business: "İşletme", user: "Kullanıcı" }[role] || role;
     }
@@ -234,7 +262,11 @@
                     </div></li>`).join("")}</ul></div>`
                     : emptyState("hourglass", searchQuery ? "Sonuç bulunamadı" : "Onay bekleyen başvuru yok", searchQuery ? "Farklı bir arama kelimesi deneyin." : "Yeni işletme doğrulama başvuruları burada listelenir.");
             } else if (activeTab === "actions") {
-                view.innerHTML = items.length ? `<div class="admin-panel-card"><ul class="admin-list">${items.map(a => `<li class="admin-list-item">
+                const toolbar = `<div class="admin-actions-toolbar">
+                    <span class="os-muted">${items.length} işlem kaydı</span>
+                    <button type="button" class="outline-button os-small" data-admin-export-csv ${items.length ? "" : "disabled"}>CSV İndir</button>
+                </div>`;
+                view.innerHTML = toolbar + (items.length ? `<div class="admin-panel-card"><ul class="admin-list">${items.map(a => `<li class="admin-list-item">
                     <div class="admin-item-main">
                         <div class="admin-item-title-row">
                             <strong>${escapeHtml(a.action)}</strong>
@@ -244,7 +276,7 @@
                         ${a.reason ? `<p class="admin-item-note">${escapeHtml(a.reason)}</p>` : ""}
                     </div>
                     <small class="admin-item-time">${escapeHtml(a.createdAt.slice(0, 19).replace("T", " "))}</small></li>`).join("")}</ul></div>`
-                    : emptyState("clock", searchQuery || actionTypeFilter !== "all" ? "Filtreyle eşleşen kayıt yok" : "Henüz işlem kaydı yok", searchQuery || actionTypeFilter !== "all" ? "Arama terimini veya hedef türü filtresini değiştirin." : "Yönetici işlemleri burada kronolojik olarak tutulur.");
+                    : emptyState("clock", searchQuery || actionTypeFilter !== "all" ? "Filtreyle eşleşen kayıt yok" : "Henüz işlem kaydı yok", searchQuery || actionTypeFilter !== "all" ? "Arama terimini veya hedef türü filtresini değiştirin." : "Yönetici işlemleri burada kronolojik olarak tutulur."));
             } else if (activeTab === "businesses") {
                 view.innerHTML = items.length ? `<div class="admin-panel-card"><ul class="admin-list">${items.map(b => `<li class="admin-list-item">
                     <div class="admin-item-main">
@@ -421,6 +453,11 @@
                 actionTypeFilter = "all";
                 actionFilter.value = "all";
                 return loadTab();
+            }
+            if (event.target.closest("[data-admin-export-csv]")) {
+                const filtered = filterItems(cachedItems);
+                if (filtered.length) exportActionsCsv(filtered);
+                return;
             }
             const backupBtn = event.target.closest("[data-admin-backup]");
             if (backupBtn) {
