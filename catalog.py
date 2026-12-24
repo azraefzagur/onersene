@@ -44,11 +44,23 @@ ANKARA_CAMPAIGNS = []
 GMK_REMOVED = {b["id"] for b in DEMO["businesses"] if b["categoryId"]==2} if ANKARA_CATALOG else set()
 LOCAL_REPLACED = set()
 if ANKARA_CATALOG:
+    import hours
     LOCAL_REPLACED = {b["id"] for b in DEMO["businesses"] if b["categoryId"] in (1,2)}
     DEMO_BUSINESSES = [b for b in DEMO_BUSINESSES if b["id"] not in LOCAL_REPLACED]
     # Ankara marketleri 29
     LOCAL_REPLACED.update(b["id"] for b in DEMO["businesses"] if b["categoryId"] in (7, 8, 9, 10, 11))
     DEMO_BUSINESSES = [b for b in DEMO_BUSINESSES if b["categoryId"] not in (7, 8, 9, 10, 11)]
+    _market_schedules = {
+        951: hours.uniform_schedule("09:00", "21:00"),
+        952: hours.uniform_schedule("09:00", "21:00"),
+        953: hours.uniform_schedule("09:00", "21:00"),
+        954: hours.weekly_schedule(("07:30", "23:00"), sat=("07:30", "23:00"), sun=("08:30", "23:00")),
+        955: hours.uniform_schedule("08:30", "22:00"),
+        956: hours.weekly_schedule(("08:00", "19:00"), sat=("08:00", "18:00"), sun=("09:00", "18:00")),
+        957: hours.uniform_schedule("08:30", "21:00"),
+        958: hours.uniform_schedule("08:30", "22:00"),
+        959: hours.uniform_schedule("09:00", "21:00"),
+    }
     for _id, _name, _street, _lat, _lng, _phone, _close, _delivery in [
         (951, "ŞOK Market · GMK", "Gazi Mustafa Kemal Blv. No:63/B", 39.927742, 32.846512, "0850 808 0000", "21:00", True),
         (952, "BİM · Şehit Gönenç", "Şehit Gönenç Cd. No:20/A", 39.9232706, 32.8438399, "0850 254 4444", "21:00", False),
@@ -63,17 +75,24 @@ if ANKARA_CATALOG:
         DEMO_BUSINESSES.append(dict(id=_id,name=_name,categoryId=7,categoryName="Market",
             address=("Maltepe, " if _id<955 else "Kızılay, ")+_street+", Çankaya, Ankara", phone=_phone,
             latitude=_lat,longitude=_lng, rating=None, amenities=["delivery"] if _delivery else [],
-            description=_street+" · Kapanış "+_close+(" · Tuvalet kâğıdı" if _id in (955,957,958) else ""), openingHours="Kapanış "+_close))
+            description=_street+" · Kapanış "+_close+(" · Tuvalet kâğıdı" if _id in (955,957,958) else ""),
+            openingHours="Kapanış "+_close, schedule=_market_schedules[_id]))
 
     shared = json.loads((ROOT / "data" / "ankara.json").read_text(encoding="utf-8"))
     for entry in shared["listings"]:
-        DEMO_BUSINESSES.append(dict(entry, categoryName=next(
+        listing = dict(entry, categoryName=next(
             c["name"] for c in CATEGORIES if c["id"] == entry["categoryId"]),
-            verified=False, phone=entry.get("phone", ""), coverPhoto=None))
+            verified=False, phone=entry.get("phone", ""), coverPhoto=None)
+        if "schedule" in entry:
+            valid_sched = hours.validate_schedule(entry["schedule"])
+            if valid_sched:
+                listing["schedule"] = valid_sched
+            else:
+                listing.pop("schedule", None)
+        DEMO_BUSINESSES.append(listing)
 
     # Legacy installs already have these venues in SQLite. Do not duplicate them.
     if not LEGACY_ANKARA:
-        import hours
         import re
         categories = {row["id"]: row["name"] for row in CATEGORIES}
         existing_ids = {row["id"] for row in DEMO_BUSINESSES}
@@ -83,9 +102,13 @@ if ANKARA_CATALOG:
             existing_ids.add(entry["id"])
             business = dict(entry, categoryName=categories[entry["categoryId"]],
                             localSample=True, verified=False, rating=None, phone="", coverPhoto=None)
-            match = re.fullmatch(r"(\d\d:\d\d)-(\d\d:\d\d)", entry["openingHours"])
-            if match:
-                business["schedule"] = hours.uniform_schedule(*match.groups())
+            valid_sched = hours.validate_schedule(entry.get("schedule"))
+            if valid_sched:
+                business["schedule"] = valid_sched
+            else:
+                match = re.fullmatch(r"(\d\d:\d\d)-(\d\d:\d\d)", entry.get("openingHours") or "")
+                if match:
+                    business["schedule"] = hours.uniform_schedule(*match.groups())
             DEMO_BUSINESSES.append(business)
         DEMO["menuItems"] = DEMO.get("menuItems", []) + shared["menuItems"]
         ANKARA_CAMPAIGNS = shared["campaigns"]

@@ -366,20 +366,27 @@
 
     let filterEmptyNotice = false;
 
+    function isBusinessOpen(businessId, getOpenStatus) {
+        const status = getOpenStatus
+            ? getOpenStatus(businessId)
+            : state.openStatuses?.get(String(businessId)) || null;
+        return status?.isOpen === true;
+    }
+
     function filterMapBusinesses(source, filterKey, options = {}) {
         const base = Array.isArray(source) ? source : [];
         if (!filterKey) return base;
         const hasCampaign = options.hasCampaign || (id => state.campaigns.has(id));
         const getOpenStatus = options.getOpenStatus || (id => state.openStatuses?.get(String(id)) || null);
         if (filterKey === "campaign") return base.filter(item => hasCampaign(item.id));
-        if (filterKey === "open") return base.filter(item => getOpenStatus(item.id)?.isOpen === true);
+        if (filterKey === "open") return base.filter(item => isBusinessOpen(item.id, getOpenStatus));
         return base.filter(item => String(item.categoryId) === String(filterKey));
     }
 
     function buildMapFilterItems(categories = state.categories, businesses = state.businesses) {
         const hasLoaded = Array.isArray(discoveryItems) || (Array.isArray(businesses) && businesses.length > 0);
         const list = Array.isArray(businesses) ? businesses : [];
-        const openCount = list.filter(item => state.openStatuses?.get(String(item.id))?.isOpen === true).length;
+        const openCount = list.filter(item => isBusinessOpen(item.id)).length;
         const campaignCount = list.filter(item => state.campaigns.has(item.id)).length;
         const pills = [
             { key: "", label: "Tümü", iconHtml: "", count: hasLoaded ? list.length : null },
@@ -877,7 +884,7 @@
         const includeNew = filters.includeNew !== false;
         const items = source.filter(item =>
             (!filters.savedOnly || isSaved(item.id)) && (!filters.campaignOnly || hasCampaign(item.id)) &&
-            (!filters.openOnly || getOpenStatus(item.id)?.isOpen === true) &&
+            (!filters.openOnly || isBusinessOpen(item.id, getOpenStatus)) &&
             (filters.amenities || []).every(key => (item.amenities || []).includes(key)) &&
             (!minRating || (item.rating == null ? includeNew : item.rating >= minRating)));
         if (filters.sort === "distance") {
@@ -1062,7 +1069,8 @@
             note.textContent = "";
             return;
         }
-        const unknownCount = discoveryItems.filter(item =>
+        const baseline = visibleBusinesses(filterAndSortBusinesses(discoveryItems, { ...filters, openOnly: false }));
+        const unknownCount = baseline.filter(item =>
             (state.openStatuses?.get(String(item.id))?.state || "unknown") === "unknown"
         ).length;
         note.hidden = unknownCount === 0;
@@ -1574,6 +1582,7 @@
         getCampaignPhoto,
         formatDistance,
         shortNeighborhood,
+        isBusinessOpen,
         getOpenStatus: id => state.openStatuses?.get(String(id)) || null
     };
 

@@ -14,7 +14,44 @@
         "card"
       ],
       "openingHours": "08:00-22:00",
-      "description": "Fındıklı latte ve beyaz çikolatalı cookie. Menü, saat ve teklifler örnek, konum yaklaşık."
+      "description": "Fındıklı latte ve beyaz çikolatalı cookie. Menü, saat ve teklifler örnek, konum yaklaşık.",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:30"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:30"
+        }
+      }
     },
     {
       "id": 802,
@@ -30,7 +67,44 @@
         "card"
       ],
       "openingHours": "07:00-23:00",
-      "description": "Sütlü Türk kahvesi ve çilekli milföy. Menü, saat ve teklifler örnek, konum yaklaşık."
+      "description": "Sütlü Türk kahvesi ve çilekli milföy. Menü, saat ve teklifler örnek, konum yaklaşık.",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "23:30"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "23:30"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "23:30"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "23:30"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "23:30"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "00:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "00:00"
+        }
+      }
     },
     {
       "id": 803,
@@ -46,7 +120,44 @@
         "card"
       ],
       "openingHours": "08:00-23:30",
-      "description": "V60 Etiyopya ve bademli kruvasan. Menü, saat ve teklifler örnek, konum yaklaşık."
+      "description": "V60 Etiyopya ve bademli kruvasan. Menü, saat ve teklifler örnek, konum yaklaşık.",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:30",
+          "close": "23:30"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:30",
+          "close": "23:30"
+        }
+      }
     },
     {
       "id": 804,
@@ -61,7 +172,44 @@
         "card"
       ],
       "openingHours": "08:30-22:30",
-      "description": "Buzlu mocha ve limonlu cheesecake. Menü, saat ve teklifler örnek, konum yaklaşık."
+      "description": "Buzlu mocha ve limonlu cheesecake. Menü, saat ve teklifler örnek, konum yaklaşık.",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "22:30"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "22:30"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "22:30"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "22:30"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "22:30"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:30",
+          "close": "23:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:30",
+          "close": "23:00"
+        }
+      }
     },
     {
       "id": 805,
@@ -77,7 +225,44 @@
         "card"
       ],
       "openingHours": "09:00-22:00",
-      "description": "Damla sakızlı kahve ve tahinli kurabiye. Menü, saat ve teklifler örnek, konum yaklaşık."
+      "description": "Damla sakızlı kahve ve tahinli kurabiye. Menü, saat ve teklifler örnek, konum yaklaşık.",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "22:30"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "22:30"
+        }
+      }
     },
     {
       "id": 806,
@@ -93,7 +278,44 @@
         "card"
       ],
       "openingHours": "08:00-23:00",
-      "description": "Cold brew ve frambuazlı brownie. Menü, saat ve teklifler örnek, konum yaklaşık."
+      "description": "Cold brew ve frambuazlı brownie. Menü, saat ve teklifler örnek, konum yaklaşık.",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "00:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "00:00"
+        }
+      }
     },
     {
       "id": 807,
@@ -108,7 +330,44 @@
         "card"
       ],
       "openingHours": "08:00-23:30",
-      "description": "Menengiç kahvesi ve fıstıklı baklava. Menü, saat ve teklifler örnek, konum yaklaşık."
+      "description": "Menengiç kahvesi ve fıstıklı baklava. Menü, saat ve teklifler örnek, konum yaklaşık.",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "01:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "01:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        }
+      }
     },
     {
       "id": 808,
@@ -124,7 +383,44 @@
         "card"
       ],
       "openingHours": "08:00-23:00",
-      "description": "Cortado ve san sebastian. Menü, saat ve teklifler örnek, konum yaklaşık."
+      "description": "Cortado ve san sebastian. Menü, saat ve teklifler örnek, konum yaklaşık.",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "00:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "00:00"
+        }
+      }
     },
     {
       "id": 809,
@@ -140,7 +436,44 @@
         "card"
       ],
       "openingHours": "08:30-22:00",
-      "description": "Portakallı cold brew ve havuçlu kek. Menü, saat ve teklifler örnek, konum yaklaşık."
+      "description": "Portakallı cold brew ve havuçlu kek. Menü, saat ve teklifler örnek, konum yaklaşık.",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:30",
+          "close": "22:30"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:30",
+          "close": "22:30"
+        }
+      }
     },
     {
       "id": 810,
@@ -155,7 +488,44 @@
         "card"
       ],
       "openingHours": "07:30-00:00",
-      "description": "Karamelli macchiato ve çikolatalı muffin. Menü, saat ve teklifler örnek, konum yaklaşık."
+      "description": "Karamelli macchiato ve çikolatalı muffin. Menü, saat ve teklifler örnek, konum yaklaşık.",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "00:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "00:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "00:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "00:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "00:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "00:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "00:00"
+        }
+      }
     },
     {
       "id": 811,
@@ -170,7 +540,44 @@
         "card"
       ],
       "openingHours": "08:00-23:00",
-      "description": "İspanyol latte ve churros. Menü, saat ve teklifler örnek, konum yaklaşık."
+      "description": "İspanyol latte ve churros. Menü, saat ve teklifler örnek, konum yaklaşık.",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "01:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "01:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        }
+      }
     },
     {
       "id": 814,
@@ -185,7 +592,44 @@
         "card"
       ],
       "openingHours": "08:00-21:00",
-      "description": "Etli kuru fasulye ve pirinç pilavı. Menü, saat ve teklifler örnek, konum yaklaşık."
+      "description": "Etli kuru fasulye ve pirinç pilavı. Menü, saat ve teklifler örnek, konum yaklaşık.",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "21:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "21:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "21:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "21:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "21:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "21:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "20:00"
+        }
+      }
     },
     {
       "id": 815,
@@ -199,7 +643,44 @@
         "card"
       ],
       "openingHours": "06:00-21:30",
-      "description": "Kuzu haşlama ve bulgur pilavı. Menü, saat ve teklifler örnek, konum yaklaşık."
+      "description": "Kuzu haşlama ve bulgur pilavı. Menü, saat ve teklifler örnek, konum yaklaşık.",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "06:00",
+          "close": "21:30"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "06:00",
+          "close": "21:30"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "06:00",
+          "close": "21:30"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "06:00",
+          "close": "21:30"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "06:00",
+          "close": "21:30"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "06:00",
+          "close": "21:30"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "21:00"
+        }
+      }
     },
     {
       "id": 816,
@@ -214,7 +695,44 @@
         "card"
       ],
       "openingHours": "09:00-22:00",
-      "description": "Etli güveç ve bağdat tatlısı. Menü, saat ve teklifler örnek, konum yaklaşık."
+      "description": "Etli güveç ve bağdat tatlısı. Menü, saat ve teklifler örnek, konum yaklaşık.",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:00"
+        }
+      }
     },
     {
       "id": 817,
@@ -229,7 +747,44 @@
         "card"
       ],
       "openingHours": "11:00-23:00",
-      "description": "Adana kebap ve gavurdağı salatası. Menü, saat ve teklifler örnek, konum yaklaşık."
+      "description": "Adana kebap ve gavurdağı salatası. Menü, saat ve teklifler örnek, konum yaklaşık.",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "23:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "23:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "23:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "23:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "23:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "23:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "23:00"
+        }
+      }
     },
     {
       "id": 818,
@@ -244,7 +799,42 @@
         "card"
       ],
       "openingHours": "11:00-22:30",
-      "description": "Hünkar beğendi ve çoban salata. Menü, saat ve teklifler örnek, konum yaklaşık."
+      "description": "Hünkar beğendi ve çoban salata. Menü, saat ve teklifler örnek, konum yaklaşık.",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "01:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "01:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "01:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "01:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "01:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "01:00"
+        },
+        "sun": {
+          "mode": "closed"
+        }
+      }
     },
     {
       "id": 819,
@@ -259,7 +849,44 @@
         "card"
       ],
       "openingHours": "08:00-23:00",
-      "description": "Urfa kebap ve bostana salatası. Menü, saat ve teklifler örnek, konum yaklaşık."
+      "description": "Urfa kebap ve bostana salatası. Menü, saat ve teklifler örnek, konum yaklaşık.",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "23:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "00:00"
+        }
+      }
     },
     {
       "id": 820,
@@ -274,7 +901,42 @@
         "card"
       ],
       "openingHours": "10:30-22:00",
-      "description": "Ankara tava ve cacık. Menü, saat ve teklifler örnek, konum yaklaşık."
+      "description": "Ankara tava ve cacık. Menü, saat ve teklifler örnek, konum yaklaşık.",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "10:30",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "10:30",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "10:30",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "10:30",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "10:30",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "10:30",
+          "close": "22:00"
+        },
+        "sun": {
+          "mode": "closed"
+        }
+      }
     }
   ],
   "menuItems": [
@@ -1663,7 +2325,44 @@
       "rating": 2.8,
       "reviewCount": 15,
       "ratingSource": "Google Maps",
-      "approximate": true
+      "approximate": true,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "23:30"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "23:30"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "23:30"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "23:30"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "01:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "01:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:30",
+          "close": "23:30"
+        }
+      }
     },
     {
       "id": 822,
@@ -1678,7 +2377,44 @@
       "rating": 4.0,
       "reviewCount": 67,
       "ratingSource": "Google Maps",
-      "approximate": true
+      "approximate": true,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "06:00",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "06:00",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "06:00",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "06:00",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "06:00",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "06:00",
+          "close": "22:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "06:00",
+          "close": "22:00"
+        }
+      }
     },
     {
       "id": 823,
@@ -1693,7 +2429,44 @@
       "rating": 4.1,
       "reviewCount": 28,
       "ratingSource": "Google Maps",
-      "approximate": true
+      "approximate": true,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "22:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "22:00"
+        }
+      }
     },
     {
       "id": 824,
@@ -1708,7 +2481,30 @@
       "rating": 3.3,
       "reviewCount": 56,
       "ratingSource": "Google Maps",
-      "approximate": true
+      "approximate": true,
+      "schedule": {
+        "mon": {
+          "mode": "24h"
+        },
+        "tue": {
+          "mode": "24h"
+        },
+        "wed": {
+          "mode": "24h"
+        },
+        "thu": {
+          "mode": "24h"
+        },
+        "fri": {
+          "mode": "24h"
+        },
+        "sat": {
+          "mode": "24h"
+        },
+        "sun": {
+          "mode": "24h"
+        }
+      }
     },
     {
       "id": 825,
@@ -1723,7 +2519,44 @@
       "rating": 3.6,
       "reviewCount": 8,
       "ratingSource": "Google Maps",
-      "approximate": true
+      "approximate": true,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "01:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "01:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "01:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "01:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "01:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "01:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "01:00"
+        }
+      }
     },
     {
       "id": 826,
@@ -1738,7 +2571,44 @@
       "rating": 4.2,
       "reviewCount": 792,
       "ratingSource": "Google Maps",
-      "approximate": true
+      "approximate": true,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "23:30"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "23:30"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "23:30"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "23:30"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "23:30"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "23:30"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "23:30"
+        }
+      }
     },
     {
       "id": 827,
@@ -1753,7 +2623,44 @@
       "rating": 3.3,
       "reviewCount": 33,
       "ratingSource": "Google Maps",
-      "approximate": true
+      "approximate": true,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "22:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "06:30",
+          "close": "22:00"
+        }
+      }
     },
     {
       "id": 828,
@@ -1768,7 +2675,44 @@
       "rating": 4.5,
       "reviewCount": 524,
       "ratingSource": "Google Maps",
-      "approximate": true
+      "approximate": true,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        }
+      }
     },
     {
       "id": 829,
@@ -1783,7 +2727,44 @@
       "rating": 4.2,
       "reviewCount": 812,
       "ratingSource": "Google Maps",
-      "approximate": true
+      "approximate": true,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "21:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "21:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "21:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "21:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "21:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "21:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "19:00"
+        }
+      }
     },
     {
       "id": 830,
@@ -1798,7 +2779,42 @@
       "rating": null,
       "reviewCount": 0,
       "phone": "",
-      "approximate": true
+      "approximate": true,
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "18:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "18:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "18:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "18:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "18:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:30",
+          "close": "15:00"
+        },
+        "sun": {
+          "mode": "closed"
+        }
+      }
     },
     {
       "id": 831,
@@ -1814,7 +2830,44 @@
       "reviewCount": "1,2 bin",
       "phone": "0312 418 38 15",
       "approximate": true,
-      "ratingSource": "Google Maps"
+      "ratingSource": "Google Maps",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "21:30"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "21:30"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "21:30"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "21:30"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "21:30"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "21:30"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "11:00",
+          "close": "20:00"
+        }
+      }
     },
     {
       "id": 832,
@@ -1830,7 +2883,42 @@
       "reviewCount": "4,1 bin",
       "phone": "",
       "approximate": true,
-      "ratingSource": "Google Maps"
+      "ratingSource": "Google Maps",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "19:30"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "19:30"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "19:30"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "19:30"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "19:30"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "19:30"
+        },
+        "sun": {
+          "mode": "closed"
+        }
+      }
     },
     {
       "id": 833,
@@ -1846,7 +2934,42 @@
       "reviewCount": 92,
       "phone": "",
       "approximate": true,
-      "ratingSource": "Google Maps"
+      "ratingSource": "Google Maps",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "19:30"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "19:30"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "19:30"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "19:30"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "19:30"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "19:30"
+        },
+        "sun": {
+          "mode": "closed"
+        }
+      }
     },
     {
       "id": 834,
@@ -1862,7 +2985,44 @@
       "reviewCount": 20,
       "phone": "0533 813 86 77",
       "approximate": true,
-      "ratingSource": "Google Maps"
+      "ratingSource": "Google Maps",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "21:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "21:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "21:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "21:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "21:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "21:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "19:00"
+        }
+      }
     },
     {
       "id": 835,
@@ -1878,7 +3038,42 @@
       "reviewCount": 211,
       "phone": "0312 417 27 24",
       "approximate": true,
-      "ratingSource": "Google Maps"
+      "ratingSource": "Google Maps",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "20:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "20:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "20:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "20:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "20:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "20:00"
+        },
+        "sun": {
+          "mode": "closed"
+        }
+      }
     },
     {
       "id": 836,
@@ -1894,7 +3089,42 @@
       "reviewCount": 15,
       "phone": "",
       "approximate": true,
-      "ratingSource": "Google Maps"
+      "ratingSource": "Google Maps",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "19:30"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "19:30"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "19:30"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "19:30"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "19:30"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "18:00"
+        },
+        "sun": {
+          "mode": "closed"
+        }
+      }
     },
     {
       "id": 837,
@@ -1910,7 +3140,42 @@
       "reviewCount": 11,
       "phone": "0312 231 24 45",
       "approximate": true,
-      "ratingSource": "Google Maps"
+      "ratingSource": "Google Maps",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "19:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "19:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "19:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "19:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:30",
+          "close": "19:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "17:30"
+        },
+        "sun": {
+          "mode": "closed"
+        }
+      }
     },
     {
       "id": 838,
@@ -1926,7 +3191,42 @@
       "reviewCount": 221,
       "phone": "0312 229 51 40",
       "approximate": true,
-      "ratingSource": "Google Maps"
+      "ratingSource": "Google Maps",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:30"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:30"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:30"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:30"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "22:30"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "20:00"
+        },
+        "sun": {
+          "mode": "closed"
+        }
+      }
     },
     {
       "id": 839,
@@ -1942,7 +3242,44 @@
       "reviewCount": 69,
       "phone": "0549 766 46 06",
       "approximate": true,
-      "ratingSource": "Google Maps"
+      "ratingSource": "Google Maps",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "22:30"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "22:30"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "22:30"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "22:30"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "07:30",
+          "close": "22:30"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "20:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "20:00"
+        }
+      }
     },
     {
       "id": 840,
@@ -1958,7 +3295,42 @@
       "reviewCount": 99,
       "phone": "0538 362 62 92",
       "approximate": true,
-      "ratingSource": "Google Maps"
+      "ratingSource": "Google Maps",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:30"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:30"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:30"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:30"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:30"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:30"
+        },
+        "sun": {
+          "mode": "closed"
+        }
+      }
     },
     {
       "id": 841,
@@ -2005,7 +3377,42 @@
       "reviewCount": 154,
       "phone": "0312 425 74 11",
       "approximate": true,
-      "ratingSource": "Google Maps"
+      "ratingSource": "Google Maps",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "21:00"
+        },
+        "sun": {
+          "mode": "closed"
+        }
+      }
     },
     {
       "id": 844,
@@ -2021,7 +3428,42 @@
       "reviewCount": 205,
       "phone": "0312 432 09 15",
       "approximate": true,
-      "ratingSource": "Google Maps"
+      "ratingSource": "Google Maps",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "20:00"
+        },
+        "sun": {
+          "mode": "closed"
+        }
+      }
     },
     {
       "id": 845,
@@ -2037,7 +3479,42 @@
       "reviewCount": 51,
       "phone": "0312 229 02 12",
       "approximate": true,
-      "ratingSource": "Google Maps"
+      "ratingSource": "Google Maps",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "21:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "21:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "21:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "21:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "21:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "10:00",
+          "close": "21:00"
+        },
+        "sun": {
+          "mode": "closed"
+        }
+      }
     },
     {
       "id": 846,
@@ -2053,7 +3530,42 @@
       "reviewCount": 115,
       "phone": "0552 526 43 21",
       "approximate": true,
-      "ratingSource": "Google Maps"
+      "ratingSource": "Google Maps",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "sun": {
+          "mode": "closed"
+        }
+      }
     },
     {
       "id": 847,
@@ -2069,7 +3581,44 @@
       "reviewCount": 114,
       "phone": "0312 321 75 75",
       "approximate": true,
-      "ratingSource": "Google Maps"
+      "ratingSource": "Google Maps",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "08:00",
+          "close": "22:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        }
+      }
     },
     {
       "id": 848,
@@ -2085,7 +3634,44 @@
       "reviewCount": 182,
       "phone": "0312 433 36 10",
       "approximate": true,
-      "ratingSource": "Google Maps"
+      "ratingSource": "Google Maps",
+      "schedule": {
+        "mon": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "23:00"
+        },
+        "tue": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "23:00"
+        },
+        "wed": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "23:00"
+        },
+        "thu": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "23:00"
+        },
+        "fri": {
+          "mode": "hours",
+          "open": "07:00",
+          "close": "23:00"
+        },
+        "sat": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        },
+        "sun": {
+          "mode": "hours",
+          "open": "09:00",
+          "close": "21:00"
+        }
+      }
     }
   ]
 }

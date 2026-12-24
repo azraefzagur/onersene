@@ -43,11 +43,36 @@ def now_istanbul(now=None):
     return now.astimezone(tz)
 
 
+def _day_entry(spec):
+    if isinstance(spec, dict):
+        return dict(spec)
+    if spec in ("closed", "24h"):
+        return {"mode": spec}
+    if isinstance(spec, (tuple, list)) and len(spec) == 2:
+        return {"mode": "hours", "open": str(spec[0]).strip(), "close": str(spec[1]).strip()}
+    raise ValueError(f"Geçersiz gün programı: {spec!r}")
+
+
 def uniform_schedule(open_time, close_time, *, closed_days=()):
     return {
         day: {"mode": "closed"} if day in closed_days else {"mode": "hours", "open": open_time, "close": close_time}
         for day in DAYS
     }
+
+
+def weekly_schedule(weekdays, *, sat=None, sun=None, overrides=None):
+    """Build a 7-day schedule with distinct weekday, Saturday, and Sunday hours."""
+    sat_spec = weekdays if sat is None else sat
+    sun_spec = sat_spec if sun is None else sun
+    schedule = {}
+    for day in ("mon", "tue", "wed", "thu", "fri"):
+        schedule[day] = _day_entry(weekdays)
+    schedule["sat"] = _day_entry(sat_spec)
+    schedule["sun"] = _day_entry(sun_spec)
+    for day, spec in (overrides or {}).items():
+        if day in DAYS:
+            schedule[day] = _day_entry(spec)
+    return schedule
 
 
 def always_open_schedule():
@@ -92,11 +117,15 @@ def validate_schedule(raw):
         if mode in ("closed", "24h"):
             normalized[day] = {"mode": mode}
         elif mode == "hours":
-            start = parse_minutes(entry.get("open"))
-            end = parse_minutes(entry.get("close"))
+            open_raw = str(entry.get("open") or "").strip()
+            close_raw = str(entry.get("close") or "").strip()
+            if close_raw == "24:00":
+                close_raw = "00:00"
+            start = parse_minutes(open_raw)
+            end = parse_minutes(close_raw)
             if start is None or end is None or start == end:
                 return None
-            normalized[day] = {"mode": "hours", "open": entry["open"].strip(), "close": entry["close"].strip()}
+            normalized[day] = {"mode": "hours", "open": open_raw, "close": close_raw}
         else:
             return None
     return normalized
@@ -156,9 +185,12 @@ def open_status(business, now=None):
     day_index = current.weekday()  # 0=Mon .. 6=Sun
     minute_now = current.hour * 60 + current.minute
 
+    today_entry = schedule[DAYS[day_index]]
+
     # 1. Check whether yesterday's overnight interval (open > close) is still active now.
+    # If today is 24h, the venue does not close at yesterday's overnight cutoff.
     prev_entry = schedule[DAYS[(day_index - 1) % 7]]
-    if prev_entry["mode"] == "hours":
+    if prev_entry["mode"] == "hours" and today_entry["mode"] != "24h":
         prev_open = parse_minutes(prev_entry["open"])
         prev_close = parse_minutes(prev_entry["close"])
         if prev_open > prev_close and minute_now < prev_close:
@@ -178,7 +210,6 @@ def open_status(business, now=None):
             }
 
     # 2. Check today's schedule.
-    today_entry = schedule[DAYS[day_index]]
     if today_entry["mode"] == "24h":
         return {
             "state": "open",
@@ -215,19 +246,21 @@ def open_status(business, now=None):
 
     # 3. Closed for the rest of today: find the next opening day within 7 days.
     for offset in range(1, 8):
-        nxt = schedule[DAYS[(day_index + offset) % 7]]
+        next_day = DAYS[(day_index + offset) % 7]
+        nxt = schedule[next_day]
+        day_prefix = f"{DAY_LABELS[next_day]} " if offset > 1 else ""
         if nxt["mode"] == "24h":
             return {
                 "state": "closed",
                 "isOpen": False,
-                "label": f"Kapalı · {_open_label('00:00')}",
+                "label": f"Kapalı · {day_prefix}{_open_label('00:00')}",
                 "minutesUntilClose": None,
             }
         if nxt["mode"] == "hours":
             return {
                 "state": "closed",
                 "isOpen": False,
-                "label": f"Kapalı · {_open_label(nxt['open'])}",
+                "label": f"Kapalı · {day_prefix}{_open_label(nxt['open'])}",
                 "minutesUntilClose": None,
             }
 
