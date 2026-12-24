@@ -7303,11 +7303,59 @@ h1, h2, h3,
     outline: none;
 }
 
-.admin-kpi-grid {
+.admin-kpi-grid,
+.admin-system-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px;
     margin-bottom: 18px;
+}
+
+.admin-backup-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+}
+
+.admin-backup-meta {
+    display: grid;
+    gap: 4px;
+}
+
+.admin-backup-meta h2 {
+    margin: 0;
+    font-size: 17px;
+}
+
+.admin-backup-meta p {
+    margin: 0;
+    font-size: 14px;
+}
+
+.admin-backup-status {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #15803d;
+}
+
+.admin-backup-status:empty {
+    display: none;
+}
+
+.admin-actions-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+[data-theme="dark"] .admin-backup-status {
+    color: #86efac;
 }
 
 .admin-kpi-card {
@@ -7554,8 +7602,13 @@ h1, h2, h3,
 }
 
 @media (max-width: 960px) {
-    .admin-kpi-grid {
+    .admin-kpi-grid,
+    .admin-system-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .admin-backup-card {
+        grid-template-columns: 1fr;
     }
 }
 
@@ -7565,7 +7618,8 @@ h1, h2, h3,
         padding: 28px 20px;
     }
 
-    .admin-kpi-grid {
+    .admin-kpi-grid,
+    .admin-system-grid {
         grid-template-columns: 1fr;
     }
 }
@@ -8645,6 +8699,156 @@ h1, h2, h3,
 .opts32 button{font:inherit;font-size:13px;color:inherit;cursor:pointer;background:transparent;border:1px solid currentColor;border-radius:20px;padding:7px 11px}
 [data-theme="dark"] .stop32{background:#141f30;color:#f5f7fc}
 
+.trip32-original {
+    color: var(--ui-muted, #64748b);
+    font-weight: 500;
+    font-size: 0.9em;
+    margin-right: 4px;
+    text-decoration: line-through;
+}
+
+.trip32-savings {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #ecfdf3;
+    color: #15803d;
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.3;
+}
+
+.trip32-discount-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #fff5ed;
+    color: #c2410c;
+    border: 1px solid #fed7aa;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.3;
+    vertical-align: middle;
+}
+
+.catalog-budget-summary {
+    display: grid;
+    gap: 6px;
+    margin-top: 8px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: #fff5ed;
+    border: 1px solid #fed7aa;
+    color: #0f172a;
+    font-size: 14px;
+}
+
+.catalog-budget-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.catalog-budget-final {
+    border-top: 1px dashed rgba(194, 65, 12, 0.35);
+    padding-top: 6px;
+    font-weight: 700;
+}
+
+.catalog-budget-remaining {
+    color: #15803d;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+[data-theme="dark"] .trip32-original {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .trip32-savings {
+    background: rgba(21, 128, 61, 0.22);
+    color: #86efac;
+}
+
+[data-theme="dark"] .trip32-discount-badge {
+    background: rgba(234, 88, 12, 0.2);
+    color: #fdba74;
+    border-color: rgba(234, 88, 12, 0.45);
+}
+
+[data-theme="dark"] .catalog-budget-summary {
+    background: rgba(234, 88, 12, 0.12);
+    border-color: rgba(234, 88, 12, 0.35);
+    color: #f8fafc;
+}
+
+[data-theme="dark"] .catalog-budget-remaining {
+    color: #86efac;
+}
+
+.os-discount-preview {
+    margin: -4px 0 2px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+    border: 1px solid var(--border-subtle, #e6e3dc);
+    background: var(--surface-alt, #f8f7f4);
+    color: var(--ui-muted, #64748b);
+}
+
+.os-discount-preview.is-eligible {
+    background: #ecfdf3;
+    border-color: #bbf7d0;
+    color: #15803d;
+}
+
+.os-discount-preview.is-info {
+    background: #fff5ed;
+    border-color: #fed7aa;
+    color: #c2410c;
+}
+
+.os-discount-ai-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #ecfdf3;
+    color: #15803d;
+    border: 1px solid #bbf7d0;
+    font-size: 11px;
+    font-weight: 650;
+}
+
+[data-theme="dark"] .os-discount-preview {
+    background: rgba(148, 163, 184, 0.1);
+    border-color: rgba(148, 163, 184, 0.25);
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .os-discount-preview.is-eligible {
+    background: rgba(21, 128, 61, 0.2);
+    border-color: rgba(74, 222, 128, 0.35);
+    color: #86efac;
+}
+
+[data-theme="dark"] .os-discount-preview.is-info {
+    background: rgba(234, 88, 12, 0.16);
+    border-color: rgba(251, 146, 60, 0.4);
+    color: #fdba74;
+}
+
+[data-theme="dark"] .os-discount-ai-tag {
+    background: rgba(21, 128, 61, 0.22);
+    border-color: rgba(74, 222, 128, 0.35);
+    color: #86efac;
+}
+
 
 /* ==================== Ankara Nöbetçi Eczaneler ==================== */
 .pharmacy-page {
@@ -9282,3 +9486,53 @@ h1, h2, h3,
 }
 
 .discovery-categories a.discovery-category { text-decoration: none; }
+
+/* ==================== Surprise Me Picker ==================== */
+.catalog-surprise-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    border-color: #fed7aa;
+    background: #fff5ed;
+    color: #c2410c;
+    font-weight: 600;
+    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.catalog-surprise-btn:hover {
+    background: #ffedd5;
+    border-color: #ea580c;
+    color: #9a3412;
+}
+
+.discovery-card.is-surprised {
+    border-color: #ea580c;
+    box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.22), 0 12px 28px rgba(15, 23, 42, 0.08);
+    transform: translateY(-2px);
+}
+
+[data-theme="dark"] .catalog-surprise-btn {
+    background: rgba(234, 88, 12, 0.16);
+    border-color: rgba(251, 146, 60, 0.4);
+    color: #fdba74;
+}
+
+[data-theme="dark"] .catalog-surprise-btn:hover {
+    background: rgba(234, 88, 12, 0.26);
+    border-color: #f97316;
+    color: #ffedd5;
+}
+
+[data-theme="dark"] .discovery-card.is-surprised {
+    border-color: #f97316;
+    box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.28), 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .catalog-surprise-btn,
+    .discovery-card.is-surprised {
+        transition: none;
+        transform: none;
+    }
+}

@@ -28,8 +28,44 @@
         ["businesses", "store", "İşletmeler"],
         ["campaigns", "percent", "Kampanyalar"],
         ["users", "user", "Kullanıcılar"],
-        ["actions", "clock", "İşlem kaydı"]
+        ["actions", "clock", "İşlem kaydı"],
+        ["system", "dashboard", "Sistem & Yedek"]
     ];
+
+    function formatBytes(bytes) {
+        const value = Number(bytes) || 0;
+        if (value < 1024) return `${value} B`;
+        if (value < 1024 * 1024) return `${(value / 1024).toFixed(1).replace(".", ",")} KB`;
+        return `${(value / (1024 * 1024)).toFixed(2).replace(".", ",")} MB`;
+    }
+
+    function csvCell(value) {
+        let text = String(value ?? "");
+        if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
+        return `"${text.replace(/"/g, '""')}"`;
+    }
+
+    function exportActionsCsv(items) {
+        const header = ["Tarih", "Yönetici", "İşlem", "Hedef Türü", "Hedef ID", "Gerekçe"];
+        const rows = (items || []).map(a => [
+            (a.createdAt || "").slice(0, 19).replace("T", " "),
+            a.adminEmail || "",
+            a.action || "",
+            a.targetType || "",
+            a.targetId ?? "",
+            a.reason || ""
+        ]);
+        const csv = "\uFEFF" + [header, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "onersene-islem-kaydi.csv";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
 
     function roleLabel(role) {
         return { admin: "Yönetici", business: "İşletme", user: "Kullanıcı" }[role] || role;
@@ -64,6 +100,7 @@
                         <option value="business">İşletme</option>
                         <option value="campaign">Kampanya</option>
                         <option value="user">Kullanıcı</option>
+                        <option value="system">Sistem</option>
                     </select>
                 </div>
             </div>
@@ -225,7 +262,11 @@
                     </div></li>`).join("")}</ul></div>`
                     : emptyState("hourglass", searchQuery ? "Sonuç bulunamadı" : "Onay bekleyen başvuru yok", searchQuery ? "Farklı bir arama kelimesi deneyin." : "Yeni işletme doğrulama başvuruları burada listelenir.");
             } else if (activeTab === "actions") {
-                view.innerHTML = items.length ? `<div class="admin-panel-card"><ul class="admin-list">${items.map(a => `<li class="admin-list-item">
+                const toolbar = `<div class="admin-actions-toolbar">
+                    <span class="os-muted">${items.length} işlem kaydı</span>
+                    <button type="button" class="outline-button os-small" data-admin-export-csv ${items.length ? "" : "disabled"}>CSV İndir</button>
+                </div>`;
+                view.innerHTML = toolbar + (items.length ? `<div class="admin-panel-card"><ul class="admin-list">${items.map(a => `<li class="admin-list-item">
                     <div class="admin-item-main">
                         <div class="admin-item-title-row">
                             <strong>${escapeHtml(a.action)}</strong>
@@ -235,7 +276,7 @@
                         ${a.reason ? `<p class="admin-item-note">${escapeHtml(a.reason)}</p>` : ""}
                     </div>
                     <small class="admin-item-time">${escapeHtml(a.createdAt.slice(0, 19).replace("T", " "))}</small></li>`).join("")}</ul></div>`
-                    : emptyState("clock", searchQuery || actionTypeFilter !== "all" ? "Filtreyle eşleşen kayıt yok" : "Henüz işlem kaydı yok", searchQuery || actionTypeFilter !== "all" ? "Arama terimini veya hedef türü filtresini değiştirin." : "Yönetici işlemleri burada kronolojik olarak tutulur.");
+                    : emptyState("clock", searchQuery || actionTypeFilter !== "all" ? "Filtreyle eşleşen kayıt yok" : "Henüz işlem kaydı yok", searchQuery || actionTypeFilter !== "all" ? "Arama terimini veya hedef türü filtresini değiştirin." : "Yönetici işlemleri burada kronolojik olarak tutulur."));
             } else if (activeTab === "businesses") {
                 view.innerHTML = items.length ? `<div class="admin-panel-card"><ul class="admin-list">${items.map(b => `<li class="admin-list-item">
                     <div class="admin-item-main">
@@ -336,6 +377,48 @@
                             <button type="button" class="admin-quick-btn" data-admin-jump="users"><span>${icon("user")}</span>Kullanıcıları yönet</button>
                         </div>
                     </section>`;
+                } else if (activeTab === "system") {
+                    const sys = await api("/api/admin/system");
+                    const latest = sys.latestBackup;
+                    const latestTime = latest?.modifiedAt ? latest.modifiedAt.slice(0, 19).replace("T", " ") : "";
+                    view.innerHTML = `<div class="admin-system-grid">
+                        <div class="admin-kpi-card">
+                            <span class="admin-kpi-icon">${icon("dashboard", { size: 18 })}</span>
+                            <span class="admin-kpi-label">Veritabanı boyutu</span>
+                            <strong>${escapeHtml(formatBytes(sys.dbSizeBytes))}</strong>
+                            <small>SQLite çevrimiçi</small>
+                        </div>
+                        <div class="admin-kpi-card">
+                            <span class="admin-kpi-icon">${icon("check", { size: 18 })}</span>
+                            <span class="admin-kpi-label">Şema sürümü</span>
+                            <strong>v${escapeHtml(String(sys.schemaVersion || 0))}</strong>
+                            <small>Otomatik migrasyon</small>
+                        </div>
+                        <div class="admin-kpi-card">
+                            <span class="admin-kpi-icon">${icon("store", { size: 18 })}</span>
+                            <span class="admin-kpi-label">Yüklenen dosyalar</span>
+                            <strong>${escapeHtml(String(sys.uploadsCount || 0))}</strong>
+                            <small>Toplam: ${escapeHtml(formatBytes(sys.uploadsSizeBytes))}</small>
+                        </div>
+                        <div class="admin-kpi-card">
+                            <span class="admin-kpi-icon">${icon("clock", { size: 18 })}</span>
+                            <span class="admin-kpi-label">Toplam yedek</span>
+                            <strong>${escapeHtml(String(sys.backupCount || 0))}</strong>
+                            <small>${latest ? "Doğrulandı" : "Henüz yedek yok"}</small>
+                        </div>
+                    </div>
+                    <section class="admin-panel-card admin-backup-card">
+                        <div class="admin-backup-meta">
+                            <h2>Çevrimiçi veritabanı yedeği</h2>
+                            <p class="os-muted">${latest
+                                ? `Son yedek: <strong>${escapeHtml(latest.name)}</strong> · ${escapeHtml(formatBytes(latest.sizeBytes))} · ${escapeHtml(latestTime)} UTC`
+                                : "Henüz alınmış bir yedek bulunmuyor. İlk tutarlı SQLite yedeğini hemen oluşturabilirsin."}</p>
+                        </div>
+                        <div class="admin-item-actions">
+                            <button type="button" class="primary-button os-small" data-admin-backup>Anlık Yedek Al</button>
+                        </div>
+                        <p class="admin-backup-status" data-admin-backup-status role="status"></p>
+                    </section>`;
                 } else {
                     cachedItems = await api(`/api/admin/${activeTab}`);
                     renderCurrentList();
@@ -370,6 +453,30 @@
                 actionTypeFilter = "all";
                 actionFilter.value = "all";
                 return loadTab();
+            }
+            if (event.target.closest("[data-admin-export-csv]")) {
+                const filtered = filterItems(cachedItems);
+                if (filtered.length) exportActionsCsv(filtered);
+                return;
+            }
+            const backupBtn = event.target.closest("[data-admin-backup]");
+            if (backupBtn) {
+                const statusEl = view.querySelector("[data-admin-backup-status]");
+                backupBtn.disabled = true;
+                if (statusEl) statusEl.textContent = "Yedek oluşturuluyor ve bütünlük kontrolü yapılıyor…";
+                try {
+                    const created = await api("/api/admin/backup", "POST", {});
+                    await loadTab();
+                    const freshStatus = view.querySelector("[data-admin-backup-status]");
+                    if (freshStatus) {
+                        freshStatus.textContent = `Yedek oluşturuldu: ${created.name} (${formatBytes(created.sizeBytes)})`;
+                    }
+                } catch (err) {
+                    backupBtn.disabled = false;
+                    if (statusEl) statusEl.textContent = "";
+                    errorBox.textContent = err.message;
+                }
+                return;
             }
             const previewBtn = event.target.closest("[data-admin-preview]");
             if (previewBtn) {

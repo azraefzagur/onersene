@@ -565,13 +565,14 @@
                         <form id="discovery-search" class="catalog-search" role="search">
                             <label class="os-visually-hidden" for="discovery-query">Mekân ara</label>
                             <div class="discovery-search-row">
-                                <input id="discovery-query" name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="İsim, kategori veya semt ara" autocomplete="off">
+                                <input id="discovery-query" name="q" type="search" value="${escapeHtml(filters.q)}" placeholder="İsim, kategori veya semt ara" autocomplete="off" aria-keyshortcuts="/">
                                 <button class="primary-button" type="submit" aria-label="Ara">${icon("search")}</button>
                             </div>
                         </form>
                         <div class="catalog-sort-control">
                             ${selectControl("sort", "Sırala", SORT_OPTIONS, filters.sort)}
                         </div>
+                        <button type="button" class="outline-button catalog-surprise-btn" data-surprise-place>${icon("star", { size: 15 })}<span>Şansımı dene</span></button>
                     </div>
                 </header>
                 <div class="catalog-body">
@@ -1587,6 +1588,24 @@
     };
 
     document.addEventListener("keydown", event => {
+        if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            const active = document.activeElement;
+            const editable = active && (
+                active.tagName === "INPUT" ||
+                active.tagName === "TEXTAREA" ||
+                active.tagName === "SELECT" ||
+                active.isContentEditable
+            );
+            if (!editable) {
+                const target = document.getElementById("discovery-query") || document.getElementById("os-chat-input");
+                if (target) {
+                    event.preventDefault();
+                    target.focus();
+                    if (target.tagName === "INPUT" && typeof target.select === "function") target.select();
+                    return;
+                }
+            }
+        }
         if (event.key === "Escape" && document.querySelector('[data-place-menu][aria-expanded="true"]')) {
             event.preventDefault();
             closePlaceMenu(true);
@@ -1598,7 +1617,36 @@
         }
     });
 
+    let lastSurprisedId = null;
+
+    function pickSurprisePlace() {
+        const cards = [...document.querySelectorAll(".discovery-card[data-business-id]")];
+        if (!cards.length) return;
+        const openCards = cards.filter(card => isBusinessOpen(Number(card.dataset.businessId)));
+        let pool = openCards.length ? openCards : cards;
+        if (pool.length > 1 && lastSurprisedId != null) {
+            pool = pool.filter(card => Number(card.dataset.businessId) !== lastSurprisedId);
+        }
+        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        const chosenId = Number(chosen.dataset.businessId);
+        lastSurprisedId = chosenId;
+        for (const card of cards) {
+            card.classList.toggle("is-surprised", card === chosen);
+        }
+        chosen.scrollIntoView({ behavior: "smooth", block: "center" });
+        const link = chosen.querySelector(".discovery-card-select");
+        if (link) link.focus({ preventScroll: true });
+        if (document.getElementById("discovery-map")) {
+            state.selectedId = chosenId;
+            discoveryMap.selectBusiness(chosenId);
+        }
+    }
+
     document.addEventListener("click", event => {
+        if (event.target.closest("[data-surprise-place]")) {
+            pickSurprisePlace();
+            return;
+        }
         const compareBtn = event.target.closest("[data-compare-toggle]");
         if (compareBtn) {
             toggleComparePlace(Number(compareBtn.dataset.compareToggle));

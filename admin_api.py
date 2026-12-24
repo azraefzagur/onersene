@@ -1,12 +1,15 @@
 """Flask Blueprint for administrator moderation, suspension, and audit logs (#48)."""
 
 import math
-from datetime import timedelta
+import sqlite3
+from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, request
 
 import auth
+import backup
 import catalog
+import storage
 from account_api import ApiError, NO_SESSION, json_response, read_body, text_field
 from storage import connect, timestamp, utc_now
 
@@ -385,3 +388,67 @@ def admin_actions():
         }
         for row in rows
     ])
+
+
+@bp.get("/system")
+def admin_system():
+    require_admin()
+    db_path = storage.database_path()
+    db_size = 0
+    schema_ver = 0
+    if db_path.is_file():
+        db_size = db_path.stat().st_size
+        conn = sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)
+        try:
+            schema_ver = storage.schema_version(conn)
+        finally:
+            conn.close()
+
+    up_dir = storage.uploads_dir()
+    uploads_count = 0
+    uploads_size = 0
+    if up_dir.is_dir():
+        for entry in up_dir.iterdir():
+            if entry.is_file():
+                uploads_count += 1
+                uploads_size += entry.stat().st_size
+
+    backups = backup.list_backups()
+    latest = None
+    if backups:
+        latest_path = backups[0]
+        stat = latest_path.stat()
+        latest = {
+            "name": latest_path.name,
+            "sizeBytes": stat.st_size,
+            "modifiedAt": timestamp(datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc)),
+        }
+    return json_response({
+        "schemaVersion": schema_ver,
+        "dbSizeBytes": db_size,
+        "uploadsCount": uploads_count,
+        "uploadsSizeBytes": uploads_size,
+        "backupCount": len(backups),
+        "latestBackup": latest,
+    })
+
+
+@bp.post("/backup")
+def admin_create_backup():
+    admin = require_admin()
+    try:
+        result = backup.create_backup()
+    except (FileNotFoundError, OSError, RuntimeError) as exc:
+        raise ApiError(500, f"Yedekleme başarısız oldu: {exc}")
+    backup_path = result["backup"]
+    stat = backup_path.stat()
+    created_at = timestamp(datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc))
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        log_action(db, admin["id"], "create_backup", "system", 0, backup_path.name)
+    return json_response({
+        "name": backup_path.name,
+        "sizeBytes": stat.st_size,
+        "createdAt": created_at,
+        "prunedCount": len(result["pruned"]),
+    }, 201)

@@ -568,23 +568,33 @@
 
     // ---------- AI chat ----------
     const tl32 = k => (k/100).toLocaleString("tr-TR",{maximumFractionDigits:2})+" TL";
+    const tlNum = v => Number(v || 0).toLocaleString("tr-TR",{maximumFractionDigits:2})+" TL";
     function trip32(r) {
         const d=r.trip, e=escapeHtml;
-        const stops=d.items.map((s,i)=>`<div class="stop32">
+        const stops=d.items.map((s,i)=>{
+          const hasDisc = !d.compare && s.savings > 0 && s.discountedTotal != null;
+          const priceHtml = s.product
+            ? `<div>${d.compare?"":d.count+" × "}${e(s.product)} ${hasDisc
+                ? `<del class="trip32-original">${tl32(s.originalPrice)}</del> <b>${tl32(s.discountedTotal)}</b> <span class="trip32-discount-badge">${e(s.appliedCampaign?.discountText || "İndirim")}</span>`
+                : `<b>${tl32(s.price*(d.compare?1:d.count))}</b>`}</div>${hasDisc ? `<small class="trip32-savings">-${tl32(s.savings)} tasarruf · ${e(s.appliedCampaign?.title || "Aktif kampanya")}</small>` : ""}`
+            : "";
+          return `<div class="stop32">
           <small>${i+1} · ${e(s.category)}${s.open===false?" · Şu an kapalı":s.open===true?" · Şu an açık":""}${s.distance!=null?" · Sana "+formatDistance(s.distance/1000):""}</small>
           <a data-nav href="/business-detail?id=${s.id}">${e(s.name)} ↗</a>
-          ${s.product?`<div>${d.compare?"":d.count+" × "}${e(s.product)} <b>${tl32(s.price*(d.compare?1:d.count))}</b></div>`:""}
-          <small>${e(s.features.join(" · "))}${s.rating!=null?" ★ "+e(String(s.rating)):""}</small></div>`).join("");
+          ${priceHtml}
+          <small>${e(s.features.join(" · "))}${s.rating!=null?" ★ "+e(String(s.rating)):""}</small></div>`;
+        }).join("");
         const [a,b]=d.items;
         const route=a&&b&&!d.compare?`<div class="foot32" data-points="${a.lng},${a.lat};${b.lng},${b.lat}">
           <span>Kuş uçuşu ${d.straight} m</span>
           <a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&amp;origin=${a.lat},${a.lng}&amp;destination=${b.lat},${b.lng}&amp;travelmode=walking">Yaya rotasını aç ↗</a></div>`:"";
+        const hasTotalDisc = d.savings > 0 && d.originalCost != null;
         return `<div class="os-msg os-msg-bot trip32">
         <small>${d.compare?"KARŞILAŞTIRMA":d.count+" KİŞİ · "+(d.limit==null?"YEMEK VE KAFE":tl32(d.limit)+" BÜTÇE")}</small>
         <p>${e(r.intro)}</p>${stops}${route}
-        ${d.cost!=null?`<div class="sum32">Tahmini toplam <b>${tl32(d.cost)}</b></div>${d.limit!=null?`<small>Kalan bütçe · ${tl32(d.limit-d.cost)}</small>`:""}`:d.minimum!=null&&!a&&d.limit!=null&&d.minimum>d.limit?`<b>En düşük toplam ${tl32(d.minimum)}</b>`:""}
+        ${d.cost!=null?`<div class="sum32">Tahmini toplam ${hasTotalDisc?`<del class="trip32-original">${tl32(d.originalCost)}</del> `:""}<b>${tl32(d.cost)}</b>${hasTotalDisc?` <span class="trip32-savings">-${tl32(d.savings)} tasarruf</span>`:""}</div>${d.limit!=null?`<small>Kalan bütçe · ${tl32(d.remaining!=null?d.remaining:d.limit-d.cost)}</small>`:""}`:d.minimum!=null&&!a&&d.limit!=null&&d.minimum>d.limit?`<b>En düşük toplam ${tl32(d.minimum)}</b>`:""}
         ${a&&!d.compare?'<div class="opts32"><button type="button" data-suggest="Daha ucuz bir plan öner">Daha ucuz</button><button type="button" data-suggest="Kafeyi değiştir">Kafeyi değiştir</button></div>':""}
-        ${a?'<small>Menü fiyatlarıyla hesaplandı. İndirim ve ulaşım hariç. Mesafeler yaklaşık.</small>':""}
+        ${a?`<small>${hasTotalDisc?"Uygun aktif kampanyalar ve güncel menü fiyatlarıyla hesaplandı.":"Menü fiyatlarıyla hesaplandı."} Ulaşım hariç. Mesafeler yaklaşık.</small>`:""}
         <small>${escapeHtml(aiLabel)}${d.items.some(s=>s.sample)?" · Örnek menü":""}</small></div>`;
     }
     const footCache32=new Map();
@@ -898,8 +908,16 @@
         if(result.trip)return trip32(result);
         if (["catalog", "catalog_ai"].includes(result.source)) {
             const item = result.recommendations[0];
+            const bs = result.budgetSummary;
+            const summaryHtml = bs && bs.savingsTL > 0 ? `<div class="catalog-budget-summary">
+                <div class="catalog-budget-row"><span>Liste toplamı</span><del class="trip32-original">${tlNum(bs.originalTL)}</del></div>
+                <div class="catalog-budget-row"><span>${escapeHtml(bs.campaignTitle || "Kampanya")} <span class="trip32-discount-badge">${escapeHtml(bs.discountText || "")}</span></span><span class="trip32-savings">-${tlNum(bs.savingsTL)}</span></div>
+                <div class="catalog-budget-row catalog-budget-final"><span>İndirimli toplam</span><strong>${tlNum(bs.finalTL)}</strong></div>
+                ${bs.remainingTL != null ? `<small class="catalog-budget-remaining">Kalan bütçe · ${tlNum(bs.remainingTL)}</small>` : ""}
+            </div>` : "";
             return `<div class="os-msg os-msg-bot">
                 <p>${escapeHtml(result.intro)}</p>
+                ${summaryHtml}
                 ${item ? recommendationList([item]) + catalogDetails(item) : ""}
                 <small class="os-source">${result.source === "catalog_ai" ? escapeHtml(aiLabel) + " · Önersene kataloğu" : "Önersene kataloğu"}</small></div>`;
         }
@@ -2001,10 +2019,76 @@
         }
     }
 
+    function parseSingleBudgetDiscount(text) {
+        const cleaned = String(text || "").trim();
+        if (!cleaned) return null;
+        const pctPrefix = cleaned.match(/(?<!-)%\s*(\d+(?:[.,]\d{1,2})?)/);
+        const pctSuffix = cleaned.match(/(?<![\d-])(\d+(?:[.,]\d{1,2})?)\s*%/);
+        const pctMatch = pctPrefix || pctSuffix;
+        if (pctMatch) {
+            const pct = Number(pctMatch[1].replace(",", "."));
+            if (Number.isFinite(pct) && pct > 0 && pct <= 100) {
+                return { type: "percent", label: `%${pct.toLocaleString("tr-TR", { maximumFractionDigits: 2 })}` };
+            }
+            return null;
+        }
+        if (/\b\d+\s*\+\s*\d+\b|\b\d+\s*al\s*\d+\s*[oö]de\b|ücretsiz|ucretsiz|bedava|hediye/i.test(cleaned)) {
+            return null;
+        }
+        if (/-\s*(?:₺\s*)?\d/.test(cleaned)) return null;
+        const toNum = (whole, frac) => Number(String(whole).replace(/\./g, "") + (frac ? "." + frac : ""));
+        const fixedDisc = cleaned.match(/(?<![\d.,-])(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?\s*(?:tl|₺|lira)\s*(?:indirim|iskonto)/i);
+        if (fixedDisc) {
+            const val = toNum(fixedDisc[1], fixedDisc[2]);
+            if (Number.isFinite(val) && val > 0) {
+                return { type: "fixed", label: `${val.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} TL` };
+            }
+            return null;
+        }
+        const fixedSimple = cleaned.match(/(?:₺\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?|(?<![\d.,-])(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?\s*(?:tl|₺|lira))(?!(?:\s*(?:üzeri|uzeri|üstü|ustu|altı|alti|ve\s+üzeri|ve\s+uzeri)))/i);
+        if (fixedSimple) {
+            const val = fixedSimple[1] !== undefined
+                ? toNum(fixedSimple[1], fixedSimple[2])
+                : toNum(fixedSimple[3], fixedSimple[4]);
+            if (Number.isFinite(val) && val > 0) {
+                return { type: "fixed", label: `${val.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} TL` };
+            }
+        }
+        return null;
+    }
+
+    function describeBudgetDiscount(discountText, title = "") {
+        const parsed = parseSingleBudgetDiscount(discountText) || parseSingleBudgetDiscount(title);
+        if (parsed) {
+            return {
+                eligible: true,
+                kind: "eligible",
+                label: parsed.label,
+                message: `Yapay zekâ bütçe hesabında geçerli: ${parsed.label} indirim`
+            };
+        }
+        const hasText = Boolean(String(discountText || "").trim() || String(title || "").trim());
+        if (hasText && String(discountText || "").trim()) {
+            return {
+                eligible: false,
+                kind: "info",
+                label: "",
+                message: "Bilgilendirme kampanyası · Tutar indirimi olarak uygulanmaz"
+            };
+        }
+        return {
+            eligible: false,
+            kind: "muted",
+            label: "",
+            message: "Örn. %20 veya 50 TL yazarsan yapay zekâ bütçe hesabına dahil edilir."
+        };
+    }
+
     function campaignForm(campaign) {
         revokePendingCampaignImage();
         const c = campaign || { title: "", discountText: "", description: "", startsOn: today(), endsOn: "", isActive: true, imageUrl: null };
         const hasImage = Boolean(c.imageUrl);
+        const discPreview = describeBudgetDiscount(c.discountText, c.title);
         return `<form data-business-form="campaign" class="os-form" ${campaign ? `data-id="${campaign.id}"` : ""} data-existing-image="${escapeHtml(c.imageUrl || "")}">
             <div class="os-section-head">
                 <h2>${campaign ? "Kampanyayı düzenle" : "Yeni kampanya"}</h2>
@@ -2029,6 +2113,7 @@
                         <label>Başlık<input name="title" value="${escapeHtml(c.title)}" required maxlength="80" placeholder="Örn. Filtre kahvede %20 indirim"></label>
                         <label>İndirim etiketi<input name="discountText" value="${escapeHtml(c.discountText)}" maxlength="30" placeholder="%20, 1+1, 250 TL"></label>
                     </div>
+                    <p class="os-discount-preview is-${discPreview.kind}" data-campaign-discount-preview>${escapeHtml(discPreview.message)}</p>
                     <label>Açıklama<textarea name="description" maxlength="500" rows="2" placeholder="Koşullar, saatler…">${escapeHtml(c.description)}</textarea></label>
                     <div class="os-grid-2">
                         <label>Başlangıç<input type="date" name="startsOn" value="${escapeHtml(c.startsOn)}" required></label>
@@ -2109,6 +2194,7 @@
                                     </div>
                                     <div class="os-campaign-manage-meta">
                                         ${c.discountText ? `<span class="os-discount os-small">${escapeHtml(c.discountText)}</span>` : ""}
+                                        ${describeBudgetDiscount(c.discountText, c.title).eligible ? `<span class="os-discount-ai-tag">AI bütçe uyumlu</span>` : ""}
                                         <small>${icon("clock", { size: 13 })} ${formatDate(c.startsOn)} – ${c.endsOn ? formatDate(c.endsOn) : "süresiz"}</small>
                                     </div>
                                     ${c.description ? `<p class="os-campaign-manage-desc">${escapeHtml(c.description)}</p>` : ""}
@@ -2376,6 +2462,18 @@
             toast(error.message, "error");
         }
     }
+
+    document.addEventListener("input", event => {
+        const input = event.target;
+        if (!input || (input.name !== "discountText" && input.name !== "title")) return;
+        const form = input.closest('form[data-business-form="campaign"]');
+        if (!form) return;
+        const preview = form.querySelector("[data-campaign-discount-preview]");
+        if (!preview) return;
+        const info = describeBudgetDiscount(form.elements.discountText?.value || "", form.elements.title?.value || "");
+        preview.textContent = info.message;
+        preview.className = `os-discount-preview is-${info.kind}`;
+    });
 
     document.addEventListener("submit", async event => {
         const form = event.target;
