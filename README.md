@@ -216,7 +216,17 @@ Yönetici rolüne sahip kullanıcılar profil yan menüsünden veya doğrudan `/
 - **Özet:** Toplam kullanıcı, askıdaki hesap, işletme ve onay bekleyen başvuru sayıları.
 - **Başvurular:** İşletme sahiplerinin `/panel` üzerinden doğrulama için gönderdiği (`POST /api/my/business/submit`) taslak/reddedilmiş işletmeleri onaylama veya gerekçeli reddetme; onaylı işletmeler keşif kartlarında ve detayda **Doğrulanmış işletme** rozeti alır.
 - **İşletmeler, Kampanyalar, Kullanıcılar:** Anlık arama filtresi, erişilebilir gerekçe modalıyla yayından kaldırma/geri alma ve hesap askıya alma.
-- **İşlem kaydı:** Tüm yönetici işlemlerinin tarihçe ve gerekçe denetim kaydı (`admin_actions`).
+- **İşlem kaydı:** Tüm yönetici işlemlerinin tarihçe ve gerekçe denetim kaydı (`admin_actions`); filtrelenen kayıtlar formül enjeksiyonuna karşı korumalı UTF-8 **CSV İndir** düğmesiyle dışa aktarılabilir.
+- **Sistem & Yedek:** `GET /api/admin/system` ile veritabanı boyutu, şema sürümü, yüklenen dosya sayısı ve yedek durumu izlenir; `POST /api/admin/backup` ile bütünlüğü doğrulanmış çevrimiçi SQLite yedeği alınır.
+
+## Yapay zekâ bütçe planlamasında kampanya indirimleri (#150)
+
+- **`budget_discounts.py`:** Yüzde (`%20`, `15%`) ve sabit tutar (`50 TL`, `₺75,50`) indirimlerini `Decimal` hassasiyetiyle ayrıştırır; `1+1`, ücretsiz, süresi dolmuş, gelecek tarihli, pasif, tükenmiş veya kaldırılmış kampanyaları otomatik dışlar.
+- **Tekil ve çifte indirim korumalı hesaplama:** Her sipariş veya durak için birikmeyen (non-stackable) en yüksek avantajlı tek kampanya uygulanır; aynı kampanya kimliğinin tekrar kullanılması engellenir.
+- **Tükenen ürünlerin dışlanması:** `catalog_ai.py` ve `onersene_trip.py`, `isAvailable: false` işaretli ürünleri bütçe planından ve menü önerisinden çıkarır.
+- **Şeffaf arayüz:** Sohbet ve plan kartlarında liste fiyatı, uygulanan kampanya indirimi, indirimli toplam ve kalan bütçe ayrı ayrı gösterilir; işletme paneli kampanya formu girilen etiketin AI bütçe hesabına uyumluluğunu canlı önizler.
+- **Görsel desteği:** İşletme panelinde menü ürünleri ve kampanyalar için görsel yükleme/önizleme desteklenir.
+- **Keşif kolaylıkları:** `/categories` sayfasındaki **Şansımı dene** düğmesi görünür (öncelikle açık) işletmeler arasından rastgele seçim yapar; `/` kısayolu arama veya asistan girişine odaklanır.
 
 ## Güvenlik ve gizlilik
 
