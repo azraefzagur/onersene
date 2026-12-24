@@ -572,7 +572,6 @@
                         <div class="catalog-sort-control">
                             ${selectControl("sort", "Sırala", SORT_OPTIONS, filters.sort)}
                         </div>
-                        <button type="button" class="outline-button catalog-surprise-btn" data-surprise-place>${icon("star", { size: 15 })}<span>Şansımı dene</span></button>
                     </div>
                 </header>
                 <div class="catalog-body">
@@ -1617,36 +1616,7 @@
         }
     });
 
-    let lastSurprisedId = null;
-
-    function pickSurprisePlace() {
-        const cards = [...document.querySelectorAll(".discovery-card[data-business-id]")];
-        if (!cards.length) return;
-        const openCards = cards.filter(card => isBusinessOpen(Number(card.dataset.businessId)));
-        let pool = openCards.length ? openCards : cards;
-        if (pool.length > 1 && lastSurprisedId != null) {
-            pool = pool.filter(card => Number(card.dataset.businessId) !== lastSurprisedId);
-        }
-        const chosen = pool[Math.floor(Math.random() * pool.length)];
-        const chosenId = Number(chosen.dataset.businessId);
-        lastSurprisedId = chosenId;
-        for (const card of cards) {
-            card.classList.toggle("is-surprised", card === chosen);
-        }
-        chosen.scrollIntoView({ behavior: "smooth", block: "center" });
-        const link = chosen.querySelector(".discovery-card-select");
-        if (link) link.focus({ preventScroll: true });
-        if (document.getElementById("discovery-map")) {
-            state.selectedId = chosenId;
-            discoveryMap.selectBusiness(chosenId);
-        }
-    }
-
     document.addEventListener("click", event => {
-        if (event.target.closest("[data-surprise-place]")) {
-            pickSurprisePlace();
-            return;
-        }
         const compareBtn = event.target.closest("[data-compare-toggle]");
         if (compareBtn) {
             toggleComparePlace(Number(compareBtn.dataset.compareToggle));

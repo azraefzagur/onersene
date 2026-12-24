@@ -192,7 +192,26 @@
         notify("history");
     });
 
+    const chatBoundary = "onersene_chat_boundary_v1";
+    const chatRequests = new Set();
+    function discardChat(broadcast = true) {
+        for (const controller of chatRequests) controller.abort();
+        chatRequests.clear();
+        window.dispatchEvent(new Event("onersene:clear-chat"));
+        if (broadcast) {
+            try { localStorage.setItem(chatBoundary, Date.now() + "-" + Math.random()); }
+            catch { /* Storage can be blocked. */ }
+        }
+    }
+    window.addEventListener("storage", event => {
+        if (event.key === chatBoundary) discardChat(false);
+    });
+    window.addEventListener("pageshow", event => {
+        if (event.persisted) discardChat(false);
+    });
+
     function clearSession(message, error = true) {
+        discardChat();
         generation++;
         user = null;
         serverSaved = {};
@@ -203,9 +222,20 @@
     }
 
     async function request(method, path, body, session) {
+        const controller = path === "/api/ai/recommend" ? new AbortController() : null;
+        if (controller) chatRequests.add(controller);
+        try {
+            return await performRequest(method, path, body, session, controller);
+        } finally {
+            if (controller) chatRequests.delete(controller);
+        }
+    }
+
+    async function performRequest(method, path, body, session, controller) {
         let response;
         try {
             response = await fetch(path, {
+                signal: controller?.signal,
                 method, cache: "no-store",
                 headers: { "X-Onersene-Request": "1", "Content-Type": "application/json" },
                 body: body === undefined ? undefined : JSON.stringify(body)
@@ -391,13 +421,15 @@
     async function authenticate(path, credentials) {
         await startup;
         const account = await request("POST", path, credentials);
+        discardChat();
         await activate(account);
         if (!user) throw new Error(expiredMessage);
         return user;
     }
 
-    async function logout() {
-        await request("POST", "/api/auth/logout");
+    async function logout(all = false) {
+        if (all === true) await request("POST", "/api/auth/logout-all", {});
+        else await request("POST", "/api/auth/logout");
         clearSession();
     }
 

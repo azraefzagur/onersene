@@ -31,21 +31,17 @@ class ProEnhancementsUITests(unittest.TestCase):
         ):
             self.assertIn(token, src)
 
-    def test_discovery_js_surprise_picker_and_shortcut(self):
+    def test_search_shortcut_without_random_picker(self):
         src = self._read("discovery.js")
-        for token in (
-            "data-surprise-place",
-            'aria-keyshortcuts="/"',
-            "is-surprised",
-        ):
-            self.assertIn(token, src)
+        self.assertIn('aria-keyshortcuts="/"', src)
+        self.assertNotIn("data-surprise-place", src)
+        self.assertNotIn("pickSurprisePlace", src)
 
     def test_style_css_defines_new_editorial_components(self):
         css = self._read("style.css")
         for token in (
             ".catalog-budget-summary",
             ".admin-system-grid",
-            ".catalog-surprise-btn",
         ):
             self.assertIn(token, css)
 
