@@ -1042,12 +1042,18 @@
         };
     }
 
-    function resetChat() {
+    window.addEventListener("onersene:clear-chat", () => resetChat(false));
+
+    function resetChat(focus = true) {
         state.chat = [];
         renderChatLog();
         chatHooks.onPharmacies?.([]);
         chatHooks.onResults?.([]);
-        document.getElementById("os-chat-input")?.focus();
+        const input = document.getElementById("os-chat-input");
+        if (input) {
+            input.value = "";
+            if (focus) input.focus();
+        }
     }
 
     async function sendChat(message) {

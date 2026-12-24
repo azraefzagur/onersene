@@ -42,6 +42,42 @@
         let generation = 0;
         let userMarker = null;
 
+        let watch, statusBox;
+        function hideStatus() {
+            if (watch) clearTimeout(watch);
+            watch = null;
+            statusBox?.remove();
+            statusBox = null;
+        }
+        function showStatus(failed) {
+            const frame = document.getElementById(containerId)?.parentElement;
+            if (!frame) return;
+            hideStatus();
+            statusBox = document.createElement("div");
+            statusBox.className = "discovery-map-message";
+            statusBox.style.cssText = "top:50%;left:50%;bottom:auto;transform:translate(-50%,-50%);width:max-content;max-width:85%;text-align:center;z-index:5";
+            statusBox.setAttribute("role", "status");
+            statusBox.textContent = failed ? "Harita yüklenemedi." : "Harita yükleniyor…";
+            if (failed) {
+                const retry = document.createElement("button");
+                retry.type = "button";
+                retry.className = "outline-button";
+                retry.textContent = "Haritayı yenile";
+                retry.onclick = () => {
+                    const pos = window.OnerseneBusiness?.currentLocation?.();
+                    const list = allItems, handlers = lastHandlers;
+                    const focus = list.filter(b => handlers.getClass?.(b)?.split(/\s+/).includes("is-recommended"));
+                    render(list, handlers, pos ? {center:[pos.longitude,pos.latitude],zoom:13} : null);
+                    if (pos) showUser(pos);
+                    if (focus.length) fitTo(focus);
+                };
+                const link = document.createElement("a");
+                link.href = "/categories";
+                link.textContent = "Listeyi aç";
+                statusBox.append(document.createElement("br"),retry," ",link);
+            }
+            frame.append(statusBox);
+        }
         function setMessage(message) {
             const element = document.getElementById(messageId);
             if (!element) return;
@@ -78,6 +114,7 @@
 
         function clear() {
             generation += 1;
+            hideStatus();
             selectedId = null;
             allItems = [];
             lastHandlers = {};
@@ -271,22 +308,10 @@
             if (!options.theme && typeof document !== "undefined" && document.documentElement?.getAttribute?.("data-theme")) {
                 currentTheme = detectTheme();
             }
+            allItems = items;
+            lastHandlers = handlers;
             if (!window.maplibregl) {
-                setMessage("Harita bekleniyor…");
-                const tag = document.getElementById("os-map31");
-                const unavailable = () => {
-                    if (generation === currentGeneration && !window.maplibregl)
-                        setMessage("Harita yüklenemedi. Kategorilerden mekânlara ulaşabilirsin.");
-                };
-                tag?.addEventListener("load", () => {
-                    if (generation !== currentGeneration || !window.maplibregl) return;
-                    setMessage("");
-                    const pos = window.OnerseneBusiness?.currentLocation?.();
-                    render(items, handlers, pos ? {center:[pos.longitude,pos.latitude],zoom:13} : view);
-                    if (pos) showUser(pos);
-                }, {once:true});
-                tag?.addEventListener("error", unavailable, {once:true});
-                setTimeout(unavailable, 6500);
+                showStatus(true);
                 return false;
             }
             if (!document.getElementById(containerId)) {
@@ -299,18 +324,25 @@
                     center: view?.center || defaultCenter,
                     zoom: view?.zoom ?? defaultZoom
                 });
-                // Yükleme yalnızca kendi hata mesajını temizler; konum mesajı gibi diğerleri kalır.
-                let tileError = false;
-                map.on("error", () => {
-                    if (currentGeneration !== generation) return;
-                    if (map && !map.isStyleLoaded()) {
-                        tileError = true;
-                        setMessage("Harita döşemeleri yüklenemedi. İşletme listesi kullanılabilir.");
-                    }
-                });
+                if (typeof window.setTimeout === "function") {
+                    showStatus(false);
+                    watch = window.setTimeout(() => {
+                        if (generation === currentGeneration) showStatus(true);
+                    }, 6500);
+                }
                 map.on("load", () => {
-                    if (currentGeneration !== generation || !tileError) return;
-                    setMessage("");
+                    if (generation !== currentGeneration) return;
+                    hideStatus();
+                    map.resize?.();
+                });
+                map.on("webglcontextlost", () => {
+                    if (generation === currentGeneration) showStatus(true);
+                });
+                map.on("webglcontextrestored", () => {
+                    if (generation === currentGeneration) hideStatus();
+                });
+                map.on("error", event => {
+                    if (generation === currentGeneration && !event?.tile && !map?.getStyle?.()) showStatus(true);
                 });
                 map.on("zoomend", () => {
                     if (currentGeneration !== generation) return;
@@ -320,7 +352,8 @@
                 return true;
             } catch (error) {
                 clear();
-                setMessage("Harita açılamadı. İşletmeleri soldaki listeden inceleyebilirsiniz.");
+                allItems = items; lastHandlers = handlers;
+                showStatus(true);
                 return false;
             }
         }

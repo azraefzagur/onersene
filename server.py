@@ -33,6 +33,9 @@ PORT = int(os.environ.get("PORT", "5050"))
 UPLOAD_PATH = re.compile(r"([A-Za-z0-9_-]{16,64}\.(?:jpg|png|webp))")
 UPLOAD_TYPES = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
 PUBLIC_FILES = {
+    "/maplibre-gl.js": "application/javascript; charset=utf-8",
+    "/maplibre-gl.css": "text/css; charset=utf-8",
+    "/maplibre-license.txt": "text/plain; charset=utf-8",
     "/discovery.js": "application/javascript; charset=utf-8",
     "/discovery-map.js": "application/javascript; charset=utf-8",
     "/style.css": "text/css; charset=utf-8",
@@ -219,6 +222,17 @@ def create_app():
     @flask_app.get("/api/health")
     def health_check():
         return json_response({"status": "ok"})
+
+    @flask_app.get("/api/discovery-snapshot")
+    def discovery_snapshot():
+        items = catalog.all_businesses()
+        return json_response({
+            "categories": CATEGORIES,
+            "businesses": items,
+            "amenities": [{"key": k, "label": v} for k, v in catalog.AMENITIES.items()],
+            "openStatuses": {str(b["id"]): hours.open_status(b) for b in items},
+            "campaigns": business_api.public_campaigns(),
+        })
 
     @flask_app.get("/api/categories")
     def list_categories():

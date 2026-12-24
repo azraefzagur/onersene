@@ -1446,17 +1446,7 @@
                 const error = account.querySelector("[data-logout-error]");
                 error.textContent = "";
                 try {
-                    const res = await fetch("/api/auth/logout-all", {
-                        method: "POST",
-                        credentials: "same-origin",
-                        headers: { "Content-Type": "application/json", "X-Onersene-Request": "1" },
-                        body: "{}"
-                    });
-                    if (!res.ok) {
-                        const payload = await res.json().catch(() => ({}));
-                        throw new Error(payload.message || "Oturumlar kapatılamadı.");
-                    }
-                    await store.logout().catch(() => {});
+                    await store.logout(true);
                     if (page.isConnected) identity.querySelector("a")?.focus({ preventScroll: true });
                 } catch (failure) {
                     error.textContent = failure.message;

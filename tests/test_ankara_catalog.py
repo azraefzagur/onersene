@@ -22,9 +22,14 @@ client = server.app.test_client()
 assert client.get('/api/businesses').status_code == 200
 places = catalog.all_businesses()
 assert len(places) == len({b['id'] for b in places})
-for cat, expected in [(1, 7), (2, 12), (7, 9), (8, 0), (9, 8), (10, 8)]:
+for cat, expected in [(1, 15), (2, 20), (7, 17), (8, 0), (9, 8), (10, 8)]:
     assert sum(b['categoryId'] == cat for b in places) == expected
 assert not {'Mavi Kafe', 'Deniz Restaurant', 'Sahne Rıhtım'} & {b['name'] for b in places}
+for bid in range(860,884):
+    branch = catalog.get_business(bid)
+    assert len(branch['schedule']) == 7 and branch['hoursSource'].startswith('https://')
+    assert branch['categoryId'] == (1 if bid < 868 else 2 if bid < 876 else 7)
+    assert 39.8 < branch['latitude'] < 40 and 32.7 < branch['longitude'] < 33
 assert catalog.get_business(821)['name'] == 'Şelale Cafe'
 assert 'otopark' in catalog.get_business(830)['description']
 assert catalog.get_business(830)['rating'] is None
