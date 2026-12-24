@@ -99,6 +99,61 @@ class OpeningHoursTests(unittest.TestCase):
         self.assertIn("20 dk", result["recommendations"][0]["reason"])
         self.assertEqual(result["recommendations"][0]["openStatus"]["state"], "closing_soon")
 
+    def test_weekly_schedule_weekday_weekend_and_overrides(self):
+        schedule = hours.weekly_schedule(
+            ("08:00", "19:00"),
+            sat=("09:00", "17:00"),
+            sun="closed",
+            overrides={"fri": ("08:00", "21:00")},
+        )
+        valid = hours.validate_schedule(schedule)
+        self.assertIsNotNone(valid)
+        # Friday 20:00 (2026-12-18 is Friday) -> open via override
+        fri = hours.open_status(valid, now=istanbul(2026, 12, 18, 20, 0))
+        self.assertTrue(fri["isOpen"])
+        # Saturday 17:30 (2026-12-19 is Saturday) -> closed (closed at 17:00)
+        sat = hours.open_status(valid, now=istanbul(2026, 12, 19, 17, 30))
+        self.assertFalse(sat["isOpen"])
+        # Next open day is Monday (Sunday is closed) -> label mentions Pazartesi & 08:00
+        self.assertIn("Pazartesi", sat["label"])
+        self.assertIn("08:00", sat["label"])
+
+    def test_overnight_into_closed_sunday_and_24h_normalization(self):
+        # Saturday 11:00-01:00, Sunday closed
+        schedule = hours.weekly_schedule(("11:00", "01:00"), sat=("11:00", "01:00"), sun="closed")
+        # Sunday 00:30 (2026-12-20 is Sunday) -> still open from Saturday overnight shift
+        sun_early = hours.open_status(schedule, now=istanbul(2026, 12, 20, 0, 30))
+        self.assertEqual(sun_early["state"], "open")
+        self.assertTrue(sun_early["isOpen"])
+        # Sunday 00:45 -> closing_soon (15 min left)
+        sun_soon = hours.open_status(schedule, now=istanbul(2026, 12, 20, 0, 45))
+        self.assertEqual(sun_soon["state"], "closing_soon")
+        self.assertEqual(sun_soon["minutesUntilClose"], 15)
+        # Sunday 01:00 -> closed until Monday 11:00
+        sun_closed = hours.open_status(schedule, now=istanbul(2026, 12, 20, 1, 0))
+        self.assertEqual(sun_closed["state"], "closed")
+        self.assertFalse(sun_closed["isOpen"])
+        self.assertIn("11:00", sun_closed["label"])
+
+        # 24:00 close time normalizes to 00:00 (midnight)
+        midnight_sched = hours.validate_schedule(hours.uniform_schedule("07:30", "24:00"))
+        self.assertIsNotNone(midnight_sched)
+        self.assertEqual(midnight_sched["mon"]["close"], "00:00")
+        self.assertEqual(
+            hours.open_status(midnight_sched, now=istanbul(2026, 12, 14, 23, 45))["state"],
+            "closing_soon",
+        )
+        self.assertFalse(
+            hours.open_status(midnight_sched, now=istanbul(2026, 12, 15, 0, 0))["isOpen"]
+        )
+
+    def test_overnight_into_24h_day_does_not_mark_closing_soon(self):
+        schedule = hours.weekly_schedule(("18:00", "02:00"), sat="24h", sun="24h")
+        # Saturday 01:45 -> today is 24h, so it stays open 24h instead of closing at 02:00
+        sat_early = hours.open_status(schedule, now=istanbul(2026, 12, 19, 1, 45))
+        self.assertEqual(sat_early["state"], "open")
+        self.assertEqual(sat_early["label"], "24 saat açık")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -517,7 +517,12 @@
                 </ul>
             </section>`;
         }
-        return extras.openingHours ? `<p><strong>Çalışma saatleri:</strong> ${escapeHtml(extras.openingHours)}</p>` : "";
+        if (extras.openingHours) {
+            return `<p><strong>Çalışma saatleri:</strong> ${escapeHtml(extras.openingHours)}</p>`;
+        }
+        return extras.openStatus?.state === "unknown"
+            ? `<p class="os-hours-unknown"><strong>Çalışma saatleri:</strong> Saat bilgisi yok</p>`
+            : "";
     }
 
     /* Detail page: physical conditions, opening hours, campaigns, menu and user reviews. */
