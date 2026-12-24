@@ -28,8 +28,16 @@
         ["businesses", "store", "İşletmeler"],
         ["campaigns", "percent", "Kampanyalar"],
         ["users", "user", "Kullanıcılar"],
-        ["actions", "clock", "İşlem kaydı"]
+        ["actions", "clock", "İşlem kaydı"],
+        ["system", "dashboard", "Sistem & Yedek"]
     ];
+
+    function formatBytes(bytes) {
+        const value = Number(bytes) || 0;
+        if (value < 1024) return `${value} B`;
+        if (value < 1024 * 1024) return `${(value / 1024).toFixed(1).replace(".", ",")} KB`;
+        return `${(value / (1024 * 1024)).toFixed(2).replace(".", ",")} MB`;
+    }
 
     function roleLabel(role) {
         return { admin: "Yönetici", business: "İşletme", user: "Kullanıcı" }[role] || role;
@@ -64,6 +72,7 @@
                         <option value="business">İşletme</option>
                         <option value="campaign">Kampanya</option>
                         <option value="user">Kullanıcı</option>
+                        <option value="system">Sistem</option>
                     </select>
                 </div>
             </div>
@@ -336,6 +345,48 @@
                             <button type="button" class="admin-quick-btn" data-admin-jump="users"><span>${icon("user")}</span>Kullanıcıları yönet</button>
                         </div>
                     </section>`;
+                } else if (activeTab === "system") {
+                    const sys = await api("/api/admin/system");
+                    const latest = sys.latestBackup;
+                    const latestTime = latest?.modifiedAt ? latest.modifiedAt.slice(0, 19).replace("T", " ") : "";
+                    view.innerHTML = `<div class="admin-system-grid">
+                        <div class="admin-kpi-card">
+                            <span class="admin-kpi-icon">${icon("dashboard", { size: 18 })}</span>
+                            <span class="admin-kpi-label">Veritabanı boyutu</span>
+                            <strong>${escapeHtml(formatBytes(sys.dbSizeBytes))}</strong>
+                            <small>SQLite çevrimiçi</small>
+                        </div>
+                        <div class="admin-kpi-card">
+                            <span class="admin-kpi-icon">${icon("check", { size: 18 })}</span>
+                            <span class="admin-kpi-label">Şema sürümü</span>
+                            <strong>v${escapeHtml(String(sys.schemaVersion || 0))}</strong>
+                            <small>Otomatik migrasyon</small>
+                        </div>
+                        <div class="admin-kpi-card">
+                            <span class="admin-kpi-icon">${icon("store", { size: 18 })}</span>
+                            <span class="admin-kpi-label">Yüklenen dosyalar</span>
+                            <strong>${escapeHtml(String(sys.uploadsCount || 0))}</strong>
+                            <small>Toplam: ${escapeHtml(formatBytes(sys.uploadsSizeBytes))}</small>
+                        </div>
+                        <div class="admin-kpi-card">
+                            <span class="admin-kpi-icon">${icon("clock", { size: 18 })}</span>
+                            <span class="admin-kpi-label">Toplam yedek</span>
+                            <strong>${escapeHtml(String(sys.backupCount || 0))}</strong>
+                            <small>${latest ? "Doğrulandı" : "Henüz yedek yok"}</small>
+                        </div>
+                    </div>
+                    <section class="admin-panel-card admin-backup-card">
+                        <div class="admin-backup-meta">
+                            <h2>Çevrimiçi veritabanı yedeği</h2>
+                            <p class="os-muted">${latest
+                                ? `Son yedek: <strong>${escapeHtml(latest.name)}</strong> · ${escapeHtml(formatBytes(latest.sizeBytes))} · ${escapeHtml(latestTime)} UTC`
+                                : "Henüz alınmış bir yedek bulunmuyor. İlk tutarlı SQLite yedeğini hemen oluşturabilirsin."}</p>
+                        </div>
+                        <div class="admin-item-actions">
+                            <button type="button" class="primary-button os-small" data-admin-backup>Anlık Yedek Al</button>
+                        </div>
+                        <p class="admin-backup-status" data-admin-backup-status role="status"></p>
+                    </section>`;
                 } else {
                     cachedItems = await api(`/api/admin/${activeTab}`);
                     renderCurrentList();
@@ -370,6 +421,25 @@
                 actionTypeFilter = "all";
                 actionFilter.value = "all";
                 return loadTab();
+            }
+            const backupBtn = event.target.closest("[data-admin-backup]");
+            if (backupBtn) {
+                const statusEl = view.querySelector("[data-admin-backup-status]");
+                backupBtn.disabled = true;
+                if (statusEl) statusEl.textContent = "Yedek oluşturuluyor ve bütünlük kontrolü yapılıyor…";
+                try {
+                    const created = await api("/api/admin/backup", "POST", {});
+                    await loadTab();
+                    const freshStatus = view.querySelector("[data-admin-backup-status]");
+                    if (freshStatus) {
+                        freshStatus.textContent = `Yedek oluşturuldu: ${created.name} (${formatBytes(created.sizeBytes)})`;
+                    }
+                } catch (err) {
+                    backupBtn.disabled = false;
+                    if (statusEl) statusEl.textContent = "";
+                    errorBox.textContent = err.message;
+                }
+                return;
             }
             const previewBtn = event.target.closest("[data-admin-preview]");
             if (previewBtn) {
